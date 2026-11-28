@@ -1,8 +1,9 @@
 import { logServerError } from '@/lib/serverLog'
 import { NextRequest, NextResponse } from 'next/server'
 import { LETTERS, liveSubjects } from '@/lib/bilimTest'
-import { addSubmission, getExam, replaceSubmission } from '@/lib/bilimTestStore'
+import { addSubmission, getExam, replaceSubmission, timerPeek } from '@/lib/bilimTestStore'
 import { currentStudent } from '@/lib/bilimTestAuth'
+import { timeExpired } from '@/lib/bilimTimer'
 import { examVariant, toCanonical } from '@/lib/bilimShuffle'
 
 export async function POST(req: NextRequest) {
@@ -17,6 +18,13 @@ export async function POST(req: NextRequest) {
     }
     if (!exam.practice && !liveSubjects(exam).includes(cfg.id)) {
       return NextResponse.json({ error: 'Бұл пән бойынша жауап қабылдау жабық' }, { status: 403 })
+    }
+    // Уақыт шегі: серверде де тексеріледі (бет жабылса не таймер бұзылса да, уақыт біткен соң жауап қабылданбайды)
+    if (!exam.practice && cfg.minutes) {
+      const at = await timerPeek(exam.id, me.full_name, cfg.id).catch(() => null)
+      if (timeExpired(at, cfg.minutes)) {
+        return NextResponse.json({ error: 'Бұл пәннің уақыты бітті, жауап қабылданбайды' }, { status: 403 })
+      }
     }
     const answers = body?.answers
     const allowed = LETTERS.slice(0, cfg.options)
