@@ -1,5 +1,6 @@
 // Серверлік қабат: Білім тексеру деректері Supabase-те.
 // BILIM_TEST_DEMO=1 болса (тек жергілікті превью үшін) — жадта сақталады.
+import { withDefaultMinutes } from './bilimTimer'
 import {
   DEFAULT_SUBJECTS,
   SEED_STUDENTS,
@@ -69,7 +70,7 @@ export async function deleteGroup(id: string): Promise<void> {
 // ── Сынақтар ─────────────────────────────────────────────
 
 function normExam(e: any): Exam {
-  return {
+  return withDefaultMinutes({
     ...e,
     group_id: e.group_id ?? 'nzm',
     month: e.month ?? e.id,
@@ -81,7 +82,7 @@ function normExam(e: any): Exam {
     shuffle: !!e.shuffle,
     standalone: !!e.standalone,
     opens_at: e.opens_at ?? null,
-  }
+  })
 }
 
 // Айлық ресми сынақтар (әдепкі). 'only' — тек дайындық сынақтары, 'tests' — жеке ресми тесттер (standalone), 'all' — бәрі.
