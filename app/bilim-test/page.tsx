@@ -24,6 +24,7 @@ import { ExamCountdown, SeasonMatrix, SeasonStrip } from '@/components/bilim/Sea
 import { seasonFor, type SeasonView } from '@/lib/bilimSeason'
 import { GrantPanel } from '@/components/bilim/Grant'
 import InstallApp from '@/components/pwa/InstallApp'
+import FullAnalysis from '@/components/bilim/FullAnalysis'
 import MistakeDrill, { mistakeCount } from '@/components/bilim/MistakeDrill'
 import { DailyCard, DailyRunner, useDaily } from '@/components/bilim/Daily'
 import { LevelBanner, LevelUpTab, invalidateLevelUp } from '@/components/bilim/LevelUp'
@@ -945,6 +946,8 @@ function ResultDetail({ examId, onBack, startMistakes = false }: { examId: strin
           </div>
         )
       })()}
+
+      <FullAnalysis exam={exam} subs={subs} />
 
       <div className="mt-5 flex gap-2 overflow-x-auto pb-1">
         {graded.map((x) => (
