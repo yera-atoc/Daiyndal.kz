@@ -30,3 +30,13 @@ describe('NIS grant thresholds', () => {
     expect(g.reached).toBe(0)
   })
 })
+
+describe('2026 грант кестесі', () => {
+  it('21 мектеп, ресми кестедегі Қызылорда мен Павлодар қоса', () => {
+    expect(NIS_GRANT_2026).toHaveLength(21)
+    expect(NIS_GRANT_2026.find((s) => s.name === 'Қызылорда')).toMatchObject({ max: 1396, min: 1036 })
+    expect(NIS_GRANT_2026.find((s) => s.name === 'Павлодар')).toMatchObject({ max: 1369, min: 990 })
+    expect(new Set(NIS_GRANT_2026.map((s) => s.name)).size).toBe(21)
+    for (const s of NIS_GRANT_2026) expect(s.max).toBeGreaterThan(s.min)
+  })
+})
