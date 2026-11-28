@@ -251,6 +251,7 @@ export function QuestionsEditor({ draft, setDraft, flash }: { draft: Exam; setDr
   const [sid, setSid] = useState(draft.subjects[0]?.id ?? '')
   const [openQ, setOpenQ] = useState<number | null>(null)
   const [bulk, setBulk] = useState('')
+  const [ai, setAi] = useState(false)
   const [uploading, setUploading] = useState<number | null>(null)
   const s = draft.subjects.find((x) => x.id === sid) ?? draft.subjects[0]
   if (!s) return null
@@ -283,6 +284,36 @@ export function QuestionsEditor({ draft, setDraft, flash }: { draft: Exam; setDr
     setBulk('')
   }
 
+  // ИИ тақырып ұсынады: тек бос тақырыптарды толтырады (қойылғанын өзгертпейді). Соңында «Сақтау» басу керек.
+  const suggest = async (all: boolean) => {
+    setAi(true)
+    let filled = 0
+    let noText = 0
+    try {
+      let qsAll = draft.questions ?? {}
+      for (const sub of all ? draft.subjects : [s]) {
+        const cur: Question[] = Array.from({ length: sub.questions }, (_, i) => qsAll[sub.id]?.[i] ?? {})
+        const todo = cur.map((q, i) => i).filter((i) => !cur[i].topic?.trim())
+        if (!todo.length) continue
+        const res = await post<{ topics: (string | null)[] }>({ action: 'suggest-topics', group: draft.group_id, exam: draft.id, subject: sub.id, name: sub.name, questions: todo.map((i) => ({ text: cur[i].text, passage: cur[i].passage, options: cur[i].options })) })
+        const next = cur.map((q, i) => {
+          const k = todo.indexOf(i)
+          const t = k >= 0 ? res.topics[k] : null
+          if (k >= 0 && !t) noText++
+          if (t) filled++
+          return t ? { ...q, topic: t } : q
+        })
+        qsAll = { ...qsAll, [sub.id]: next }
+      }
+      setDraft({ ...draft, questions: qsAll })
+      flash(`${filled} сұраққа тақырып қойылды${noText ? `, ${noText} сұрақ қалды (мәтіні жоқ)` : ''}. Тексеріп, «Сақтау» басыңыз.`)
+    } catch (e: any) {
+      flash(e.message || 'Тақырып қойылмады')
+    } finally {
+      setAi(false)
+    }
+  }
+
   const upload = async (i: number, file: File) => {
     setUploading(i)
     try {
@@ -309,6 +340,12 @@ export function QuestionsEditor({ draft, setDraft, flash }: { draft: Exam; setDr
       <p className="mt-3 text-sm text-slate-500">
         Сұрақтың мәтіні, суреті және тақырыбы нәтиже жарияланған соң оқушыға көрінеді. Тақырыптар бойынша «қайталау керек тақырыптар» шығады.
       </p>
+
+      <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 p-3">
+        <span className="min-w-0 flex-1 text-sm text-slate-700">Сұрақтардың мәтіні бойынша тақырыпты ИИ өзі қояды (бос тақырыптарға ғана). Қазан есебіндегі тақырыптар тізімі қолданылады.</span>
+        <button disabled={ai} onClick={() => suggest(false)} className="rounded-lg border border-blue-600 bg-white px-3 py-1.5 text-sm font-semibold text-blue-700 disabled:opacity-50">{ai ? 'Жұмыс істеп жатыр…' : 'Осы пәнге'}</button>
+        <button disabled={ai} onClick={() => suggest(true)} className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">Барлық пәнге</button>
+      </div>
 
       <details className="mt-3 rounded-xl border border-slate-200 bg-white p-4">
         <summary className="cursor-pointer text-sm font-semibold">Тақырыптарды тізіммен қою</summary>
