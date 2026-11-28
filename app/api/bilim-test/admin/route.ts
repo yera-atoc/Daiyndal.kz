@@ -22,6 +22,8 @@ import {
   saveExam,
   saveGroup,
 } from '@/lib/bilimTestStore'
+import { askLLM, friendlyError } from '@/lib/llm'
+import { buildPrompt, parseReply, topicPool, type QIn } from '@/lib/topicSuggest'
 import { seasonView } from '@/lib/bilimSeasonServer'
 import { seasonFor } from '@/lib/bilimSeason'
 
@@ -219,6 +221,22 @@ export async function POST(req: NextRequest) {
     }
 
     // ── Сұрақ суретін жүктеу: браузер файлды тікелей Supabase Storage-ке салады
+    // ИИ: сұрақ мәтіндері бойынша тақырып ұсыну (сақтамайды — редакторда көрінеді, әкімші «Сақтау» басады)
+    if (action === 'suggest-topics') {
+      const sid = String(b.subject ?? '')
+      const qs: QIn[] = Array.isArray(b.questions) ? b.questions.slice(0, 150).map((q: any) => ({ text: String(q?.text ?? ''), passage: String(q?.passage ?? ''), options: Array.isArray(q?.options) ? q.options.map(String) : [] })) : []
+      if (!SUBJ_ID_RE.test(sid) || !qs.length) return bad('Пән немесе сұрақтар жоқ')
+      const groupId = String(b.group ?? '')
+      const used = (await listExams(groupId, 'all', true)).filter((e) => e.id !== String(b.exam ?? '')).flatMap((e) => (e.questions?.[sid] ?? []).map((q) => q?.topic ?? '').filter(Boolean))
+      const pool = topicPool(sid, used)
+      try {
+        const reply = await askLLM({ system: ['Сен НЗМ іріктеу тестінің сұрақтарын тақырыпқа бөлетін мұғалім-көмекшісің. Қазақ, орыс немесе ағылшын тілінде жауап бер, тек сұралған пішімде.'], messages: [{ role: 'user', content: buildPrompt(String(b.name ?? sid), pool, qs) }], maxTokens: 2500 })
+        return NextResponse.json({ topics: parseReply(reply, qs.length, pool) })
+      } catch (e: any) {
+        return bad(friendlyError(e), 502)
+      }
+    }
+
     if (action === 'upload-url') {
       const { supabaseAdmin } = await import('@/lib/supabaseAdmin')
       const safe = String(b.fileName ?? 'image').replace(/[^a-zA-Z0-9._-]+/g, '_').slice(-80)
