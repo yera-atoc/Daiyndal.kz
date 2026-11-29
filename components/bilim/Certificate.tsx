@@ -20,7 +20,13 @@ const NZM_TEACHERS: [string, string][] = [
   ['Айгүл Т.', 'орыс тілі пәнінің мұғалімі'],
   ['Ернар Б.', 'ағылшын тілі пәнінің мұғалімі'],
 ]
-const signersFor = (groupName: string): [string, string][] | null => (/(нзм|ниш|nis)/i.test(groupName) ? NZM_TEACHERS : null)
+// БИЛ топтарында — математика және қазақ тілі мұғалімдері (аты жазылмаған: қолмен жазылады)
+const BIL_TEACHERS: [string, string][] = [
+  ['', 'Математика пәнінің мұғалімі'],
+  ['', 'Қазақ тілі пәнінің мұғалімі'],
+]
+const signersFor = (groupName: string): [string, string][] | null =>
+  /(нзм|ниш|nis)/i.test(groupName) ? NZM_TEACHERS : /(^|[^а-яёәіңғүұқөһa-z])(бил|bil)([^а-яёәіңғүұқөһa-z]|$)/i.test(groupName) ? BIL_TEACHERS : null
 
 function today() {
   const d = new Date()
@@ -87,10 +93,16 @@ function Sheet({ a, data }: { a: Award; data: AwardsData }) {
           {signersFor(data.groupName) ? (
             <div className="grid grid-cols-3 gap-x-[7mm] gap-y-[5mm]">
               {signersFor(data.groupName)!.map(([name, role]) => (
-                <div key={name} className="w-[58mm]">
+                <div key={name + role} className="w-[58mm]">
                   <div className="h-[7mm] border-b" style={{ borderColor: INK }} />
-                  <div className="mt-[1.2mm] text-[10pt] font-semibold" style={{ color: INK }}>{name}</div>
-                  <div className="text-[7.5pt] leading-snug" style={{ color: '#687085' }}>{role}</div>
+                  {name ? (
+                    <>
+                      <div className="mt-[1.2mm] text-[10pt] font-semibold" style={{ color: INK }}>{name}</div>
+                      <div className="text-[7.5pt] leading-snug" style={{ color: '#687085' }}>{role}</div>
+                    </>
+                  ) : (
+                    <div className="mt-[1.5mm] text-[10pt]" style={{ color: '#687085' }}>{role}</div>
+                  )}
                 </div>
               ))}
             </div>
