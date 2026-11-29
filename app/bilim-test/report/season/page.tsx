@@ -2,6 +2,7 @@
 
 // Жылдық есеп (PDF): барлық айлардың Білім тексеру нәтижесі бір парақта — Қыркүйек, Қазан, … және келесі айлар бос
 import { useEffect, useState } from 'react'
+import PdfBar from '@/components/bilim/PdfBar'
 import PrintStyles from '@/components/bilim/PrintStyles'
 import { MONTHS_GEN } from '@/components/bilim/ReportSheet'
 import { countdown, seasonFor, type SeasonView } from '@/lib/bilimSeason'
@@ -36,9 +37,7 @@ export default function Page() {
       <PrintStyles />
       <div className="bt-toolbar sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3">
         <a href="/bilim-test" className="text-sm text-blue-600">← Кабинет</a>
-        <button onClick={() => window.print()} disabled={!me} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
-          PDF сақтау
-        </button>
+        <PdfBar title={me ? `${me.student.name} — Білім тексеру нәтижелері` : 'Beles-esep'} disabled={!me} />
       </div>
       {err && <p className="p-10 text-center text-rose-600">{err}</p>}
       {!me && !err && <p className="p-10 text-center text-slate-400">Жүктелуде…</p>}

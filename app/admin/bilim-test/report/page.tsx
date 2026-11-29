@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import ReportPages, { type ReportNote } from '@/components/bilim/ReportPages'
 import type { HistPoint } from '@/lib/bilimTestForecast'
+import PdfBar from '@/components/bilim/PdfBar'
 import PrintStyles from '@/components/bilim/PrintStyles'
 import { personalizeFor } from '@/lib/bilimShuffle'
 import { ranking, type Exam, type Group, type ScoreRow, type Student, type Submission } from '@/lib/bilimTest'
@@ -59,9 +60,10 @@ function Reports() {
       <div className="bt-toolbar sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3">
         <a href={`/admin/bilim-test?group=${exam.group_id}&exam=${exam.id}`} className="text-sm text-blue-600">← Нәтижелер</a>
         <span className="text-sm text-slate-500">{names.length} оқушы · {data.group?.name} · {exam.title}</span>
-        <button onClick={() => window.print()} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">
-          PDF сақтау / басып шығару
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <PdfBar title={t} />
+          <button onClick={() => window.print()} className="hidden rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-600 sm:block">Басып шығару</button>
+        </div>
       </div>
       <div className="bt-pages space-y-8 py-8">
         {names.map((n) => {
