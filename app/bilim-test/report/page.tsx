@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
+import PdfBar from '@/components/bilim/PdfBar'
 import ReportPages from '@/components/bilim/ReportPages'
 import PrintStyles from '@/components/bilim/PrintStyles'
 import type { StudentResult } from '@/lib/bilimTestResults'
@@ -27,9 +28,7 @@ function Report() {
     <>
       <div className="bt-toolbar sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3">
         <a href="/bilim-test" className="text-sm text-blue-600">← Кабинет</a>
-        <button onClick={() => window.print()} disabled={!data} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
-          PDF сақтау
-        </button>
+        <PdfBar title={data ? `${data.student} — ${data.exam.title}` : 'Beles-esep'} disabled={!data} />
       </div>
       {err && <p className="p-10 text-center text-rose-600">{err}</p>}
       {!data && !err && <p className="p-10 text-center text-slate-400">Жүктелуде…</p>}
