@@ -12,6 +12,16 @@ const BLUE = '#2B6BF3'
 const RED = '#E5383B'
 const GOLD = ['#C99A2E', '#8A96A8', '#B0703C'] // 1, 2, 3-орын
 
+// НЗМ топтарында директордың орнына пән мұғалімдерінің қолы
+const NZM_TEACHERS: [string, string][] = [
+  ['Жолтай Қ.', 'математика / сандық сипаттама пәнінің мұғалімі'],
+  ['Диана Қ.', 'жаратылыстану пәнінің мұғалімі'],
+  ['Ақниет Р.', 'қазақ тілі пәнінің мұғалімі'],
+  ['Айгүл Т.', 'орыс тілі пәнінің мұғалімі'],
+  ['Ернар Б.', 'ағылшын тілі пәнінің мұғалімі'],
+]
+const signersFor = (groupName: string): [string, string][] | null => (/(нзм|ниш|nis)/i.test(groupName) ? NZM_TEACHERS : null)
+
 function today() {
   const d = new Date()
   return `${d.getDate()} ${MONTHS_GEN[d.getMonth()]} ${d.getFullYear()} ж.`
@@ -71,12 +81,25 @@ function Sheet({ a, data }: { a: Award; data: AwardsData }) {
         <div className="mt-[2mm] text-[34pt] font-bold leading-tight">{a.name}</div>
         <div className="mt-[3mm] h-[0.7mm] w-[90mm]" style={{ background: color }} />
         <p className="mt-[6mm] max-w-[200mm] text-[13.5pt] leading-relaxed">{reason}.</p>
+        <div className="min-h-[4mm] flex-1" />
 
-        <div className="mt-auto flex items-end justify-between">
-          <div className="text-[10.5pt]" style={{ color: '#687085' }}>
-            <div className="w-[70mm] border-b pb-[1mm]" style={{ borderColor: INK }} />
-            <div className="mt-[1.5mm]">Beles education директоры</div>
-          </div>
+        <div className="flex items-end justify-between gap-[6mm]">
+          {signersFor(data.groupName) ? (
+            <div className="grid grid-cols-3 gap-x-[7mm] gap-y-[5mm]">
+              {signersFor(data.groupName)!.map(([name, role]) => (
+                <div key={name} className="w-[58mm]">
+                  <div className="h-[7mm] border-b" style={{ borderColor: INK }} />
+                  <div className="mt-[1.2mm] text-[10pt] font-semibold" style={{ color: INK }}>{name}</div>
+                  <div className="text-[7.5pt] leading-snug" style={{ color: '#687085' }}>{role}</div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-[10.5pt]" style={{ color: '#687085' }}>
+              <div className="w-[70mm] border-b pb-[1mm]" style={{ borderColor: INK }} />
+              <div className="mt-[1.5mm]">Beles education директоры</div>
+            </div>
+          )}
           <div className="grid h-[30mm] w-[30mm] place-items-center rounded-full border-[0.8mm] text-center" style={{ borderColor: color, color }}>
             <div>
               <div className="text-[20pt] font-extrabold leading-none">{a.kind === 'place' ? a.place : `+${a.delta}`}</div>
