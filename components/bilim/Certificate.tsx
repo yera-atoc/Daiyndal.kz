@@ -4,6 +4,36 @@
 import { useEffect, useState } from 'react'
 import type { Award } from '@/lib/bilimAwards'
 import { MONTHS_GEN } from '@/components/bilim/ReportSheet'
+import { safeName } from '@/lib/pdfExport'
+
+// Мадақтамаларды нағыз PDF файлы етіп жүктеу (A4 альбомдық, әр мадақтама — бір бет)
+async function downloadCerts(els: HTMLElement[], title: string) {
+  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas'), import('jspdf')])
+  const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape', compress: true })
+  const wrap = els[0]?.closest('.cert-pages') as HTMLElement | null
+  const prevZoom = wrap?.style.zoom ?? ''
+  if (wrap) wrap.style.zoom = '1' // экрандағы кішірейту суретті бұрмаламасын
+  try {
+    for (let i = 0; i < els.length; i++) {
+      const canvas = await html2canvas(els[i], { scale: 2.2, useCORS: true, backgroundColor: '#ffffff', logging: false })
+      if (i) pdf.addPage()
+      pdf.addImage(canvas.toDataURL('image/jpeg', 0.93), 'JPEG', 0, 0, 297, 210, undefined, 'FAST')
+      canvas.width = 0
+      canvas.height = 0
+    }
+  } finally {
+    if (wrap) wrap.style.zoom = prevZoom
+  }
+  const name = safeName(title)
+  const url = URL.createObjectURL(pdf.output('blob'))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 30000)
+}
 
 export type AwardsData = { exam: { id: string; title: string; month: string; published: boolean }; groupName: string; awards: Award[] }
 
@@ -50,6 +80,28 @@ function CertStyles() {
       @media screen and (max-width: 1180px) { .cert-pages { zoom: 0.36; } }
       @media screen and (min-width: 600px) and (max-width: 1180px) { .cert-pages { zoom: 0.62; } }
     ` }} />
+  )
+}
+
+function SheetWithButton({ a, data }: { a: Award; data: AwardsData }) {
+  const [busy, setBusy] = useState(false)
+  return (
+    <div className="cert-item">
+      <div className="bt-toolbar mx-auto mb-2 flex w-[297mm] max-w-full justify-end">
+        <button
+          disabled={busy}
+          onClick={async (e) => {
+            const el = (e.currentTarget.closest('.cert-item') as HTMLElement).querySelector('.cert') as HTMLElement
+            setBusy(true)
+            try { await downloadCerts([el], `Мадақтама — ${a.name} — ${data.exam.title}`) } finally { setBusy(false) }
+          }}
+          className="rounded-lg border border-blue-600 bg-white px-3 py-1.5 text-sm font-semibold text-blue-600 disabled:opacity-50"
+        >
+          {busy ? 'Дайындалуда…' : '⬇ Осы мадақтаманы жүктеу'}
+        </button>
+      </div>
+      <Sheet a={a} data={data} />
+    </div>
   )
 }
 
@@ -127,6 +179,7 @@ function Sheet({ a, data }: { a: Award; data: AwardsData }) {
 export default function CertificatePages({ url, back, backLabel }: { url: string; back: string; backLabel: string }) {
   const [data, setData] = useState<AwardsData | null>(null)
   const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
   useEffect(() => {
     fetch(url, { cache: 'no-store' })
       .then(async (r) => {
@@ -142,16 +195,35 @@ export default function CertificatePages({ url, back, backLabel }: { url: string
       <CertStyles />
       <div className="bt-toolbar sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3">
         <a href={back} className="text-sm text-blue-600">← {backLabel}</a>
-        <button onClick={() => window.print()} disabled={!data?.awards.length} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
-          PDF сақтау / басып шығару
-        </button>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <button
+            onClick={async () => {
+              if (!data) return
+              setBusy(true)
+              try {
+                await downloadCerts(Array.from(document.querySelectorAll<HTMLElement>('#bt-cert .cert')), `Мадақтамалар — ${data.groupName} — ${data.exam.title}`)
+              } catch (e) {
+                alert('PDF жасалмады: ' + (e as Error).message)
+              } finally {
+                setBusy(false)
+              }
+            }}
+            disabled={!data?.awards.length || busy}
+            className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+          >
+            {busy ? 'PDF дайындалуда…' : `⬇ Барлығын жүктеу (PDF${data?.awards.length ? ` · ${data.awards.length}` : ''})`}
+          </button>
+          <button onClick={() => window.print()} disabled={!data?.awards.length} className="rounded-lg border border-blue-600 px-4 py-2 text-sm font-semibold text-blue-600 disabled:opacity-50">
+            Басып шығару
+          </button>
+        </div>
       </div>
       {err && <p className="p-10 text-center text-rose-600">{err}</p>}
       {!data && !err && <p className="p-10 text-center text-slate-400">Жүктелуде…</p>}
       {data && !data.awards.length && <p className="p-10 text-center text-slate-500">Бұл сынақ бойынша мадақтама жоқ.</p>}
       {data && data.awards.length > 0 && (
         <div className="cert-pages space-y-8 py-6">
-          {data.awards.map((a) => <Sheet key={a.kind + a.name} a={a} data={data} />)}
+          {data.awards.map((a) => <SheetWithButton key={a.kind + a.name} a={a} data={data} />)}
         </div>
       )}
     </div>
