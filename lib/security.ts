@@ -22,12 +22,14 @@ export const RULES = {
   account: { max: 5, windowMs: 15 * 60_000, lockMs: 15 * 60_000 },
   // ИИ-көмекші: бір IP-ден сағатына 40 хабарлама (токен шығынын шектеу)
   chat: { max: 40, windowMs: 60 * 60_000, lockMs: 60 * 60_000 },
+  // Дауыстық көмекші: бір оқушыға тәулігіне 6 сессия (әрқайсысы ≤5 минут) → 6 сағат бұғат
+  voice: { max: 6, windowMs: 24 * 60 * 60_000, lockMs: 6 * 60 * 60_000 },
   // Сайттағы өтінім / тегін сынақ: бір IP-ден сағатына 8 (спамнан қорғау)
   lead: { max: 8, windowMs: 60 * 60_000, lockMs: 60 * 60_000 },
   // Жабық файлдар: бір оқушы 10 минутта 300-ден көп файл ашса — материалды жаппай жинау деп, 30 минут тоқтатамыз
   files: { max: 300, windowMs: 10 * 60_000, lockMs: 30 * 60_000 },
 }
-const ruleFor = (key: string) => (key.startsWith('ip:') ? RULES.ip : key.startsWith('chat:') ? RULES.chat : key.startsWith('lead:') ? RULES.lead : key.startsWith('files:') ? RULES.files : RULES.account)
+const ruleFor = (key: string) => (key.startsWith('ip:') ? RULES.ip : key.startsWith('chat:') ? RULES.chat : key.startsWith('voice:') ? RULES.voice : key.startsWith('lead:') ? RULES.lead : key.startsWith('files:') ? RULES.files : RULES.account)
 
 /** Таза функция: бір сәтсіз әрекеттен кейінгі жаңа күй (тесттерде тексеріледі). */
 export function nextFail(prev: ThrottleRow | undefined, key: string, now = Date.now()): ThrottleRow {
