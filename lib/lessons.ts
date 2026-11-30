@@ -7,7 +7,6 @@ export type Lesson = {
   level: string
   forGroup: (groupName: string) => boolean
   kind: 'irregular'
-  pdf?: string
   testSuffix?: string
 }
 
@@ -19,7 +18,6 @@ export const LESSONS: Lesson[] = [
     level: 'A2–B1',
     forGroup: (n) => /english[\s-]*adults/i.test(n),
     kind: 'irregular',
-    pdf: '/lessons/irregular-verbs.pdf',
     testSuffix: '_irregular-verbs-40',
   },
 ]

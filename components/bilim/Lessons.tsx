@@ -69,7 +69,6 @@ function LessonView({ l, open, onOpen, onBack }: { l: Lesson; open: Exam[]; onOp
         <div className="mt-3 flex flex-wrap gap-2">
           <a href="#list" className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-700">Список глаголов ↓</a>
           {subj && <a href="#test" className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-700">Тест ↓</a>}
-          {l.pdf && <a href={l.pdf} download className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-700">⬇ PDF</a>}
         </div>
         {l.kind === 'irregular' && <div className="lesson-body mt-4" dangerouslySetInnerHTML={{ __html: IRREGULAR_HTML }} />}
       </div>
