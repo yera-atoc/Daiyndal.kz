@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic'
 export const maxDuration = 30
 
 // Клиент бұл конфигпен қосылады; нұсқаулықтың өзі токенде бекітілген (оқушы өзгерте алмайды)
-export const LIVE_CONFIG = {
+const LIVE_CONFIG = {
   responseModalities: [Modality.AUDIO],
   inputAudioTranscription: {},
   outputAudioTranscription: {},
