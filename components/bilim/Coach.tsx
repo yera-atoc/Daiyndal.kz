@@ -1,6 +1,9 @@
 'use client'
 // НЗМ (6 сынып) оқушысының жеке көмекшісі: өз нәтижелері туралы сұрақ-жауап.
 import { useEffect, useRef, useState } from 'react'
+import dynamic from 'next/dynamic'
+
+const VoiceCoach = dynamic(() => import('./VoiceCoach'), { ssr: false })
 
 type Msg = { role: 'user' | 'assistant'; content: string }
 
@@ -20,6 +23,7 @@ export default function Coach({ name }: { name: string }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [ready, setReady] = useState<boolean | null>(null)
+  const [voice, setVoice] = useState(false)
   const endRef = useRef<HTMLDivElement>(null)
   const first = name.trim().split(/\s+/).slice(-1)[0]
 
@@ -67,12 +71,14 @@ export default function Coach({ name }: { name: string }) {
 
   return (
     <div className="flex flex-col rounded-2xl border border-slate-200 bg-white">
+      {voice && <VoiceCoach name={name} onClose={() => setVoice(false)} />}
       <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-3">
         <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-950 text-sm font-black text-cyan-300">B</div>
         <div className="min-w-0 flex-1">
           <div className="font-semibold">Beles көмекшісі</div>
           <div className="text-xs text-slate-500">Сенің нәтижелеріңді біледі · ИИ</div>
         </div>
+        <button onClick={() => setVoice(true)} disabled={ready === false} className="rounded-full bg-cyan-500 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-40">🎙 Сөйлесу</button>
         {msgs.length > 0 && (
           <button onClick={() => keep([])} className="text-xs text-slate-400 underline">Тазалау</button>
         )}
