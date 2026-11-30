@@ -9,6 +9,7 @@ import {
   deleteStudent,
   deleteSubmission,
   getExam,
+  clearExamResults,
   groupHistories,
   listExams,
   listGroups,
@@ -193,6 +194,14 @@ export async function POST(req: NextRequest) {
       if (!answers || answers.length !== cfg.questions) return bad('Жауап парағы дұрыс емес')
       await replaceSubmission({ exam_id: exam.id, student_name: st.full_name, subject: cfg.id, answers })
       return NextResponse.json({ ok: true })
+    }
+    // Сынақтың барлық нәтижесін өшіру (қайтарылмайды): тек b.confirm === true болғанда
+    if (action === 'clear-exam-results') {
+      if (b.confirm !== true) return bad('Растау керек')
+      const exam = await getExam(String(b.exam ?? ''))
+      if (!exam) return bad('Сынақ табылмады', 404)
+      const removed = await clearExamResults(exam.id)
+      return NextResponse.json({ ok: true, removed })
     }
     if (action === 'delete-submission') {
       await deleteSubmission(String(b.id))

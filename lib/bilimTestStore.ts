@@ -209,6 +209,20 @@ export async function replaceSubmission(s: Omit<Submission, 'id' | 'submitted_at
   check(await sb.from('bt_submissions').insert(s))
 }
 
+/** Сынақтың барлық жауап парағын (және таймерлерін) өшіреді; қанша парақ өшкенін қайтарады.
+ * Таймер де өшеді: әйтпесе оқушы қайта тапсырғанда ескі бастау уақыты бойынша «уақыт бітті» деп қабылданбайды. */
+export async function clearExamResults(examId: string): Promise<number> {
+  if (DEMO) {
+    const n = mem().subs.filter((s) => s.exam_id === examId).length
+    mem().subs = mem().subs.filter((s) => s.exam_id !== examId)
+    return n
+  }
+  const sb = await db()
+  const rows = check(await sb.from('bt_submissions').delete().eq('exam_id', examId).select('id')) ?? []
+  await sb.from('bt_timers').delete().eq('exam_id', examId) // кесте жоқ болса — үнсіз өтеді
+  return (rows as unknown[]).length
+}
+
 export async function deleteSubmission(id: string): Promise<void> {
   if (DEMO) {
     mem().subs = mem().subs.filter((s) => s.id !== id)
