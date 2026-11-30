@@ -7,7 +7,8 @@ export type Lesson = {
   level: string
   forGroup: (groupName: string) => boolean
   kind: 'irregular'
-  testSuffix?: string
+  // Сабаққа байланысты тесттер (bt_exams id-і осымен аяқталады), ретімен
+  tests?: { suffix: string; label: string }[]
 }
 
 export const LESSONS: Lesson[] = [
@@ -18,9 +19,12 @@ export const LESSONS: Lesson[] = [
     level: 'A2–B1',
     forGroup: (n) => /english[\s-]*adults/i.test(n),
     kind: 'irregular',
-    testSuffix: '_irregular-verbs-40',
+    tests: [
+      { suffix: '_irregular-text-30', label: 'Текстовая работа · 3 текста, 30 пропусков' },
+      { suffix: '_irregular-verbs-40', label: 'Итоговый тест · 40 вопросов' },
+    ],
   },
 ]
 
 export const lessonsFor = (groupName: string) => LESSONS.filter((l) => l.forGroup(groupName))
-export const isLessonTest = (examId: string, groupName: string) => lessonsFor(groupName).some((l) => l.testSuffix && examId.endsWith(l.testSuffix))
+export const isLessonTest = (examId: string, groupName: string) => lessonsFor(groupName).some((l) => (l.tests ?? []).some((t) => examId.endsWith(t.suffix)))

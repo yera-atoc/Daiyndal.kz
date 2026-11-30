@@ -31,8 +31,8 @@ export default function Lessons({
       <h1 className="mb-3 text-xl font-bold">Сабақтар</h1>
       <div className="space-y-2.5">
         {list.map((l) => {
-          const t = l.testSuffix ? open.find((e) => e.id.endsWith(l.testSuffix!)) : undefined
-          const done = t ? t.subjects.every((s) => s.done) : false
+          const ts = (l.tests ?? []).map((x) => open.find((e) => e.id.endsWith(x.suffix))).filter(Boolean) as Exam[]
+          const doneN = ts.filter((t) => t.subjects.every((s) => s.done)).length
           return (
             <button
               key={l.id}
@@ -45,7 +45,7 @@ export default function Lessons({
                   <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">{l.level}</span>
                 </div>
                 <div className="mt-0.5 text-sm text-slate-500">{l.subtitle}</div>
-                {t && <div className={`mt-1 text-xs font-semibold ${done ? 'text-emerald-700' : 'text-blue-700'}`}>{done ? 'Тест тапсырылды ✓' : `Тест: ${t.subjects[0]?.questions ?? ''} сұрақ`}</div>}
+                {ts.length > 0 && <div className={`mt-1 text-xs font-semibold ${doneN === ts.length ? 'text-emerald-700' : 'text-blue-700'}`}>Тапсырмалар: {doneN} / {ts.length} орындалды{doneN === ts.length ? ' ✓' : ''}</div>}
               </div>
               <span className="shrink-0 rounded-full bg-blue-600 px-3 py-1 text-sm font-semibold text-white">Ашу →</span>
             </button>
@@ -57,8 +57,7 @@ export default function Lessons({
 }
 
 function LessonView({ l, open, onOpen, onBack }: { l: Lesson; open: Exam[]; onOpen: (examId: string, s: Subj) => void; onBack: () => void }) {
-  const test = l.testSuffix ? open.find((e) => e.id.endsWith(l.testSuffix!)) : undefined
-  const subj = test?.subjects[0]
+  const tests = (l.tests ?? []).map((x) => ({ ...x, e: open.find((e) => e.id.endsWith(x.suffix)) })).filter((x) => x.e && x.e.subjects[0]) as { suffix: string; label: string; e: Exam }[]
   return (
     <div className="mx-auto max-w-2xl">
       <button onClick={onBack} className="mb-3 text-sm font-semibold text-blue-600">← Сабақтар</button>
@@ -68,32 +67,42 @@ function LessonView({ l, open, onOpen, onBack }: { l: Lesson; open: Exam[]; onOp
         <p className="mt-1 text-sm text-slate-500">{l.subtitle}</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <a href="#list" className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-700">Список глаголов ↓</a>
-          {subj && <a href="#test" className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-700">Тест ↓</a>}
+          {tests.length > 0 && <a href="#test" className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-700">Задания ↓</a>}
         </div>
         {l.kind === 'irregular' && <div className="lesson-body mt-4" dangerouslySetInnerHTML={{ __html: IRREGULAR_HTML }} />}
       </div>
       {l.kind === 'irregular' && <VerbList />}
-      {subj && (
+      {tests.length > 0 && (
         <div id="test" className="mt-5 rounded-2xl border border-blue-200 bg-blue-50/60 p-4">
           <div className="text-sm font-bold uppercase tracking-wider text-blue-700">Проверь себя</div>
-          <button
-            disabled={!subj.open || subj.done}
-            onClick={() => onOpen(test!.id, subj)}
-            className={`mt-2 flex w-full items-center justify-between rounded-2xl border p-4 text-left ${subj.open && !subj.done ? 'border-blue-200 bg-white shadow-sm active:scale-[.99]' : 'border-slate-200 bg-slate-100/60'}`}
-          >
-            <div>
-              <div className="text-lg font-semibold">{test!.title}</div>
-              <div className="text-sm text-slate-500">{subj.questions} сұрақ{subj.minutes ? ` · ⏱ ${subj.minutes} мин` : ''}</div>
-            </div>
-            {subj.done ? (
-              <span className="rounded-full bg-emerald-100 px-3 py-1 text-sm font-semibold text-emerald-700">Тапсырылды ✓</span>
-            ) : subj.open ? (
-              <span className="rounded-full bg-blue-600 px-3 py-1 text-sm font-semibold text-white">Бастау →</span>
-            ) : (
-              <span className="rounded-full bg-slate-200 px-3 py-1 text-sm text-slate-500">Жабық</span>
-            )}
-          </button>
-          {subj.done && <p className="mt-2 text-sm text-slate-600">Нәтижесі «Нәтижелерім» бөлімінде.</p>}
+          <div className="mt-2 space-y-2.5">
+            {tests.map(({ suffix, label, e }, i) => {
+              const subj = e.subjects[0]
+              const can = subj.open && !subj.done
+              return (
+                <button
+                  key={suffix}
+                  disabled={!can}
+                  onClick={() => onOpen(e.id, subj)}
+                  className={`flex w-full items-center justify-between gap-3 rounded-2xl border p-4 text-left ${can ? 'border-blue-200 bg-white shadow-sm active:scale-[.99]' : 'border-slate-200 bg-slate-100/60'}`}
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold uppercase tracking-wider text-slate-400">Задание {i + 1}</div>
+                    <div className="text-lg font-semibold">{label}</div>
+                    <div className="text-sm text-slate-500">{subj.questions} сұрақ{subj.minutes ? ` · ⏱ ${subj.minutes} мин` : ''}</div>
+                  </div>
+                  {subj.done ? (
+                    <span className="shrink-0 rounded-full bg-emerald-100 px-3 py-1 text-sm font-semibold text-emerald-700">Тапсырылды ✓</span>
+                  ) : subj.open ? (
+                    <span className="shrink-0 rounded-full bg-blue-600 px-3 py-1 text-sm font-semibold text-white">Бастау →</span>
+                  ) : (
+                    <span className="shrink-0 rounded-full bg-slate-200 px-3 py-1 text-sm text-slate-500">Жабық</span>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+          <p className="mt-2 text-sm text-slate-600">Нәтижелері «Нәтижелерім» бөлімінде.</p>
         </div>
       )}
     </div>
