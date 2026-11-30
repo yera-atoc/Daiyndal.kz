@@ -1,5 +1,7 @@
 'use client'
 
+import Lessons from '@/components/bilim/Lessons'
+import { lessonsFor, isLessonTest } from '@/lib/lessons'
 import { useCallback, useEffect, useState } from 'react'
 import AnswerSheet, { type SheetSubject } from '@/components/bilim/AnswerSheet'
 import {
@@ -65,7 +67,7 @@ type Practice = {
 }
 type Upcoming = { id: string; title: string; opens_at: string; subjects: string[] }
 type Me = { student: { id: string; name: string }; group: { id: string; name: string }; open: OpenExam[]; upcoming?: Upcoming[]; now?: number; results: Summary[]; practice?: Practice[]; season?: SeasonView | null }
-type Tab = 'tests' | 'level' | 'coach' | 'english' | 'results' | 'rating'
+type Tab = 'tests' | 'level' | 'coach' | 'english' | 'lessons' | 'results' | 'rating'
 // Сөздік тесттер «Ағылшын тілі» бөліміне шығады
 const isVocab = (e: { id: string; title: string }) => /сөздік/i.test(e.title) || /_sozdik-v|vocab/i.test(e.id)
 
@@ -251,6 +253,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
   const coach = coachAllowed(me.group.id, me.group.name)
 
   const hasVocab = !!me && ((me.practice ?? []).some(isVocab) || me.open.some(isVocab))
+  const hasLessons = lessonsFor(me.group.name).length > 0
   const go = (t: Tab) => {
     setTab(t)
     setSheet(null)
@@ -287,6 +290,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
               ...(nish ? [['level', 'Деңгей']] : []),
               ...(coach ? [['coach', 'Көмекші']] : []),
               ...(hasVocab ? [['english', 'Ағылшын тілі']] : []),
+              ...(hasLessons ? [['lessons', 'Сабақтар']] : []),
               ['results', 'Нәтижелерім'],
               ['rating', 'Рейтинг'],
             ] as [Tab, string][]).map(([t, l]) => (
@@ -377,6 +381,12 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
             english
             onOpen={(examId, subject) => { setDone(null); if (subject.minutes) setGate({ examId, subject }); else setSheet({ examId, subject }) }}
             onPractice={(examId, subjectId) => { setDone(null); setDrill({ examId, subjectId }); window.scrollTo({ top: 0 }) }}
+          />
+        ) : tab === 'lessons' ? (
+          <Lessons
+            groupName={me.group.name}
+            open={me.open}
+            onOpen={(examId, subject) => { setDone(null); if (subject.minutes) setGate({ examId, subject }); else setSheet({ examId, subject }) }}
           />
         ) : tab === 'results' ? (
           detail ? (
@@ -509,7 +519,7 @@ function Tests({
 }) {
   // Сынақ бөлімі — сөздік тесттерсіз; «Ағылшын тілі» бөлімі — тек сөздік тесттер
   const practice = (me.practice ?? []).filter((e) => isVocab(e) === english)
-  const openList = me.open.filter((e) => isVocab(e) === english)
+  const openList = me.open.filter((e) => isVocab(e) === english && !isLessonTest(e.id, me.group.name))
   if (english) return <Vocab open={openList} practice={practice} done={done} onOpen={onOpen} onPractice={onPractice} />
   return (
     <div className="mx-auto max-w-xl">
