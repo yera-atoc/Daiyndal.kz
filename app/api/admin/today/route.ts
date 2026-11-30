@@ -181,9 +181,27 @@ export async function GET() {
       byTeacher: typeof p.recorded_by === 'string' ? p.recorded_by.startsWith('teacher:') : /қабылдады:/.test(p.note ?? '') && !/әкімші/.test(p.note ?? ''),
     }))
 
+    // Жағымды статистика (бірінші бетке): соңғы 4 апта
+    const attRows = (att.data ?? []).filter((a: any) => a.status !== 'excused')
+    const attPct = attRows.length ? Math.round((100 * attRows.filter((a: any) => a.status === 'present' || a.status === 'late').length) / attRows.length) : null
+    const hwRows = ((hw as any).data ?? []) as { mark: HwMark }[]
+    const hwPct = hwRows.length ? Math.round((100 * hwRows.reduce((a, h) => a + (h.mark === 'done' ? 1 : h.mark === 'partial' ? 0.5 : 0), 0)) / hwRows.length) : null
+    const weekAgo = addDays(today, -7)
+    const lessonsWeek = new Set((att.data ?? []).filter((a: any) => a.date >= weekAgo).map((a: any) => `${a.class_id}|${a.date}`)).size
+    const stats = {
+      students: active.length,
+      groups: (groups.data ?? []).length,
+      teachers: (teachers.data ?? []).length,
+      att: attPct,
+      hw: hwPct,
+      lessonsWeek,
+      perfect: Array.from(attBy.entries()).filter(([id, rows]) => byId.has(id) && rows.length >= 4 && rows.every((r) => r.status === 'present' || r.status === 'excused')).length,
+    }
+
     return NextResponse.json(
       {
         today,
+        stats,
         lessons: lessons.map((l) => ({ ...l, phone: tPhone.get(l.teacherId) ?? null })),
         debts,
         soon,

@@ -13,12 +13,40 @@ type Lesson = { classId: string; name: string; teacher: string; teacherId: strin
 type Debt = { id: string; name: string; group: string | null; phone: string | null; amount: number | null; deadline: string | null; days: number }
 type Watch = { id: string; name: string; phone: string | null; absStreak: number; hwStreak: number; att: number | null; hw: number | null }
 type Pay = { id: string; name: string; amount: number | null; date: string; note: string | null; byTeacher: boolean }
-type Data = { today: string; lessons: Lesson[]; debts: Debt[]; soon: number; watch: Watch[]; payments: Pay[]; paidToday: number; leads: number; schedule?: { missingToday: number; create: number; update: number }; btLink?: { link: number; create: number; newGroups: number; ambiguous: string[]; error?: string } | null; ktp?: { without: number; matched: number; error?: string } | null }
+type Stats = { students: number; groups: number; teachers: number; att: number | null; hw: number | null; lessonsWeek: number; perfect: number }
+type Data = { today: string; stats?: Stats; lessons: Lesson[]; debts: Debt[]; soon: number; watch: Watch[]; payments: Pay[]; paidToday: number; leads: number; schedule?: { missingToday: number; create: number; update: number }; btLink?: { link: number; create: number; newGroups: number; ambiguous: string[]; error?: string } | null; ktp?: { without: number; matched: number; error?: string } | null }
 
 const wa = (phone: string | null, text: string) => {
   const p = waPhone(phone)
   return p ? `https://wa.me/${p}?text=${encodeURIComponent(text)}` : null
 }
+
+// Күннің сөзі: күн сайын біреуі (барлығы — мақал-мәтелдер мен ұлы ойшылдардың сөздері)
+const QUOTES: [string, string][] = [
+  ['Ұстазы жақсының ұстамы жақсы.', 'Қазақ мақалы'],
+  ['Білім — таусылмас қазына.', 'Қазақ мақалы'],
+  ['Еңбек етсең ерінбей, тояды қарның тіленбей.', 'Абай'],
+  ['Ғылым таппай мақтанба.', 'Абай'],
+  ['Талап, еңбек, терең ой, қанағат, рақым — ойлап қой.', 'Абай'],
+  ['Оқу — инемен құдық қазғандай.', 'Қазақ мақалы'],
+  ['Бала — болашақтың айнасы.', 'Қазақ мақалы'],
+  ['Кел, балалар, оқылық!', 'Ыбырай Алтынсарин'],
+  ['Бірлік бар жерде — тірлік бар.', 'Қазақ мақалы'],
+  ['Өнер алды — қызыл тіл.', 'Қазақ мақалы'],
+  ['Жақсы ұстаз — шәкіртінің екінші ата-анасы.', 'Халық даналығы'],
+  ['Тамшыдан тама берсе, тас тесіледі.', 'Қазақ мақалы'],
+  ['Бүгінгі ісіңді ертеңге қалдырма.', 'Қазақ мақалы'],
+  ['Сабыр түбі — сары алтын.', 'Қазақ мақалы'],
+  ['Учитель, воспитай ученика, чтобы было у кого учиться.', 'Народная мудрость'],
+  ['Повторение — мать учения.', 'Пословица'],
+  ['Терпение и труд всё перетрут.', 'Пословица'],
+  ['Не ошибается тот, кто ничего не делает.', 'Пословица'],
+  ['Ученье — свет, а неученье — тьма.', 'Пословица'],
+  ['Каждый урок сегодня — это чей-то успех завтра.', 'Beles'],
+  ['Сіздің әр сабағыңыз — бір баланың болашағына салынған кірпіш.', 'Beles'],
+  ['Кішкентай қадамдар күн сайын — үлкен нәтиже.', 'Beles'],
+]
+const quoteOf = (iso: string) => QUOTES[Math.abs(iso.split('-').reduce((a, x) => a * 31 + Number(x), 7)) % QUOTES.length]
 
 /** Әкімшінің басты беті: тек назар керек нәрселер, әрқайсысына бір батырма */
 export default function AdminToday({ go }: { go: (view: string) => void }) {
@@ -30,7 +58,6 @@ export default function AdminToday({ go }: { go: (view: string) => void }) {
   const [helpOpen, setHelpOpen] = useState(false)
   const [toast, setToast] = useState('')
   const [syncing, setSyncing] = useState(false)
-  const [oldOpen, setOldOpen] = useState(false)
   const flash = (m: string) => {
     setToast(m)
     setTimeout(() => setToast(''), 3500)
@@ -107,33 +134,27 @@ export default function AdminToday({ go }: { go: (view: string) => void }) {
   if (!d) return <p className="py-16 text-center text-sm" style={{ color: BRAND.muted }}>Жүктелуде…</p>
 
   const notDone = d.lessons.filter((l) => !l.done)
-  const teacherPays = d.payments.filter((p) => p.byTeacher)
   const sch = d.schedule
   const needSync = !!sch && (sch.create > 0 || sch.update > 0)
-  const allGood = !notDone.length && !d.debts.length && !d.watch.length && !d.leads && !needSync
-  // Қарыздар: жуырда өткендер — бірінші (әрекет керек), ұзақ қарыздар — жиналып тұрады
-  const week = d.debts.filter((x) => x.days >= -7)
-  const month = d.debts.filter((x) => x.days < -7 && x.days >= -31)
-  const old = d.debts.filter((x) => x.days < -31)
-  const debtRow = (s: Debt) => {
-    const link = wa(s.phone, parentText('pay', s.name, { amount: s.amount, days: s.days }))
-    return (
-      <Row key={s.id} title={s.name} sub={[s.group, s.amount ? tg(s.amount) : null, s.days === 0 ? 'бүгін' : `${Math.abs(s.days)} күн кешікті`, s.deadline ? `(${dmy(s.deadline)})` : null].filter(Boolean).join(' · ')} bad={s.days < -31}>
-        {link && <A href={link} light>Еске салу</A>}
-        <button onClick={() => setPay(s)} className="rounded-lg px-3 py-1.5 text-xs font-bold text-white" style={{ background: '#15803D' }}>Төледі</button>
-      </Row>
-    )
-  }
+  const allGood = !notDone.length && !d.watch.length && !needSync
 
   return (
     <div className="space-y-5">
-      {/* Сандар — әрқайсысы өз бөліміне апарады */}
+      <Greeting today={d.today} />
+
+      {/* Жағымды сандар — әрқайсысы өз бөліміне апарады */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Tile label="Бүгінгі сабақ" value={`${d.lessons.length - notDone.length}/${d.lessons.length}`} hint="журнал толтырылды" tone={notDone.length ? 'warn' : 'ok'} onClick={() => setLessonsOpen(true)} />
-        <Tile label="Қарыз" value={String(d.debts.length)} hint={d.soon ? `тағы ${d.soon} — 3 күнде` : 'төлем күні өткен'} tone={d.debts.length ? 'bad' : 'ok'} onClick={() => go('payments')} />
-        <Tile label="Бүгін түсті" value={tg(d.paidToday)} hint={`${d.payments.filter((p) => p.date === d.today).length} төлем`} tone="ok" onClick={() => go('payments')} />
-        <Tile label="Жаңа өтінім" value={String(d.leads)} hint="сайттан" tone={d.leads ? 'warn' : 'ok'} onClick={() => go('leads')} />
+        <Tile label="Оқушыларымыз" value={String(d.stats?.students ?? '—')} hint={`${d.stats?.groups ?? 0} топ · ${d.stats?.teachers ?? 0} мұғалім`} tone="good" onClick={() => go('students')} />
+        <Tile label="Қатысу · 4 апта" value={d.stats?.att != null ? `${d.stats.att}%` : '—'} hint={d.stats?.perfect ? `${d.stats.perfect} оқушы бірде-бір сабақ жібермеді` : 'сабаққа келу деңгейі'} tone="good" onClick={() => setGridOpen(true)} />
+        <Tile label="Үй тапсырмасы" value={d.stats?.hw != null ? `${d.stats.hw}%` : '—'} hint={d.stats?.lessonsWeek ? `осы аптада ${d.stats.lessonsWeek} сабақ өтті` : 'орындалу деңгейі'} tone="good" onClick={() => setGridOpen(true)} />
       </div>
+      {d.leads > 0 && (
+        <button onClick={() => go('leads')} className="flex w-full items-center justify-between rounded-2xl border px-4 py-3 text-left text-sm" style={{ borderColor: '#FDE68A', background: '#FFFBEB' }}>
+          <span><b>🎉 Сайттан {d.leads} жаңа өтінім</b> — жаңа оқушылар бізге келгісі келеді</span>
+          <span className="font-semibold" style={{ color: '#B45309' }}>Ашу →</span>
+        </button>
+      )}
 
       {allGood && <div className="rounded-2xl bg-emerald-50 p-5 text-center text-sm font-semibold text-emerald-800">Бәрі тәртіпте — бүгін назар аударатын ештеңе жоқ ✓</div>}
 
@@ -191,25 +212,6 @@ export default function AdminToday({ go }: { go: (view: string) => void }) {
         </Block>
       )}
 
-      {d.debts.length > 0 && (
-        <Block title={`Төлемі өткен оқушылар · ${d.debts.length}`} note="Жуырда өткендері жоғарыда. «Төледі» — бір басу; «Еске салу» — ата-анаға дайын хабарлама">
-          {week.length > 0 && <Sub label={`Осы аптада · ${week.length}`} />}
-          {week.map(debtRow)}
-          {month.length > 0 && <Sub label={`1–4 апта бұрын · ${month.length}`} />}
-          {month.map(debtRow)}
-          {old.length > 0 && (
-            <>
-              <button onClick={() => setOldOpen(!oldOpen)} className="flex w-full items-center justify-between px-4 py-2.5 text-left text-sm font-semibold" style={{ background: '#FEF2F2', color: '#B91C1C' }}>
-                <span>1 айдан көп · {old.length}</span>
-                <span>{oldOpen ? 'Жасыру ▴' : 'Көрсету ▾'}</span>
-              </button>
-              {oldOpen && old.map(debtRow)}
-              {!oldOpen && <p className="px-4 py-2 text-xs" style={{ color: BRAND.muted }}>Ескі төлем күні жаңартылмаған болуы мүмкін — «Төлемдер» бетінде тексеріңіз.</p>}
-            </>
-          )}
-        </Block>
-      )}
-
       {d.watch.length > 0 && (
         <Block title="Назар аударатын оқушылар" note="Қатарынан келмеген немесе үй тапсырмасын орындамай жүрген — ата-анаға хабар беріңіз. Толық тізім (бағалары түскендер де) — «Көмек керек оқушылар»">
           {d.watch.map((s) => {
@@ -221,14 +223,6 @@ export default function AdminToday({ go }: { go: (view: string) => void }) {
               </Row>
             )
           })}
-        </Block>
-      )}
-
-      {teacherPays.length > 0 && (
-        <Block title="Мұғалімдер қабылдаған төлемдер (7 күн)" note="Кассамен салыстыру үшін">
-          {teacherPays.map((p) => (
-            <Row key={p.id} title={`${p.name} — ${tg(p.amount)}`} sub={[dmy(p.date), p.note].filter(Boolean).join(' · ')} />
-          ))}
         </Block>
       )}
 
@@ -275,12 +269,103 @@ export default function AdminToday({ go }: { go: (view: string) => void }) {
   )
 }
 
+function Greeting({ today }: { today: string }) {
+  const [q, a] = quoteOf(today)
+  const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Almaty', hour: 'numeric', hour12: false }).format(new Date()))
+  const hi = h < 12 ? 'Қайырлы таң' : h < 18 ? 'Қайырлы күн' : 'Қайырлы кеш'
+  return (
+    <section className="relative overflow-hidden rounded-2xl p-5 text-white" style={{ background: 'linear-gradient(120deg,#1D4ED8,#4338CA 60%,#7C3AED)' }}>
+      <div className="text-sm font-semibold opacity-85">{hi}! ☀️</div>
+      <p className="mt-2 text-xl font-bold leading-snug sm:text-2xl">«{q}»</p>
+      <p className="mt-1 text-sm opacity-80">— {a}</p>
+      <div className="pointer-events-none absolute -right-6 -top-10 text-[120px] font-black opacity-10">”</div>
+    </section>
+  )
+}
+
+/** «Төлемдер» бетінің басындағы блок: төлемі өткендер + мұғалімдер қабылдаған төлемдер (бірінші беттен көшірілді) */
+export function DebtsPanel() {
+  const [d, setD] = useState<Data | null>(null)
+  const [pay, setPay] = useState<Debt | null>(null)
+  const [oldOpen, setOldOpen] = useState(false)
+  const [toast, setToast] = useState('')
+  const load = useCallback(async () => {
+    const r = await fetch('/api/admin/today', { cache: 'no-store' })
+    const j = await r.json().catch(() => null)
+    if (r.ok && j) setD(j)
+  }, [])
+  useEffect(() => {
+    load()
+  }, [load])
+  if (!d) return null
+  const week = d.debts.filter((x) => x.days >= -7)
+  const month = d.debts.filter((x) => x.days < -7 && x.days >= -31)
+  const old = d.debts.filter((x) => x.days < -31)
+  const teacherPays = d.payments.filter((p) => p.byTeacher)
+  const debtRow = (s: Debt) => {
+    const link = wa(s.phone, parentText('pay', s.name, { amount: s.amount, days: s.days }))
+    return (
+      <Row key={s.id} title={s.name} sub={[s.group, s.amount ? tg(s.amount) : null, s.days === 0 ? 'бүгін' : `${Math.abs(s.days)} күн кешікті`, s.deadline ? `(${dmy(s.deadline)})` : null].filter(Boolean).join(' · ')} bad={s.days < -31}>
+        {link && <A href={link} light>Еске салу</A>}
+        <button onClick={() => setPay(s)} className="rounded-lg px-3 py-1.5 text-xs font-bold text-white" style={{ background: '#15803D' }}>Төледі</button>
+      </Row>
+    )
+  }
+  return (
+    <div className="mb-5 space-y-4">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <Tile label="Бүгін түсті" value={tg(d.paidToday)} hint={`${d.payments.filter((p) => p.date === d.today).length} төлем`} tone="ok" onClick={() => {}} />
+        <Tile label="Төлемі өткен" value={String(d.debts.length)} hint={d.soon ? `тағы ${d.soon} — 3 күнде` : 'төлем күні өткен'} tone={d.debts.length ? 'bad' : 'ok'} onClick={() => document.getElementById('debts')?.scrollIntoView({ behavior: 'smooth' })} />
+      </div>
+      {d.debts.length > 0 && (
+        <div id="debts">
+          <Block title={`Төлемі өткен оқушылар · ${d.debts.length}`} note="Жуырда өткендері жоғарыда. «Төледі» — бір басу; «Еске салу» — ата-анаға дайын хабарлама">
+            {week.length > 0 && <Sub label={`Осы аптада · ${week.length}`} />}
+            {week.map(debtRow)}
+            {month.length > 0 && <Sub label={`1–4 апта бұрын · ${month.length}`} />}
+            {month.map(debtRow)}
+            {old.length > 0 && (
+              <>
+                <button onClick={() => setOldOpen(!oldOpen)} className="flex w-full items-center justify-between px-4 py-2.5 text-left text-sm font-semibold" style={{ background: '#FEF2F2', color: '#B91C1C' }}>
+                  <span>1 айдан көп · {old.length}</span>
+                  <span>{oldOpen ? 'Жасыру ▴' : 'Көрсету ▾'}</span>
+                </button>
+                {oldOpen && old.map(debtRow)}
+              </>
+            )}
+          </Block>
+        </div>
+      )}
+      {teacherPays.length > 0 && (
+        <Block title="Мұғалімдер қабылдаған төлемдер (7 күн)" note="Кассамен салыстыру үшін">
+          {teacherPays.map((p) => (
+            <Row key={p.id} title={`${p.name} — ${tg(p.amount)}`} sub={[dmy(p.date), p.note].filter(Boolean).join(' · ')} />
+          ))}
+        </Block>
+      )}
+      {pay && (
+        <AdminPay
+          s={pay}
+          onClose={() => setPay(null)}
+          onDone={(m) => {
+            setPay(null)
+            setToast(m)
+            setTimeout(() => setToast(''), 3500)
+            load()
+          }}
+        />
+      )}
+      {toast && <div className="fixed inset-x-0 bottom-6 z-50 mx-auto w-fit rounded-2xl px-4 py-2.5 text-sm font-semibold text-white shadow-lg" style={{ background: BRAND.ink }}>{toast}</div>}
+    </div>
+  )
+}
+
 function Sub({ label }: { label: string }) {
   return <div className="px-4 py-1.5 text-[11px] font-bold uppercase tracking-wide" style={{ background: BRAND.paper, color: BRAND.muted }}>{label}</div>
 }
 
-function Tile({ label, value, hint, tone, onClick }: { label: string; value: string; hint: string; tone: 'ok' | 'warn' | 'bad'; onClick: () => void }) {
-  const c = tone === 'bad' ? '#B91C1C' : tone === 'warn' ? '#B45309' : BRAND.text
+function Tile({ label, value, hint, tone, onClick }: { label: string; value: string; hint: string; tone: 'ok' | 'warn' | 'bad' | 'good'; onClick: () => void }) {
+  const c = tone === 'bad' ? '#B91C1C' : tone === 'warn' ? '#B45309' : tone === 'good' ? '#15803D' : BRAND.text
   return (
     <button onClick={onClick} className="rounded-2xl border bg-white p-4 text-left transition hover:shadow-sm" style={{ borderColor: BRAND.line }}>
       <div className="text-xs font-medium" style={{ color: BRAND.muted }}>{label}</div>

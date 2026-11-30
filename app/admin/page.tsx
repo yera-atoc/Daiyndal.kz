@@ -28,7 +28,7 @@ import Import from '@/components/crm/Import'
 import Parents from '@/components/crm/Parents'
 import Proctor from '@/components/crm/Proctor'
 import TeacherOps from '@/components/crm/TeacherOps'
-import AdminToday from '@/components/crm/Today'
+import AdminToday, { DebtsPanel } from '@/components/crm/Today'
 
 type View = 'today' | 'jarvis' | 'import' | 'parents' | 'proctor' | 'tops' | 'overview' | 'students' | 'payments' | 'attendance' | 'schedule' | 'rooms' | 'groups' | 'teachers' | 'journal' | 'lessons' | 'leads' | 'site'
 
@@ -192,7 +192,12 @@ function Crm() {
         {view === 'proctor' && <Proctor />}
         {view === 'tops' && <TeacherOps flash={flash} />}
         {view === 'students' && <Students data={data} reload={load} flash={flash} openId={openId} setOpenId={setOpenId} payId={payId} setPayId={setPayId} />}
-        {view === 'payments' && <Payments data={data} reload={load} flash={flash} onStudent={openStudent} />}
+        {view === 'payments' && (
+          <>
+            <DebtsPanel />
+            <Payments data={data} reload={load} flash={flash} onStudent={openStudent} />
+          </>
+        )}
         {view === 'attendance' && <Attendance key={attGroup ?? ''} data={data} reload={load} flash={flash} initialGroup={attGroup} />}
         {view === 'schedule' && <Schedule data={data} reload={load} flash={flash} />}
         {view === 'rooms' && <Rooms data={data} reload={load} flash={flash} />}
