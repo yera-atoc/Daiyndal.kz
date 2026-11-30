@@ -11,7 +11,8 @@ export const maxDuration = 30
 // Клиент бұл конфигпен қосылады; нұсқаулықтың өзі токенде бекітілген (оқушы өзгерте алмайды)
 const LIVE_CONFIG = {
   responseModalities: [Modality.AUDIO],
-  inputAudioTranscription: {},
+  // Транскрипция тек экранға көрсету үшін: тілді қазақша/орысша деп нұсқаймыз (әйтпесе түрікше, латынша жазып жібереді)
+  inputAudioTranscription: { languageCodes: ['kk', 'ru'], customVocabulary: ['НЗМ', 'Белес', 'ньютон', 'вольт', 'ампер', 'бөлшек', 'теңдеу', 'периметр', 'ауданы', 'пайыз', 'жылдамдық', 'уақыт', 'қашықтық'] },
   outputAudioTranscription: {},
   // Басып тұрып сөйлеу: бастау/аяқтауды оқушы өзі белгілейді (сыныптағы шу әңгімені бұзбасын)
   realtimeInputConfig: { automaticActivityDetection: { disabled: true } },
