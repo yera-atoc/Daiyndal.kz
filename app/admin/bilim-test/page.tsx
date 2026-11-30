@@ -287,6 +287,25 @@ function Admin() {
               {current === 'settings' && (
                 <Settings exam={exam} draft={draft} setDraft={setDraft} hasSubs={data.submissions.length > 0} onInstant={(e, note) => save(e, note)} busy={busy} />
               )}
+              {current === 'settings' && data.submissions.length > 0 && (
+                <div className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4">
+                  <h3 className="font-bold text-red-700">Қауіпті аймақ</h3>
+                  <p className="mt-1 text-sm text-slate-600">«{group.name} · {exam.title}»: барлық оқушының жауап парағы ({data.submissions.length}) мен нәтижесі өшіріледі. Сұрақтар мен кілт сақталады. Қайтару мүмкін емес.</p>
+                  <button
+                    disabled={busy}
+                    onClick={async () => {
+                      if (!confirm(`«${group.name} · ${exam.title}» сынағының ${data.submissions.length} жауап парағы біржола өшіріледі. Қайтару мүмкін емес. Жалғастырасыз ба?`)) return
+                      if (!confirm('Соңғы растау: барлық нәтиже өшсін бе?')) return
+                      const j = await post<{ removed: number }>({ action: 'clear-exam-results', exam: exam.id, confirm: true })
+                      await refresh()
+                      flash(`${j.removed} жауап парағы өшірілді`)
+                    }}
+                    className="mt-3 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                  >
+                    Барлық нәтижені өшіру
+                  </button>
+                </div>
+              )}
             </>
           )}
 
