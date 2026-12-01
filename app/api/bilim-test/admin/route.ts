@@ -2,7 +2,7 @@ import { logServerError } from '@/lib/serverLog'
 import { NextRequest, NextResponse } from 'next/server'
 import { isAdmin } from '@/lib/requireAdmin'
 import { syncBtAddToCrm, syncBtDeleteToCrm, syncBtGroupToCrm, syncBtRenameToCrm } from '@/lib/crmSync'
-import { GROUP_ID_RE, LETTERS, MONTH_RE, cleanName, type Exam, type Group, type SubjectConfig } from '@/lib/bilimTest'
+import { GROUP_ID_RE, MONTH_RE, cleanName, normAnswer, type Exam, type Group, type SubjectConfig } from '@/lib/bilimTest'
 import {
   addStudent,
   deleteGroup,
@@ -80,6 +80,7 @@ function cleanSubjects(list: any): SubjectConfig[] {
       options: Math.min(5, Math.max(2, Math.round(Number(s?.options) || 4))),
       // минут, секундқа дейінгі дәлдікпен (6 мин 7 сек = 367/60)
       ...(Number(s?.minutes) > 0 ? { minutes: Math.min(300, Math.round(Number(s.minutes) * 60) / 60) } : {}),
+      ...(Number(s?.multiFrom) >= 2 ? { multiFrom: Math.round(Number(s.multiFrom)) } : {}),
       ...(Number(s?.penalty) > 0 ? { penalty: Math.min(100, Number(s.penalty)) } : {}),
     }))
     .filter((s) => SUBJ_ID_RE.test(s.id) && s.name && !seen.has(s.id) && seen.add(s.id))
@@ -96,9 +97,8 @@ function cleanExam(e: any, existing: Exam): Exam {
   const answer_key: Exam['answer_key'] = {}
   const questions: Exam['questions'] = {}
   for (const s of subjects) {
-    const allowed = LETTERS.slice(0, s.options)
     const k = e?.answer_key?.[s.id]
-    if (Array.isArray(k)) answer_key[s.id] = Array.from({ length: s.questions }, (_, i) => (allowed.includes(k[i]) ? k[i] : ''))
+    if (Array.isArray(k)) answer_key[s.id] = Array.from({ length: s.questions }, (_, i) => normAnswer(s, i, k[i]))
     const q = e?.questions?.[s.id]
     if (Array.isArray(q)) {
       questions[s.id] = Array.from({ length: s.questions }, (_, i) => {
@@ -113,7 +113,7 @@ function cleanExam(e: any, existing: Exam): Exam {
         if (topic) out.topic = topic
         if (image) out.image = image
         // Жауап нұсқаларының мәтіні (сақтағанда өшіп кетпесін)
-        if (Array.isArray(x.options) && x.options.length) out.options = x.options.slice(0, s.options).map((o: any) => String(o ?? '').slice(0, 1000))
+        if (Array.isArray(x.options) && x.options.length) out.options = x.options.slice(0, Math.max(s.options, s.multiFrom ? 6 : 0)).map((o: any) => String(o ?? '').slice(0, 1000))
         return out
       })
     }
@@ -189,8 +189,7 @@ export async function POST(req: NextRequest) {
       if (!exam || !cfg) return bad('Сынақ табылмады', 404)
       const st = (await listStudents(exam.group_id)).find((s) => s.full_name === String(b.student ?? ''))
       if (!st) return bad('Оқушы табылмады', 404)
-      const allowed = LETTERS.slice(0, cfg.options)
-      const answers = Array.isArray(b.answers) ? b.answers.map((a: unknown) => (typeof a === 'string' && allowed.includes(a) ? a : '')) : null
+      const answers = Array.isArray(b.answers) ? b.answers.map((a: unknown, i: number) => normAnswer(cfg, i, a)) : null
       if (!answers || answers.length !== cfg.questions) return bad('Жауап парағы дұрыс емес')
       await replaceSubmission({ exam_id: exam.id, student_name: st.full_name, subject: cfg.id, answers })
       return NextResponse.json({ ok: true })

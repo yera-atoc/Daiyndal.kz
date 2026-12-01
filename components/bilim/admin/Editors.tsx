@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '@/lib/supabaseClient'
 import {
   LETTERS,
+  isMultiQ,
+  normAnswer,
   commonDelta,
   examMax,
   pct,
@@ -640,6 +642,9 @@ export function KeyEditor({ draft, setDraft }: { draft: Exam; setDraft: (e: Exam
               <h3 className="font-semibold">{s.name}</h3>
               <span className={`text-sm ${filled === s.questions ? 'text-emerald-600' : 'text-slate-500'}`}>{filled} / {s.questions}</span>
             </div>
+            {s.multiFrom ? (
+              <p className="mt-2 text-xs text-slate-500">{s.multiFrom}-сұрақтан бастап бірнеше жауап: ұяшыққа әріптерді қатарынан жазыңыз (мыс. BCE).</p>
+            ) : (
             <input
               value={key.map((k) => k || '·').join('')}
               onChange={(e) => {
@@ -650,8 +655,14 @@ export function KeyEditor({ draft, setDraft }: { draft: Exam; setDraft: (e: Exam
               className="mt-3 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono tracking-[.25em] outline-none focus:border-blue-500"
               placeholder="ABCD…"
             />
+            )}
             <div className="mt-3 grid grid-cols-5 gap-1.5 sm:grid-cols-10">
-              {key.map((k, i) => (
+              {key.map((k, i) => isMultiQ(s, i) ? (
+                <label key={i} className={`flex items-center gap-1 rounded-md border px-1 py-1 text-sm ${k ? 'border-blue-200 bg-blue-50 font-bold text-blue-700' : 'border-slate-200'}`}>
+                  <span className="text-[10px] font-normal text-slate-400">{i + 1}</span>
+                  <input value={k} onChange={(e) => setKey(s.id, key.map((x, j) => (j === i ? normAnswer(s, i, e.target.value.toUpperCase()) : x)))} className="w-full min-w-0 bg-transparent text-center font-mono tracking-wider outline-none" placeholder="·" />
+                </label>
+              ) : (
                 <button
                   key={i}
                   onClick={() => {
@@ -731,3 +742,34 @@ export function StudentDrawer({
   )
 }
 
+
+// Дайын сынақ деректерін (пән, кілт, тақырыптар) JSON түрінде қою: кілт құпия, сондықтан репода емес, әкімшінің қолында
+export function ExamImport({ draft, setDraft, flash }: { draft: Exam; setDraft: (e: Exam) => void; flash: (m: string) => void }) {
+  const [txt, setTxt] = useState('')
+  const apply = () => {
+    try {
+      const j = JSON.parse(txt)
+      const sub = j.subject
+      if (!sub?.id || !sub?.name || !Array.isArray(j.key)) throw new Error('subject және key керек')
+      const n = Number(sub.questions)
+      if (j.key.length !== n) throw new Error(`key ұзындығы ${j.key.length}, сұрақ саны ${n}`)
+      const cfg = { id: String(sub.id), name: String(sub.name), short: String(sub.short || sub.name), max: Number(sub.max), questions: n, options: Number(sub.options) || 4, ...(sub.minutes ? { minutes: Number(sub.minutes) } : {}), ...(sub.multiFrom ? { multiFrom: Number(sub.multiFrom) } : {}) }
+      const key = j.key.map((_: unknown, i: number) => normAnswer(cfg, i, j.key[i]))
+      const prevQ = draft.questions?.[cfg.id] ?? []
+      const qs = Array.from({ length: n }, (_, i) => ({ ...(prevQ[i] ?? {}), ...(Array.isArray(j.topics) && j.topics[i] ? { topic: String(j.topics[i]) } : {}) }))
+      setDraft({ ...draft, ...(j.title ? { title: String(j.title) } : {}), subjects: [cfg], answer_key: { [cfg.id]: key }, questions: { [cfg.id]: qs }, open_subjects: draft.open_subjects.filter((x) => x === cfg.id) })
+      setTxt('')
+      flash(`«${cfg.name}»: ${n} сұрақ, кілт, тақырыптар${cfg.minutes ? `, ${cfg.minutes} мин таймер` : ''} қойылды. Енді «Сақтау» басыңыз.`)
+    } catch (e: any) {
+      flash(`JSON қате: ${e.message}`)
+    }
+  }
+  return (
+    <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-4">
+      <h3 className="font-bold">Сынақ деректерін JSON-нан қою</h3>
+      <p className="mt-1 text-sm text-slate-500">Дайын JSON-ды қойыңыз: пән, таймер, кілт және тақырыптар осы сынаққа толтырылады (бұрынғы пәндер ауыстырылады). Сосын «Сақтау» басыңыз.</p>
+      <textarea value={txt} onChange={(e) => setTxt(e.target.value)} rows={4} spellCheck={false} placeholder='{"subject": {...}, "key": [...], "topics": [...]}' className="mt-3 w-full rounded-lg border border-slate-300 p-2 font-mono text-xs outline-none focus:border-blue-500" />
+      <button onClick={apply} disabled={!txt.trim()} className="mt-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">Қолдану</button>
+    </div>
+  )
+}
