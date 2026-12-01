@@ -756,10 +756,17 @@ export function ExamImport({ draft, setDraft, flash, subs = 0 }: { draft: Exam; 
       const cfg = { id: String(sub.id), name: String(sub.name), short: String(sub.short || sub.name), max: Number(sub.max), questions: n, options: Number(sub.options) || 4, ...(sub.minutes ? { minutes: Number(sub.minutes) } : {}), ...(sub.multiFrom ? { multiFrom: Number(sub.multiFrom) } : {}) }
       const key = j.key.map((_: unknown, i: number) => normAnswer(cfg, i, j.key[i]))
       const prevQ = draft.questions?.[cfg.id] ?? []
-      const qs = Array.from({ length: n }, (_, i) => ({ ...(prevQ[i] ?? {}), ...(Array.isArray(j.topics) && j.topics[i] ? { topic: String(j.topics[i]) } : {}) }))
+      const jq: any[] = Array.isArray(j.questions) ? j.questions : []
+      const qs = Array.from({ length: n }, (_, i) => ({
+        ...(prevQ[i] ?? {}),
+        ...(Array.isArray(j.topics) && j.topics[i] ? { topic: String(j.topics[i]) } : {}),
+        ...(jq[i]?.text ? { text: String(jq[i].text) } : {}),
+        ...(Array.isArray(jq[i]?.options) ? { options: jq[i].options.map((o: unknown) => String(o)) } : {}),
+        ...(jq[i]?.image ? { image: String(jq[i].image) } : {}),
+      }))
       setDraft({ ...draft, ...(j.title ? { title: String(j.title) } : {}), subjects: [cfg], answer_key: { [cfg.id]: key }, questions: { [cfg.id]: qs }, open_subjects: draft.open_subjects.filter((x) => x === cfg.id) })
       setTxt('')
-      flash(`«${cfg.name}»: ${n} сұрақ, кілт, тақырыптар${cfg.minutes ? `, ${cfg.minutes} мин таймер` : ''} қойылды. Енді «Сақтау» басыңыз.`)
+      flash(`«${cfg.name}»: ${n} сұрақ, кілт, тақырыптар${jq.length ? ', сұрақ мәтіндері' : ''}${cfg.minutes ? `, ${cfg.minutes} мин таймер` : ''} қойылды. Енді «Сақтау» басыңыз.`)
     } catch (e: any) {
       flash(`JSON қате: ${e.message}`)
     }
