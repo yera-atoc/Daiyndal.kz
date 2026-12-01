@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { groupMaterials } from '@/lib/teacherAssign'
 import { currentStudent } from '@/lib/bilimTestAuth'
 import { listExams, listGroups, listStudents, listSubmissions, saveExam } from '@/lib/bilimTestStore'
 import { almatyDay, dailyVocabKind, dailyVocabExam, dailyVocabId, isDailyVocabId } from '@/lib/vocabDaily'
@@ -147,6 +148,8 @@ export async function GET() {
         now: Date.now(),
         results,
         practice,
+        // Мұғалім берген материалдар («Сабақтар» бөлімі)
+        materials: await groupMaterials(me.group_id).catch(() => []),
         // Маусым: айлар бойынша нәтиже және рейтинг (НЗМ: Қыркүйек → Наурыз)
         season: seasonFor(me.group_id, groups.find((g) => g.id === me.group_id)?.name) ? await seasonView(me.group_id, { id: me.id }) : null,
       },

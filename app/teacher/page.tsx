@@ -12,6 +12,7 @@ import WeeklyTimetable from '@/components/WeeklyTimetable'
 import TeacherJournal from '@/components/journal/TeacherJournal'
 import EnglishResults from '@/components/teacher/EnglishResults'
 import OverviewTab from '@/components/teacher/OverviewTab'
+import { MaterialAssign, MyGroups, TestAssign, useAssignData, type AssignData } from '@/components/teacher/Assign'
 import Today from '@/components/lesson/Today'
 import PlanEditor from '@/components/lesson/PlanEditor'
 import GroupGrid from '@/components/lesson/GroupGrid'
@@ -71,6 +72,7 @@ export default function TeacherDashboard() {
   const [slots, setSlots] = useState<ScheduleSlot[]>([])
   const [students, setStudents] = useState<StudentRow[]>([])
   const [loading, setLoading] = useState(true)
+  const assign = useAssignData()
 
   async function loadAll() {
     const [meRes, materialsRes, testsRes, scheduleRes, studentsRes] = await Promise.all([
@@ -196,13 +198,14 @@ export default function TeacherDashboard() {
         {tab === 'overview' && <OverviewTab />}
         {tab === 'journal' && <TeacherJournal />}
         {tab === 'schedule' && <ScheduleTab slots={slots} students={students} />}
+        {tab === 'students' && <MyGroups data={assign.data} />}
         {tab === 'students' && <StudentsTab students={students} onRatingChanged={loadAll} />}
         {tab === 'notes' && <NotesTab />}
         {tab === 'results' && <EnglishResults />}
         {(tab === 'materials' || tab === 'tests') && isEnglishSubject(me?.subject) && <EnglishHub tab={tab} />}
-        {tab === 'materials' && <MaterialsTab materials={materials} reload={loadAll} />}
+        {tab === 'materials' && <MaterialsTab materials={materials} reload={loadAll} assign={assign} />}
         {tab === 'materials' && <SharedMaterials mineIds={materials.map((m) => m.id)} />}
-        {tab === 'tests' && <TestsTab tests={tests} reload={loadAll} />}
+        {tab === 'tests' && <TestsTab tests={tests} reload={loadAll} assign={assign} />}
         {tab === 'profile' && <ProfileTab me={me} onSaved={loadAll} />}
       </div>
     </main>
@@ -489,9 +492,11 @@ function EnglishHub({ tab }: { tab: 'materials' | 'tests' }) {
 function MaterialsTab({
   materials,
   reload,
+  assign,
 }: {
   materials: Material[]
   reload: () => Promise<void>
+  assign: { data: AssignData | null; reload: () => Promise<void> }
 }) {
   const [subject, setSubject] = useState(subjects[0].id)
   const [title, setTitle] = useState('')
@@ -646,6 +651,7 @@ function MaterialsTab({
                   Ашу
                 </a>
               )}
+              <MaterialAssign materialId={m.id} data={assign.data} reload={assign.reload} />
             </div>
             <button
               onClick={() => removeMaterial(m.id)}
@@ -777,7 +783,7 @@ function emptyQuestion(): DraftQuestion {
   return { questionText: '', options: ['', '', '', ''], correctIndex: 0 }
 }
 
-function TestsTab({ tests, reload }: { tests: Test[]; reload: () => Promise<void> }) {
+function TestsTab({ tests, reload, assign }: { tests: Test[]; reload: () => Promise<void>; assign: { data: AssignData | null; reload: () => Promise<void> } }) {
   const [subject, setSubject] = useState(subjects[0].id)
   const [title, setTitle] = useState('')
   const [questions, setQuestions] = useState<DraftQuestion[]>([emptyQuestion()])
@@ -929,13 +935,14 @@ function TestsTab({ tests, reload }: { tests: Test[]; reload: () => Promise<void
 
       <div className="mt-6 divide-y divide-zinc-100 rounded-2xl border border-zinc-200 bg-white shadow-sm">
         {tests.map((t) => (
-          <div key={t.id} className="flex items-center justify-between px-4 py-3">
-            <div>
+          <div key={t.id} className="flex items-start justify-between gap-3 px-4 py-3">
+            <div className="min-w-0 flex-1">
               <p className="font-medium text-zinc-900">{t.title}</p>
               <p className="text-xs text-zinc-500">
                 {subjects.find((s) => s.id === t.subject)?.name ?? t.subject} ·{' '}
                 {t.test_questions?.[0]?.count ?? 0} сұрақ
               </p>
+              <TestAssign testId={t.id} data={assign.data} reload={assign.reload} />
             </div>
             <button
               onClick={() => removeTest(t.id)}

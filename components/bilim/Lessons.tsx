@@ -3,6 +3,9 @@
 import { useMemo, useState } from 'react'
 import { lessonsFor, type Lesson } from '@/lib/lessons'
 import { IRREGULAR_HTML, IRREGULAR_VERBS } from '@/lib/lessonIrregular'
+import { fileSrc } from '@/lib/fileUrl'
+
+type Mat = { id: string; title: string; description: string | null; url: string | null; subject: string; created_at: string }
 
 type Subj = { id: string; name: string; questions: number; options: number; minutes?: number; open: boolean; done: boolean }
 type Exam = { id: string; title: string; subjects: Subj[] }
@@ -16,10 +19,12 @@ const GROUPS: Record<string, string> = {
 
 export default function Lessons({
   groupName,
+  materials = [],
   open,
   onOpen,
 }: {
   groupName: string
+  materials?: Mat[]
   open: Exam[]
   onOpen: (examId: string, s: Subj) => void
 }) {
@@ -29,6 +34,30 @@ export default function Lessons({
   return (
     <div className="mx-auto max-w-xl">
       <h1 className="mb-3 text-xl font-bold">Сабақтар</h1>
+      {materials.length > 0 && (
+        <div className="mb-5">
+          <h2 className="mb-2 text-sm font-bold uppercase tracking-wider text-slate-500">Мұғалімнен материалдар</h2>
+          <div className="space-y-2">
+            {materials.map((m) => (
+              <div key={m.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="font-semibold">📎 {m.title}</div>
+                    {m.description && <p className="mt-0.5 whitespace-pre-line text-sm text-slate-600">{m.description}</p>}
+                    <div className="mt-1 text-xs text-slate-400">{new Date(m.created_at).toLocaleDateString('ru-RU')}</div>
+                  </div>
+                  {m.url && (
+                    <a href={fileSrc(m.url) ?? undefined} target="_blank" rel="noreferrer" className="shrink-0 rounded-full bg-blue-600 px-3 py-1 text-sm font-semibold text-white">
+                      Ашу →
+                    </a>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      {list.length > 0 && materials.length > 0 && <h2 className="mb-2 text-sm font-bold uppercase tracking-wider text-slate-500">Сабақтар</h2>}
       <div className="space-y-2.5">
         {list.map((l) => {
           const ts = (l.tests ?? []).map((x) => open.find((e) => e.id.endsWith(x.suffix))).filter(Boolean) as Exam[]

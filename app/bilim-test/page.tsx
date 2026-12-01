@@ -66,7 +66,8 @@ type Practice = {
   subjects: { id: string; name: string; questions: number; max: number; score: number | null; correct: number | null }[]
 }
 type Upcoming = { id: string; title: string; opens_at: string; subjects: string[] }
-type Me = { student: { id: string; name: string }; group: { id: string; name: string }; open: OpenExam[]; upcoming?: Upcoming[]; now?: number; results: Summary[]; practice?: Practice[]; season?: SeasonView | null }
+type TMaterial = { id: string; title: string; description: string | null; url: string | null; subject: string; created_at: string }
+type Me = { student: { id: string; name: string }; group: { id: string; name: string }; open: OpenExam[]; upcoming?: Upcoming[]; now?: number; results: Summary[]; practice?: Practice[]; season?: SeasonView | null; materials?: TMaterial[] }
 type Tab = 'tests' | 'level' | 'coach' | 'english' | 'lessons' | 'results' | 'rating'
 // Сөздік тесттер «Ағылшын тілі» бөліміне шығады
 const isVocab = (e: { id: string; title: string }) => /сөздік/i.test(e.title) || /_sozdik-v|vocab/i.test(e.id)
@@ -253,7 +254,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
   const coach = coachAllowed(me.group.id, me.group.name)
 
   const hasVocab = !!me && ((me.practice ?? []).some(isVocab) || me.open.some(isVocab))
-  const hasLessons = lessonsFor(me.group.name).length > 0
+  const hasLessons = lessonsFor(me.group.name).length > 0 || (me.materials ?? []).length > 0
   const go = (t: Tab) => {
     setTab(t)
     setSheet(null)
@@ -385,6 +386,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
         ) : tab === 'lessons' ? (
           <Lessons
             groupName={me.group.name}
+            materials={me.materials ?? []}
             open={me.open}
             onOpen={(examId, subject) => { setDone(null); if (subject.minutes) setGate({ examId, subject }); else setSheet({ examId, subject }) }}
           />
