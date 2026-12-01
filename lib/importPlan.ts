@@ -1,7 +1,7 @@
 // «Оқушыларды енгізу»: топтар тізімінен нені құру керегін есептеу (таза функциялар, клиент пен сервер).
 
 export type ImpLesson = { days: number[]; start: string; end: string; subject: string; teacherId: string }
-export type ImpStudent = { name: string; parentName: string; parentPhone: string; note: string; id?: string; cands?: string[] }
+export type ImpStudent = { name: string; parentName: string; parentPhone: string; note: string; id?: string; cands?: string[]; /** файлдағы бастапқы аты (базадағыға байланыстырғанда платформадағы аты сақталады) */ src?: string }
 export type ImpGroup = { key: string; name: string; grade: number | null; teacherId: string; lessons: ImpLesson[]; students: ImpStudent[]; crmGroupId?: string; matched?: boolean }
 
 export type PlannedClass = { teacherId: string; name: string; subject: string; days: number[]; students: string[] }

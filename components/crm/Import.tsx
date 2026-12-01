@@ -15,7 +15,8 @@ const SHEET_KEY = 'beles-import-sheet-v1'
 // Мұғалімнің пәні: CRM-де жазылмаса — кестедегі әдеттегі пәні
 const DEFAULT_SUBJECT: Record<string, string> = { Жолтай: 'Математика', Айдын: 'Математика', Ернар: 'Ағылшын тілі', Диана: 'Жаратылыстану', Асан: 'ҰБТ' }
 
-type SheetState = { file: string; warnings: string[]; payments: SheetPayment[]; payDone?: { added: number; skipped: number; missing: string[]; ambiguous: string[] } }
+type PayLink = { name: string; grade: number | null; id: string }
+type SheetState = { file: string; warnings: string[]; payments: SheetPayment[]; manual?: Record<string, string>; payDone?: { added: number; skipped: number; fuzzy?: { name: string; to: string }[]; missing: string[]; ambiguous: string[]; cands?: Record<string, string[]> } }
 
 /** Excel кестесінің талдауы → енгізу жобасы */
 function fromSheet(r: SheetResult, teachers: CTeacher[]): Draft[] {
@@ -93,6 +94,7 @@ function link(s: ImpStudent, st: CStudent, cands?: string[]): ImpStudent {
     ...s,
     id: st.id,
     cands: cands ?? s.cands,
+    src: s.src ?? s.name,
     name: st.full_name.replace(/[)\s]+$/, ''),
     parentName: s.parentName || st.parent_name || '',
     parentPhone: s.parentPhone || st.parent_phone || st.phone || '',
@@ -152,10 +154,15 @@ export default function Import({ teachers, students, crmGroups, reload, flash }:
     setBusy('pay')
     setError('')
     try {
-      const r = await fetch('/api/admin/import/payments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ payments: sheet.payments }) })
+      // Топтарда базадағы оқушыға байланыстырылғандар (файлдағы аты → платформадағы оқушы) және қолмен таңдалғандар
+      const links: PayLink[] = [
+        ...(groups ?? []).flatMap((g) => g.students.filter((st) => st.id).map((st) => ({ name: st.src ?? st.name, grade: g.grade, id: st.id! }))),
+        ...Object.entries(sheet.manual ?? {}).filter(([, id]) => id).map(([name, id]) => ({ name, grade: null, id })),
+      ]
+      const r = await fetch('/api/admin/import/payments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ payments: sheet.payments, links }) })
       const j = await r.json()
       if (!r.ok) throw new Error(j.error ?? 'Қате')
-      setSheet({ ...sheet, payDone: { added: j.added, skipped: j.skipped, missing: j.missing, ambiguous: j.ambiguous } })
+      setSheet({ ...sheet, payDone: { added: j.added, skipped: j.skipped, fuzzy: j.fuzzy, missing: j.missing, ambiguous: j.ambiguous, cands: j.cands } })
       flash(`Төлемдер енгізілді: ${j.added} жаңа${j.skipped ? `, ${j.skipped} бұрын бар еді` : ''}`)
       await reload()
     } catch (e: any) {
@@ -322,13 +329,35 @@ export default function Import({ teachers, students, crmGroups, reload, flash }:
         <div className="rounded-2xl border bg-white p-4 text-sm" style={{ borderColor: BRAND.line }}>
           <div className="font-semibold">Төлемдер: {sheet.payments.length} жазба · {sheet.payments.reduce((a, p) => a + p.amount, 0).toLocaleString('ru-RU')} ₸</div>
           <p className="mt-1 text-xs" style={{ color: BRAND.muted }}>
-            «толық төлемдер» бетінен. Оқушы аты-жөні бойынша табылады, сондықтан алдымен топтарды енгізіңіз. Күні жазылмаған төлем айдың 1-күнімен жазылады. Қайта басса, екі рет жазылмайды.
+            «толық төлемдер» бетінен. Оқушы платформадағы аты бойынша табылады (аты өзгертілген болса — ұқсастығы бойынша), сондықтан алдымен топтарды енгізіңіз. Күні жазылмаған төлем айдың 1-күнімен жазылады. Қайта басса, екі рет жазылмайды.
           </p>
           {sheet.payDone && (
             <div className="mt-2 space-y-1 text-xs">
               <p style={{ color: '#15803D' }}>Енгізілді: {sheet.payDone.added}{sheet.payDone.skipped ? ` · бұрын бар еді: ${sheet.payDone.skipped}` : ''}</p>
-              {sheet.payDone.missing.length > 0 && <p style={{ color: BRAND.red }}>Базадан табылмады ({sheet.payDone.missing.length}): {sheet.payDone.missing.join(', ')}</p>}
-              {sheet.payDone.ambiguous.length > 0 && <p style={{ color: '#B45309' }}>Аттас оқушылар, қолмен енгізіңіз: {sheet.payDone.ambiguous.join(', ')}</p>}
+              {(sheet.payDone.fuzzy?.length ?? 0) > 0 && (
+                <details>
+                  <summary className="cursor-pointer" style={{ color: BRAND.muted }}>Платформадағы атымен сәйкестендірілді: {sheet.payDone.fuzzy!.length}</summary>
+                  <ul className="mt-1 list-disc pl-5" style={{ color: BRAND.muted }}>{sheet.payDone.fuzzy!.map((f) => <li key={f.name}>{f.name} → {f.to}</li>)}</ul>
+                </details>
+              )}
+              {[...sheet.payDone.missing, ...sheet.payDone.ambiguous].length > 0 && (
+                <div className="rounded-lg border p-2" style={{ borderColor: '#FCD34D', background: '#FFFBEB' }}>
+                  <p className="font-semibold" style={{ color: '#B45309' }}>Табылмады не аттас — платформадағы оқушыны таңдап, қайта басыңыз:</p>
+                  {[...sheet.payDone.missing, ...sheet.payDone.ambiguous].map((n) => {
+                    const ids = sheet.payDone!.cands?.[n] ?? []
+                    const opts = ids.length ? ids.map((id) => students.find((x) => x.id === id)).filter(Boolean) : students
+                    return (
+                      <label key={n} className="mt-1 grid grid-cols-[1fr_1.4fr] items-center gap-2">
+                        <span className="truncate">{n}</span>
+                        <select value={sheet.manual?.[n] ?? ''} onChange={(e) => setSheet({ ...sheet, manual: { ...(sheet.manual ?? {}), [n]: e.target.value } })} className={`${selCls} text-xs`} style={{ borderColor: BRAND.line }}>
+                          <option value="">— өткізіп жіберу —</option>
+                          {opts.map((st) => <option key={st!.id} value={st!.id}>{st!.full_name}{st!.grade ? ` · ${st!.grade}-сын.` : ''}</option>)}
+                        </select>
+                      </label>
+                    )
+                  })}
+                </div>
+              )}
             </div>
           )}
           <button disabled={!!busy} onClick={sendPayments} className={`${btnDark} mt-3`} style={{ background: BRAND.ink }}>
@@ -428,6 +457,7 @@ export default function Import({ teachers, students, crmGroups, reload, flash }:
                             <div className="rounded-lg border px-3 py-2 text-sm" style={{ borderColor: '#86EFAC', background: '#F0FDF4' }}>
                               <div className="font-semibold">✓ {s.name}</div>
                               <div className="text-xs" style={{ color: BRAND.muted }}>Базада бар · {gName(byId.get(s.id)?.group_id ?? null)}{byId.get(s.id)?.grade ? ` · ${byId.get(s.id)!.grade}-сынып` : ''}</div>
+                              {s.src && s.src.trim() !== s.name.trim() && <div className="text-xs" style={{ color: BRAND.muted }}>Файлда: «{s.src}» · платформадағы аты сақталады</div>}
                             </div>
                           ) : (
                             <input value={s.name} onChange={(e) => setStudent(i, k, { name: e.target.value })} placeholder="Аты-жөні" className={inputCls} style={{ borderColor: s.name.includes('?') ? '#F59E0B' : BRAND.line, background: s.name.includes('?') ? '#FFFBEB' : undefined }} />
@@ -437,7 +467,7 @@ export default function Import({ teachers, students, crmGroups, reload, flash }:
                               value={s.id ?? ''}
                               onChange={(e) => {
                                 const st = byId.get(e.target.value)
-                                setStudent(i, k, st ? link(s, st) : { id: undefined, name: s.name })
+                                setStudent(i, k, st ? link(s, st) : { id: undefined, name: s.src ?? s.name, src: undefined })
                               }}
                               className={`${selCls} mt-1 w-full text-xs`}
                               style={{ borderColor: BRAND.line }}
