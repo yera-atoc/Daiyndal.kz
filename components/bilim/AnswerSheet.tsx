@@ -1,11 +1,11 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { LETTERS } from '@/lib/bilimTest'
+import { LETTERS, isMultiQ, optionsFor } from '@/lib/bilimTest'
 import { fileSrc } from '@/lib/fileUrl'
 import { useProctor } from '@/components/useProctor'
 
-export type SheetSubject = { id: string; name: string; questions: number; options: number; minutes?: number; penalty?: number; per?: number }
+export type SheetSubject = { id: string; name: string; questions: number; options: number; minutes?: number; penalty?: number; per?: number; multiFrom?: number }
 
 const draftKey = (exam: string, student: string, subject: string) => `bt_draft:${exam}:${student}:${subject}`
 
@@ -79,14 +79,25 @@ export default function AnswerSheet({
   const left = endAt === null ? null : Math.max(0, Math.ceil((endAt - now) / 1000))
   const timeUp = left === 0
 
-  const letters = LETTERS.slice(0, subject.options)
+  const lettersFor = (i: number) => LETTERS.slice(0, optionsFor(subject, i))
+  const isOn = (a: string, l: string) => a.includes(l) // бір жауапта a === l, көп жауапта әріп жиынында бар
   const filled = answers.filter(Boolean).length
   const blanks = useMemo(() => answers.map((a, i) => (a ? 0 : i + 1)).filter(Boolean), [answers])
 
   const pick = (i: number, l: string) => {
     if (timeUp) return
     pr.mark(i)
-    setAnswers((prev) => prev.map((a, j) => (j === i ? (a === l ? '' : l) : a)))
+    setAnswers((prev) =>
+      prev.map((a, j) => {
+        if (j !== i) return a
+        if (!isMultiQ(subject, i)) return a === l ? '' : l
+        // көп жауап: әріпті қосу/алу, әрқашан реттелген
+        const set = new Set(a.split('').filter(Boolean))
+        if (set.has(l)) set.delete(l)
+        else set.add(l)
+        return Array.from(set).sort().join('')
+      })
+    )
   }
 
   const submit = async () => {
@@ -171,15 +182,16 @@ export default function AnswerSheet({
                     {q?.image && <img src={fileSrc(q.image)} alt="" className="mt-2 max-h-72 rounded-lg border border-slate-200" />}
                   </div>
                 </div>
+                {isMultiQ(subject, i) && <p className="mt-2 text-xs font-semibold text-blue-700">2–3 дұрыс жауапты белгіле</p>}
                 <div className="mt-3 grid gap-2">
-                  {letters.map((l, k) => (
+                  {lettersFor(i).map((l, k) => (
                     <button
                       key={l}
                       onClick={() => pick(i, l)}
                       aria-label={`${i + 1}-сұрақ, ${l}`}
-                      className={`flex items-center gap-3 rounded-xl border-2 px-3 py-2.5 text-left transition ${a === l ? 'border-blue-600 bg-blue-50' : 'border-slate-200 active:border-blue-300'}`}
+                      className={`flex items-center gap-3 rounded-xl border-2 px-3 py-2.5 text-left transition ${isOn(a, l) ? 'border-blue-600 bg-blue-50' : 'border-slate-200 active:border-blue-300'}`}
                     >
-                      <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-bold ${a === l ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}`}>{l}</span>
+                      <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-bold ${isOn(a, l) ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}`}>{l}</span>
                       <span className="text-[15px]">{q?.options?.[k] ?? ''}</span>
                     </button>
                   ))}
@@ -195,17 +207,18 @@ export default function AnswerSheet({
         {answers.map((a, i) => (
           <li
             key={i}
-            className={`flex items-center gap-3 px-3 py-2 ${i % 5 === 4 ? 'border-b-2 border-slate-200' : 'border-b border-slate-100'} last:border-0`}
+            className={`relative flex items-center gap-3 px-3 py-2 ${subject.multiFrom === i + 1 ? 'mt-9 border-t-2 border-blue-200' : ''} ${i % 5 === 4 ? 'border-b-2 border-slate-200' : 'border-b border-slate-100'} last:border-0`}
           >
+            {subject.multiFrom === i + 1 && <span className="absolute -mt-9 text-xs font-bold text-blue-700">II бөлім · 2–3 жауап таңдалады</span>}
             <span className="w-7 text-right text-sm font-semibold tabular-nums text-slate-400">{i + 1}</span>
             <div className="flex flex-1 justify-between gap-2">
-              {letters.map((l) => (
+              {lettersFor(i).map((l) => (
                 <button
                   key={l}
                   onClick={() => pick(i, l)}
                   aria-label={`${i + 1}-сұрақ, ${l}`}
                   className={`h-11 flex-1 rounded-full border-2 text-base font-bold transition ${
-                    a === l
+                    isOn(a, l)
                       ? 'border-blue-600 bg-blue-600 text-white'
                       : 'border-slate-200 text-slate-500 active:border-blue-300'
                   }`}

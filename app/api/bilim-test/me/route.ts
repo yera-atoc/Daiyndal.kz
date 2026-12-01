@@ -67,6 +67,7 @@ export async function GET() {
             options: s.options,
             ...(s.minutes ? { minutes: s.minutes } : {}),
             ...(s.penalty ? { penalty: s.penalty, per: s.max / s.questions } : {}),
+            ...(s.multiFrom ? { multiFrom: s.multiFrom } : {}),
             open: live.includes(s.id),
             done: mine.some((m) => m.subject === s.id),
           })),

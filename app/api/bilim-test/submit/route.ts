@@ -1,6 +1,6 @@
 import { logServerError } from '@/lib/serverLog'
 import { NextRequest, NextResponse } from 'next/server'
-import { LETTERS, liveSubjects } from '@/lib/bilimTest'
+import { liveSubjects, normAnswer } from '@/lib/bilimTest'
 import { addSubmission, getExam, replaceSubmission, timerPeek } from '@/lib/bilimTestStore'
 import { currentStudent } from '@/lib/bilimTestAuth'
 import { timeExpired } from '@/lib/bilimTimer'
@@ -26,11 +26,12 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Бұл пәннің уақыты бітті, жауап қабылданбайды' }, { status: 403 })
       }
     }
-    const answers = body?.answers
-    const allowed = LETTERS.slice(0, cfg.options)
-    if (!Array.isArray(answers) || answers.length !== cfg.questions || answers.some((a) => a !== '' && !allowed.includes(a))) {
+    const raw = body?.answers
+    // Әр жауап өз сұрағының нұсқаларына сай болуы керек (көп жауапты сұрақта — A–F әріптері)
+    if (!Array.isArray(raw) || raw.length !== cfg.questions || raw.some((a: unknown, i: number) => typeof a !== 'string' || (a !== '' && normAnswer(cfg, i, a) !== a))) {
       return NextResponse.json({ error: 'Жауап парағы дұрыс емес' }, { status: 400 })
     }
+    const answers: string[] = raw
     // Дайындық сынағын қайта-қайта тапсыруға болады: соңғы жауабы сақталады
     if (exam.practice) {
       await replaceSubmission({ exam_id: exam.id, student_name: me.full_name, subject: cfg.id, answers })

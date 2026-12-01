@@ -14,6 +14,9 @@ export type SubjectConfig = {
   minutes?: number
   // Қате жауап үшін алынатын ұпай (мыс. БИЛ: дұрыс +4, қате −1 → penalty: 1). Бос жауапқа айып жоқ.
   penalty?: number
+  // ҰБТ форматы: осы нөмірден бастап сұрақтарда 6 нұсқадан 2–3 жауап таңдалады (1-ден есептегенде, мыс. 31).
+  // Толық дұрыс — 2 ұпай, бір қате не бір жауап жетіспесе — 1 ұпай. Жауап «BCE» түрінде сақталады.
+  multiFrom?: number
 }
 
 // Бір сұрақтың мазмұны (міндетті емес): мәтіні, суреті, тақырыбы.
@@ -71,7 +74,8 @@ export type Submission = {
 // Бір оқушының бір айдағы пән баллдары (null — тапсырмаған)
 export type ScoreRow = Record<SubjectId, number | null>
 
-export const LETTERS = ['A', 'B', 'C', 'D', 'E']
+export const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
+export const MULTI_OPTIONS = 6
 
 // НЗМ тобының пәндері (үлгі)
 export const DEFAULT_SUBJECTS: SubjectConfig[] = [
@@ -199,14 +203,47 @@ export function examTitle(month: string): string {
 
 // ── Бағалау ──────────────────────────────────────────────
 
+// ── Бірнеше жауапты сұрақтар (ҰБТ: 31–40)
+export const isMultiQ = (s: Pick<SubjectConfig, 'multiFrom'>, i: number) => !!s.multiFrom && i + 1 >= s.multiFrom
+export const optionsFor = (s: Pick<SubjectConfig, 'multiFrom' | 'options'>, i: number) => (isMultiQ(s, i) ? MULTI_OPTIONS : s.options)
+
+/** Жауапты тазалау: бір жауапты сұрақта — бір әріп, көп жауапты сұрақта — әріптер реттелген, қайталанбайды ('' — бос) */
+export function normAnswer(s: Pick<SubjectConfig, 'multiFrom' | 'options'>, i: number, a: unknown): string {
+  const allowed = LETTERS.slice(0, optionsFor(s, i))
+  const str = typeof a === 'string' ? a : ''
+  if (!isMultiQ(s, i)) return allowed.includes(str) ? str : ''
+  return Array.from(new Set(str.split('').filter((c) => allowed.includes(c)))).sort().join('')
+}
+
+// Сұрақтың салмағы: бір жауапты — 1, көп жауапты — 2 (ұпай = салмақ × max/жалпы салмақ)
+function weightOf(s: SubjectConfig, i: number) {
+  return isMultiQ(s, i) ? 2 : 1
+}
+function totalWeight(s: SubjectConfig) {
+  let t = 0
+  for (let i = 0; i < s.questions; i++) t += weightOf(s, i)
+  return t
+}
+
 export function pointsPerQuestion(s: SubjectConfig) {
-  return s.questions > 0 ? s.max / s.questions : 0
+  return s.questions > 0 ? s.max / totalWeight(s) : 0
+}
+
+/** Көп жауапты сұрақ: 2 — толық дұрыс, 1 — бір қате не бір жауап жетіспейді, 0 — қалғаны */
+export function multiPoints(key: string, answer: string): 0 | 1 | 2 {
+  const k = new Set(key.split(''))
+  const a = new Set(answer.split(''))
+  let diff = 0
+  k.forEach((c) => { if (!a.has(c)) diff++ })
+  a.forEach((c) => { if (!k.has(c)) diff++ })
+  return diff === 0 ? 2 : diff === 1 ? 1 : 0
 }
 
 export type Graded = {
-  correct: number
-  wrong: number[] // қате сұрақ нөмірлері (1-ден)
+  correct: number // толық дұрыс жауаптар
+  wrong: number[] // қате не жартылай дұрыс сұрақ нөмірлері (1-ден)
   blank: number[] // бос қалдырылған
+  partial?: number[] // көп жауапты сұрақтағы жартылай дұрыс (wrong ішінде де бар)
   score: number
 }
 
@@ -217,18 +254,24 @@ export function gradeSubject(
 ): Graded | null {
   if (!key || key.filter(Boolean).length === 0) return null
   let correct = 0
+  let weighted = 0
   const wrong: number[] = []
   const blank: number[] = []
+  const partial: number[] = []
   for (let i = 0; i < s.questions; i++) {
     const k = key[i]
     const a = answers[i] ?? ''
     if (!k) continue // кілті жоқ сұрақ есептелмейді
     if (!a) blank.push(i + 1)
-    else if (a === k) correct++
+    else if (isMultiQ(s, i)) {
+      const p = multiPoints(k, a)
+      if (p === 2) { correct++; weighted += 2 }
+      else { wrong.push(i + 1); if (p === 1) { partial.push(i + 1); weighted += 1 } }
+    } else if (a === k) { correct++; weighted += 1 }
     else wrong.push(i + 1)
   }
-  const raw = correct * pointsPerQuestion(s) - (s.penalty ? wrong.length * s.penalty : 0)
-  return { correct, wrong, blank, score: Math.max(0, Math.round(raw)) }
+  const raw = weighted * pointsPerQuestion(s) - (s.penalty ? wrong.length * s.penalty : 0)
+  return { correct, wrong, blank, ...(partial.length ? { partial } : {}), score: Math.max(0, Math.round(raw)) }
 }
 
 // Бір емтихан бойынша барлық оқушының баллдары
