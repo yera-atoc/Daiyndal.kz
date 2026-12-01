@@ -744,7 +744,7 @@ export function StudentDrawer({
 
 
 // Дайын сынақ деректерін (пән, кілт, тақырыптар) JSON түрінде қою: кілт құпия, сондықтан репода емес, әкімшінің қолында
-export function ExamImport({ draft, setDraft, flash }: { draft: Exam; setDraft: (e: Exam) => void; flash: (m: string) => void }) {
+export function ExamImport({ draft, setDraft, flash, subs = 0 }: { draft: Exam; setDraft: (e: Exam) => void; flash: (m: string) => void; subs?: number }) {
   const [txt, setTxt] = useState('')
   const apply = () => {
     try {
@@ -768,6 +768,7 @@ export function ExamImport({ draft, setDraft, flash }: { draft: Exam; setDraft: 
     <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-4">
       <h3 className="font-bold">Сынақ деректерін JSON-нан қою</h3>
       <p className="mt-1 text-sm text-slate-500">Дайын JSON-ды қойыңыз: пән, таймер, кілт және тақырыптар осы сынаққа толтырылады (бұрынғы пәндер ауыстырылады). Сосын «Сақтау» басыңыз.</p>
+      {subs > 0 && <p className="mt-2 rounded-lg bg-amber-50 p-2 text-sm text-amber-800">Бұл сынақта {subs} жауап парағы бар (сынақ жауаптары болса). Сұрақ саны өзгерсе, ескі жауаптар сай келмейді: алдымен төмендегі «Барлық нәтижені өшіру» арқылы тазалаңыз.</p>}
       <textarea value={txt} onChange={(e) => setTxt(e.target.value)} rows={4} spellCheck={false} placeholder='{"subject": {...}, "key": [...], "topics": [...]}' className="mt-3 w-full rounded-lg border border-slate-300 p-2 font-mono text-xs outline-none focus:border-blue-500" />
       <button onClick={apply} disabled={!txt.trim()} className="mt-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">Қолдану</button>
     </div>

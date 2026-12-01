@@ -287,7 +287,7 @@ function Admin() {
               {current === 'settings' && (
                 <Settings exam={exam} draft={draft} setDraft={setDraft} hasSubs={data.submissions.length > 0} onInstant={(e, note) => save(e, note)} busy={busy} />
               )}
-              {current === 'settings' && data.submissions.length === 0 && <ExamImport draft={draft} setDraft={setDraft} flash={flash} />}
+              {current === 'settings' && <ExamImport draft={draft} setDraft={setDraft} flash={flash} subs={data.submissions.length} />}
               {current === 'settings' && data.submissions.length > 0 && (
                 <div className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4">
                   <h3 className="font-bold text-red-700">Қауіпті аймақ</h3>
