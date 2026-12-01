@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import type { NextFetchEvent, NextRequest } from 'next/server'
 import { ADMIN_COOKIE_NAME } from '@/lib/adminAuth'
 import { verifyAdmin } from '@/lib/adminSession'
+import { OFFICE_VIEWS, officeApiAllowed } from '@/lib/adminRoles'
 import { TEACHER_COOKIE_NAME, verifyTeacherSession } from '@/lib/teacherAuth'
 import { STUDENT_COOKIE_NAME, verifyStudentSession } from '@/lib/studentAuth'
 
@@ -29,6 +30,11 @@ export async function middleware(req: NextRequest, event: NextFetchEvent) {
   const { pathname } = req.nextUrl
 
   if (pathname.startsWith('/api/')) {
+    // Шектеулі «кеңсе» әкімшісі: тек рұқсат етілген API
+    const adm = await verifyAdmin(req.cookies.get(ADMIN_COOKIE_NAME)?.value)
+    if (adm && adm.kind === 'teacher' && adm.office && !officeApiAllowed(pathname, req.method)) {
+      return NextResponse.json({ error: 'Бұл бөлімге рұқсат жоқ' }, { status: 403 })
+    }
     if (req.method !== 'GET' && req.method !== 'HEAD' && !SKIP_LOG.some((p) => pathname.startsWith(p))) {
       event.waitUntil(logStaffAction(req))
     }
@@ -37,8 +43,16 @@ export async function middleware(req: NextRequest, event: NextFetchEvent) {
 
   if (pathname.startsWith('/admin') && pathname !== '/admin/login') {
     // Қолтаңба мен мерзімді тексереміз. Мұғалімнің әкімші құқығын API әр сұрауда базадан тексереді.
-    if (!(await verifyAdmin(req.cookies.get(ADMIN_COOKIE_NAME)?.value))) {
+    const adm = await verifyAdmin(req.cookies.get(ADMIN_COOKIE_NAME)?.value)
+    if (!adm) {
       return NextResponse.redirect(new URL('/admin/login', req.url))
+    }
+    // «Кеңсе» әкімшісі: тек басты CRM бетінің оқушы/төлем бөлімдері
+    if (adm.kind === 'teacher' && adm.office) {
+      const view = req.nextUrl.searchParams.get('view') ?? ''
+      if (pathname !== '/admin' || !(OFFICE_VIEWS as readonly string[]).includes(view)) {
+        return NextResponse.redirect(new URL('/admin?view=payments', req.url))
+      }
     }
   }
 

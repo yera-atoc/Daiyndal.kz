@@ -59,7 +59,7 @@ export async function GET() {
   ])
 
   return NextResponse.json(
-    { today, students, groups, teachers, payments, attendance, schedule, btGroups, missing, me: { kind: me.kind, name: me.name } },
+    { today, students, groups, teachers, payments, attendance, schedule, btGroups, missing, me: { kind: me.kind, name: me.name, office: !!me.office } },
     { headers: { 'Cache-Control': 'no-store' } }
   )
 }
@@ -72,10 +72,15 @@ const date = (v: unknown) => (typeof v === 'string' && ISO_RE.test(v) ? v : null
 const money = (v: unknown) => (v === null || v === '' || v === undefined || !(Number(v) >= 0) ? null : Math.round(Number(v)))
 
 export async function POST(req: NextRequest) {
-  if (!(await isAdmin())) return denied()
+  const me = await currentAdmin()
+  if (!me) return denied()
   const sb = await db()
   const b = await req.json().catch(() => null)
   const action = b?.action
+  // «Кеңсе» әкімшісі: тек оқушы, төлем және қатысу әрекеттері
+  if (me.office && !['save-student', 'add-payment', 'save-payment', 'delete-payment', 'set-attendance', 'pay'].includes(action)) {
+    return NextResponse.json({ error: 'Бұл әрекетке рұқсат жоқ' }, { status: 403 })
+  }
 
   try {
     // ── Оқушы: қосу / өзгерту

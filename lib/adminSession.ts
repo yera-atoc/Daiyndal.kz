@@ -3,6 +3,7 @@
 // Cookie: `<who>.<exp>.<sig>`
 //   who = 'owner'        – ADMIN_PASSWORD арқылы кірген иесі
 //   who = 't-<teacherId>' – әкімші құқығы берілген мұғалім (жеке логинімен)
+//   who = 'o-<teacherId>' – шектеулі «кеңсе» әкімшісі (lib/adminRoles.ts): тек оқушылар, төлемдер, ата-аналар
 //   exp = unix ms, sig = HMAC-SHA256(who|exp)
 // Кілтке ADMIN_PASSWORD да кіреді: иесі құпия сөзді ауыстырса, барлық ескі сессиялар жабылады.
 
@@ -31,7 +32,7 @@ export async function signAdmin(who: string, now = Date.now()) {
   return `${who}.${exp}.${await hmac(`${who}|${exp}`)}`
 }
 
-export type AdminWho = { kind: 'owner' } | { kind: 'teacher'; id: string }
+export type AdminWho = { kind: 'owner' } | { kind: 'teacher'; id: string; office?: boolean }
 
 export async function verifyAdmin(token: string | undefined | null, now = Date.now()): Promise<AdminWho | null> {
   if (!token || !process.env.ADMIN_PASSWORD) return null
@@ -42,5 +43,6 @@ export async function verifyAdmin(token: string | undefined | null, now = Date.n
   if (!safeEqual(sig, await hmac(`${who}|${exp}`))) return null
   if (who === 'owner') return { kind: 'owner' }
   if (who.startsWith('t-') && who.length > 2) return { kind: 'teacher', id: who.slice(2) }
+  if (who.startsWith('o-') && who.length > 2) return { kind: 'teacher', id: who.slice(2), office: true }
   return null
 }

@@ -73,8 +73,15 @@ function Crm() {
   if (!data) return <p className="p-10 text-center" style={{ color: BRAND.muted }}>Жүктелуде…</p>
   if (data.error) return <p className="p-10 text-center" style={{ color: BRAND.red }}>{data.error}</p>
 
+  // Шектеулі «кеңсе» әкімшісі: тек оқушылар, топтар, қатысу, төлемдер, ата-аналарға хабар
+  const office = !!data.me?.office
+  const OFFICE: Section[] = [
+    { id: 'people', label: 'Оқушылар', icon: Users, views: [{ id: 'students', label: 'Оқушылар' }, { id: 'groups', label: 'Топтар' }, { id: 'attendance', label: 'Қатысу' }] },
+    { id: 'money', label: 'Төлемдер', icon: Wallet, views: [{ id: 'payments', label: 'Төлемдер' }, { id: 'parents', label: 'Ата-аналарға хабар' }] },
+  ]
+  const sections = office ? OFFICE : SECTIONS
   const title = NAV.find((n) => n.id === view)?.label ?? 'Бүгін'
-  const section = sectionOf(view)
+  const section = sections.find((x) => x.views.some((w) => w.id === view)) ?? sections[0]
   const openStudent = (id: string) => {
     if (view !== 'students') go('students')
     setOpenId(id)
@@ -92,7 +99,7 @@ function Crm() {
           <div className="text-xs md:mt-3" style={{ color: BRAND.muted }}>Оқу орталығын басқару</div>
         </div>
         <nav className="flex gap-1 overflow-x-auto px-3 pb-3 md:block md:space-y-0.5" aria-label="Бөлімдер">
-          {SECTIONS.map(({ id, label, icon: Icon, views }) => {
+          {sections.map(({ id, label, icon: Icon, views }) => {
             const active = section.id === id
             return (
               <button
@@ -107,6 +114,7 @@ function Crm() {
               </button>
             )
           })}
+          {!office && (<>
           <div className="hidden px-3 pb-1 pt-4 text-xs md:block" style={{ color: BRAND.muted }}>Оқу сапасы</div>
           <a href="/admin/bilim-test" className="flex shrink-0 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium md:w-full" style={{ color: BRAND.text }}>
             <ClipboardList size={17} />
@@ -116,6 +124,7 @@ function Crm() {
             <Headphones size={17} />
             IELTS · TOEFL · ҰБТ
           </a>
+          </>)}
         </nav>
         <div className="mt-auto hidden px-5 pb-5 md:block">
           <div className="flex h-6 items-stretch gap-[3px]" aria-hidden>

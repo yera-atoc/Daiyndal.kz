@@ -3,6 +3,7 @@ import { ADMIN_COOKIE_NAME } from '@/lib/adminAuth'
 import { ADMIN_SESSION_DAYS, safeEqual, signAdmin } from '@/lib/adminSession'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
 import { hashPasswordV2, verifyPassword } from '@/lib/teacherAuth'
+import { isOfficeLogin } from '@/lib/adminRoles'
 import { audit, clientIp, lockedMessage, throttleCheck, throttleClear, throttleFail } from '@/lib/security'
 
 // Екі жол:
@@ -31,7 +32,7 @@ export async function POST(req: NextRequest) {
     if (t?.is_admin && t.password_hash && t.password_salt) {
       const check = await verifyPassword(password, t.password_salt, t.password_hash)
       if (check.ok) {
-        who = `t-${t.id}`
+        who = `${isOfficeLogin(username) ? 'o' : 't'}-${t.id}`
         if (check.rehash) await supabaseAdmin.from('teachers').update({ password_hash: await hashPasswordV2(password, t.password_salt) }).eq('id', t.id)
       }
     }

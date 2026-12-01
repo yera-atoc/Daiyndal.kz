@@ -43,7 +43,7 @@ export type CrmData = {
   schedule: CSlot[]
   btGroups: { id: string; name: string }[]
   missing: string[]
-  me?: { kind: 'owner' | 'teacher'; name: string }
+  me?: { kind: 'owner' | 'teacher'; name: string; office?: boolean }
   error?: string
 }
 
