@@ -480,6 +480,14 @@ export function StudentsTab({
                 <button disabled={busy} onClick={() => confirm(`${s.full_name}: жаңа PIN жасалсын ба? Ескі PIN жұмыс істемей қалады.`) && run({ action: 'reset-pin', id: s.id }, 'Жаңа PIN жасалды')} className="rounded-md px-2 py-1 text-sm text-slate-600 hover:bg-slate-100">
                   Жаңа PIN
                 </button>
+                <button
+                  disabled={busy}
+                  title="Бүгінгі «Күннің сұрақтары» жауабы өшеді — оқушы қайта тапсыра алады"
+                  onClick={() => confirm(`${s.full_name}: бүгінгі «Күннің сұрақтары» қайта ашылсын ба? Бүгінгі жауабы өшеді.`) && run({ action: 'reset-daily', id: s.id }, 'Күннің сұрақтары қайта ашылды')}
+                  className="rounded-md px-2 py-1 text-sm text-emerald-700 hover:bg-emerald-50"
+                >
+                  ↻ Күннің сұрақтары
+                </button>
                 <button onClick={() => { setEditing(s.id); setEditName(s.full_name) }} className="rounded-md px-2 py-1 text-sm text-blue-600 hover:bg-blue-50">Өзгерту</button>
                 <button
                   disabled={busy}

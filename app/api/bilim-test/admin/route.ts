@@ -27,6 +27,8 @@ import { askLLM, friendlyError } from '@/lib/llm'
 import { buildPrompt, parseReply, topicPool, type QIn } from '@/lib/topicSuggest'
 import { seasonView } from '@/lib/bilimSeasonServer'
 import { seasonFor } from '@/lib/bilimSeason'
+import { dayKey } from '@/lib/daily'
+import { supabaseAdmin } from '@/lib/supabaseAdmin'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
@@ -222,6 +224,12 @@ export async function POST(req: NextRequest) {
       await deleteStudent(String(b.id))
       await syncBtDeleteToCrm(String(b.id))
       return NextResponse.json({ ok: true })
+    }
+    // «Күннің сұрақтары»: оқушының бүгінгі жауабын өшіру — қайта тапсыра алады
+    if (action === 'reset-daily') {
+      const { data, error } = await supabaseAdmin.from('bt_daily_answers').delete().eq('student_id', String(b.id)).eq('day', dayKey()).select('student_id')
+      if (error) throw new Error(error.message)
+      return NextResponse.json({ ok: true, removed: data?.length ?? 0 })
     }
     if (action === 'reset-pin') {
       await resetPin(String(b.id))
