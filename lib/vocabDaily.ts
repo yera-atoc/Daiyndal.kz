@@ -22,6 +22,7 @@ export function dailyVocabKind(groupName: string | undefined | null): DailyVocab
   if (/(^|[^0-9])4\s*[-–—·]?\s*(сынып|class|класс|кл\b|grade)/i.test(n)) return 'kids' // барлық 4 сынып топтары: A1 деңгейіндегі 100 сөз
   if (/(^|[^0-9])5\s*[-–—·]?\s*(сынып|class|класс|кл\b|grade)/i.test(n)) return 'std' // барлық 5 сынып топтары: A1–A2, күніне 100 сөз
   if (/english[\s-]*adults|pre[\s-]*ielts/i.test(n)) return 'std'
+  if (/^\s*(нзм|ниш|nis)\s*дайындық\s*тобы\s*[-–—·]?\s*6\s*(сынып|class|класс)/i.test(n)) return 'std' // НЗМ-1 (6 сынып) тобы: күніне 100 сөз
   return null
 }
 export const dailyVocabEnabled = (groupName: string | undefined | null) => dailyVocabKind(groupName) !== null
