@@ -29,7 +29,7 @@ export async function GET() {
       await saveExam(ex).catch(() => null)
       all.push({ ...ex, questions: {} })
     }
-    // Кешкі «Evening English Vocabulary» (НЗМ-1): бүгінгісі жоқ болса — жасаймыз (19:00-ге дейін кері санақ, 22:00-де жабылады)
+    // Кешкі «Evening English Vocabulary» (НЗМ-1): бүгінгісі жоқ болса — жасаймыз (19:00-ге дейін кері санақ, 23:00-де жабылады)
     if (eveningVocabEnabled(groupName) && !all.some((e) => e.id === eveningVocabId(me.group_id, today))) {
       const ex = eveningVocabExam(me.group_id, today)
       await saveExam(ex).catch(() => null)

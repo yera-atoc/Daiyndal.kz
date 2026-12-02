@@ -60,10 +60,10 @@ export function liveSubjects(e: Pick<Exam, 'open_subjects' | 'opens_at'> & { id?
   if (close !== null && now > close + graceMs) return []
   return e.open_subjects
 }
-// Жабылу уақыты: кешкі «Evening English Vocabulary» тесті (…_evening-vocab-YYYY-MM-DD) сол күні 22:00-де (Алматы) жабылады
+// Жабылу уақыты: кешкі «Evening English Vocabulary» тесті (…_evening-vocab-YYYY-MM-DD) сол күні 23:00-де (Алматы) жабылады
 export function closesAt(id: string | undefined): number | null {
   const m = id ? /_evening-vocab-(\d{4}-\d{2}-\d{2})$/.exec(id) : null
-  return m ? Date.parse(`${m[1]}T22:00:00+05:00`) : null
+  return m ? Date.parse(`${m[1]}T23:00:00+05:00`) : null
 }
 export function opensLater(e: Pick<Exam, 'open_subjects' | 'opens_at'>, now = Date.now()): boolean {
   return !!e.opens_at && e.open_subjects.length > 0 && now < Date.parse(e.opens_at)

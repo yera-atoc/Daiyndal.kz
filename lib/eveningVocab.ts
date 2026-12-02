@@ -1,4 +1,4 @@
-// «Evening English Vocabulary»: күн сайын кешкі 19:00–22:00 (Алматы) аралығында ашылатын 50 сұрақтық сөздік тест.
+// «Evening English Vocabulary»: күн сайын кешкі 19:00–23:00 (Алматы) аралығында ашылатын 50 сұрақтық сөздік тест.
 // Деңгей A2–B1–B2. Әр күні сөздер басқа: B1–B2 сөздері қордың бір айналымы біткенше қайталанбайды.
 //   1–20  аударма (ағылшын → қазақша): 10 сөз A2 + 10 сөз B1–B2
 //   21–35 анықтама → сөз (B1–B2)
@@ -9,7 +9,7 @@ import { VOCAB_BANK_B } from './vocabBankB'
 import { dayLabel } from './vocabDaily'
 
 export const EVENING_OPEN = '19:00'
-export const EVENING_CLOSE = '22:00'
+export const EVENING_CLOSE = '23:00'
 export const EVENING_MINUTES = 20
 const START = Date.UTC(2026, 11, 2) // 2026-12-02 — 1-кеш
 

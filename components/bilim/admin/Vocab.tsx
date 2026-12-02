@@ -61,7 +61,7 @@ export default function VocabResults({ groupId, onGroup }: { groupId?: string; o
 
   const tabs = (
     <div className="flex gap-1 rounded-xl p-1" style={{ background: BRAND.line }}>
-      {([['day', 'Күндізгі · 100 сөз'], ['evening', 'Кешкі · Evening English 19:00–22:00']] as const).map(([k, l]) => (
+      {([['day', 'Күндізгі · 100 сөз'], ['evening', 'Кешкі · Evening English 19:00–23:00']] as const).map(([k, l]) => (
         <button key={k} onClick={() => setKind(k)} className="flex-1 rounded-lg px-3 py-1.5 text-sm font-semibold" style={kind === k ? { background: '#fff', color: BRAND.text } : { color: BRAND.muted }}>
           {l}
         </button>
@@ -112,7 +112,7 @@ export default function VocabResults({ groupId, onGroup }: { groupId?: string; o
             <div>
               <h2 className="font-semibold">{data.group.name}</h2>
               <p className="text-xs" style={{ color: BRAND.muted }}>
-                {kind === 'evening' ? 'Әр кештегі 50 сұрақтың дұрыс пайызы (A2–B1–B2, 19:00–22:00).' : 'Әр күнгі 100 сөздің дұрыс пайызы. Оқушы бірнеше рет тапсырса — ең жақсысы.'} {loading && '· жаңартылуда…'}
+                {kind === 'evening' ? 'Әр кештегі 50 сұрақтың дұрыс пайызы (A2–B1–B2, 19:00–23:00).' : 'Әр күнгі 100 сөздің дұрыс пайызы. Оқушы бірнеше рет тапсырса — ең жақсысы.'} {loading && '· жаңартылуда…'}
               </p>
             </div>
             <div className="flex gap-1">
