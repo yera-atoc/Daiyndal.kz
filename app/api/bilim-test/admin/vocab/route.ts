@@ -4,6 +4,7 @@ import { supabaseAdmin as sb } from '@/lib/supabaseAdmin'
 import { gradeSubject, type SubjectConfig } from '@/lib/bilimTest'
 import { listGroups, listStudents } from '@/lib/bilimTestStore'
 import { almatyDay, dailyVocabKind, isDailyVocabId } from '@/lib/vocabDaily'
+import { eveningVocabEnabled, isEveningVocabId } from '@/lib/eveningVocab'
 import { logServerError } from '@/lib/serverLog'
 
 export const dynamic = 'force-dynamic'
@@ -15,12 +16,13 @@ export type VocabCell = { pct: number; correct: number; total: number; at: strin
 const dayOf = (id: string) => id.slice(-10)
 
 /** Берілген күндердің күнделікті сөздік сынақтары (бір топтікі не барлығы) */
-async function dailyExams(days: string[], groupId?: string): Promise<ExRow[]> {
-  let q = sb.from('bt_exams').select('id, group_id, subjects, answer_key').or(days.map((d) => `id.like.*_vocab-day*-${d}`).join(','))
+async function dailyExams(days: string[], groupId: string | undefined, evening: boolean): Promise<ExRow[]> {
+  const pat = evening ? '*_evening-vocab-' : '*_vocab-day*-'
+  let q = sb.from('bt_exams').select('id, group_id, subjects, answer_key').or(days.map((d) => `id.like.${pat}${d}`).join(','))
   if (groupId) q = q.eq('group_id', groupId)
   const { data, error } = await q
   if (error) throw new Error(error.message)
-  return ((data ?? []) as ExRow[]).filter((e) => isDailyVocabId(e.id))
+  return ((data ?? []) as ExRow[]).filter((e) => (evening ? isEveningVocabId(e.id) : isDailyVocabId(e.id)))
 }
 
 async function subsOf(ids: string[]): Promise<SubRow[]> {
@@ -49,10 +51,12 @@ export async function GET(req: NextRequest) {
     const n = Math.min(31, Math.max(1, Number(req.nextUrl.searchParams.get('days')) || 14))
     const today = almatyDay()
     const days = Array.from({ length: n }, (_, i) => almatyDay(Date.now() - i * 86400000))
-    const groups = (await listGroups()).filter((g) => dailyVocabKind(g.name))
+    // kind=evening — кешкі «Evening English Vocabulary» (19:00–22:00), әйтпесе күндізгі 100 сөз
+    const evening = req.nextUrl.searchParams.get('kind') === 'evening'
+    const groups = (await listGroups()).filter((g) => (evening ? eveningVocabEnabled(g.name) : dailyVocabKind(g.name)))
 
     // 1) Бүгін: әр топта қанша оқушы тапсырды, орташа %
-    const todayEx = await dailyExams([today])
+    const todayEx = await dailyExams([today], undefined, evening)
     const todaySubs = await subsOf(todayEx.map((e) => e.id))
     const overview = await Promise.all(
       groups.map(async (g) => {
@@ -75,7 +79,7 @@ export async function GET(req: NextRequest) {
     const cells: Record<string, Record<string, VocabCell>> = {}
     if (group) {
       students = (await listStudents(group.id)).map((s) => s.full_name)
-      const ex = await dailyExams(days, group.id)
+      const ex = await dailyExams(days, group.id, evening)
       const byId = new Map(ex.map((e) => [e.id, e]))
       for (const s of await subsOf(ex.map((e) => e.id))) {
         const e = byId.get(s.exam_id)!
@@ -88,7 +92,7 @@ export async function GET(req: NextRequest) {
       // Топтан шығып кеткен, бірақ тапсырған оқушылар да көрінсін
       for (const name of Object.keys(cells)) if (!students.includes(name)) students.push(name)
     }
-    return NextResponse.json({ today, days, overview, group: group && { id: group.id, name: group.name }, students, cells })
+    return NextResponse.json({ evening, today, days, overview, group: group && { id: group.id, name: group.name }, students, cells })
   } catch (e: any) {
     await logServerError('bilim-test/admin/vocab', e)
     return NextResponse.json({ error: e.message }, { status: 500 })

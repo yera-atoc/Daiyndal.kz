@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
     const subject = req.nextUrl.searchParams.get('subject') ?? ''
     const exam = await getExamSubject(req.nextUrl.searchParams.get('exam') ?? '', subject)
     const cfg = exam?.subjects.find((s) => s.id === subject)
-    if (!exam || !cfg || exam.group_id !== me.group_id || exam.practice || !liveSubjects(exam).includes(subject)) {
+    if (!exam || !cfg || exam.group_id !== me.group_id || exam.practice || !liveSubjects(exam, Date.now(), 25 * 60_000).includes(subject)) {
       return NextResponse.json({ error: 'Сынақ табылмады' }, { status: 404 })
     }
     const qs = exam.questions[subject]

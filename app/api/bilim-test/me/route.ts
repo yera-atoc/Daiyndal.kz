@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { groupMaterials } from '@/lib/teacherAssign'
 import { currentStudent } from '@/lib/bilimTestAuth'
 import { listExams, listGroups, listStudents, listSubmissions, saveExam } from '@/lib/bilimTestStore'
+import { eveningVocabEnabled, eveningVocabExam, eveningVocabId, isEveningVocabId } from '@/lib/eveningVocab'
 import { almatyDay, dailyVocabKind, dailyVocabExam, dailyVocabId, isDailyVocabId } from '@/lib/vocabDaily'
 import { DEFAULT_SUBJECTS, liveSubjects, opensLater, examTitle, gradeSubject, ranking, rowTotal, shortName } from '@/lib/bilimTest'
 import { resultSummary } from '@/lib/bilimTestResults'
@@ -28,6 +29,12 @@ export async function GET() {
       await saveExam(ex).catch(() => null)
       all.push({ ...ex, questions: {} })
     }
+    // Кешкі «Evening English Vocabulary» (НЗМ-1): бүгінгісі жоқ болса — жасаймыз (19:00-ге дейін кері санақ, 22:00-де жабылады)
+    if (eveningVocabEnabled(groupName) && !all.some((e) => e.id === eveningVocabId(me.group_id, today))) {
+      const ex = eveningVocabExam(me.group_id, today)
+      await saveExam(ex).catch(() => null)
+      all.push({ ...ex, questions: {} })
+    }
     // Күнделікті сөздіктің тек соңғы 7 күні көрінеді
     const weekAgo = almatyDay(Date.now() - 6 * 86400000)
     const drills = all.filter(
@@ -37,7 +44,7 @@ export async function GET() {
         // Кіші сыныптар тобында ересектердің (A1–A2) күнделікті тесті көрінбейді
         !(vk !== 'std' && /_vocab-day-\d/.test(e.id))
     )
-    const tests = all.filter((e) => !e.practice && !!e.standalone)
+    const tests = all.filter((e) => !e.practice && !!e.standalone && !(isEveningVocabId(e.id) && e.id.slice(-10) < weekAgo))
     const names = new Set(peers.map((p) => p.full_name))
 
     const open = []

@@ -24,13 +24,14 @@ const time = (iso: string) => new Date(iso).toLocaleTimeString('ru-RU', { hour: 
 /** Күнделікті сөздік (100 сөз) нәтижелері: барлық топтар · бүгін және таңдалған топ · оқушы × күн */
 export default function VocabResults({ groupId, onGroup }: { groupId?: string; onGroup: (id: string) => void }) {
   const [days, setDays] = useState(14)
+  const [kind, setKind] = useState<'day' | 'evening'>('day')
   const [data, setData] = useState<Data | null>(null)
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
     let off = false
     setLoading(true)
-    fetch(`/api/bilim-test/admin/vocab?days=${days}${groupId ? `&group=${encodeURIComponent(groupId)}` : ''}`, { cache: 'no-store' })
+    fetch(`/api/bilim-test/admin/vocab?days=${days}${kind === 'evening' ? '&kind=evening' : ''}${groupId ? `&group=${encodeURIComponent(groupId)}` : ''}`, { cache: 'no-store' })
       .then((r) => r.json())
       .then((j) => !off && setData(j))
       .catch((e) => !off && setData({ error: String(e) } as Data))
@@ -38,7 +39,7 @@ export default function VocabResults({ groupId, onGroup }: { groupId?: string; o
     return () => {
       off = true
     }
-  }, [groupId, days])
+  }, [groupId, days, kind])
 
   const rows = useMemo(() => {
     if (!data?.group) return []
@@ -58,8 +59,19 @@ export default function VocabResults({ groupId, onGroup }: { groupId?: string; o
   const todayTotal = data.overview.reduce((a, g) => a + g.total, 0)
   const selected = data.group?.id
 
+  const tabs = (
+    <div className="flex gap-1 rounded-xl p-1" style={{ background: BRAND.line }}>
+      {([['day', 'Күндізгі · 100 сөз'], ['evening', 'Кешкі · Evening English 19:00–22:00']] as const).map(([k, l]) => (
+        <button key={k} onClick={() => setKind(k)} className="flex-1 rounded-lg px-3 py-1.5 text-sm font-semibold" style={kind === k ? { background: '#fff', color: BRAND.text } : { color: BRAND.muted }}>
+          {l}
+        </button>
+      ))}
+    </div>
+  )
+
   return (
     <div className="space-y-6">
+      {tabs}
       <section>
         <div className="mb-2 flex items-baseline justify-between gap-2">
           <h2 className="font-semibold">Бүгін · {label(data.today)}</h2>
@@ -90,7 +102,7 @@ export default function VocabResults({ groupId, onGroup }: { groupId?: string; o
               </button>
             )
           })}
-          {!data.overview.length && <p className="text-sm" style={{ color: BRAND.muted }}>Күнделікті сөздік қосылған топ жоқ.</p>}
+          {!data.overview.length && <p className="text-sm" style={{ color: BRAND.muted }}>{kind === 'evening' ? 'Кешкі тест қосылған топ жоқ.' : 'Күнделікті сөздік қосылған топ жоқ.'}</p>}
         </div>
       </section>
 
@@ -100,7 +112,7 @@ export default function VocabResults({ groupId, onGroup }: { groupId?: string; o
             <div>
               <h2 className="font-semibold">{data.group.name}</h2>
               <p className="text-xs" style={{ color: BRAND.muted }}>
-                Әр күнгі 100 сөздің дұрыс пайызы. Оқушы бірнеше рет тапсырса — ең жақсысы. {loading && '· жаңартылуда…'}
+                {kind === 'evening' ? 'Әр кештегі 50 сұрақтың дұрыс пайызы (A2–B1–B2, 19:00–22:00).' : 'Әр күнгі 100 сөздің дұрыс пайызы. Оқушы бірнеше рет тапсырса — ең жақсысы.'} {loading && '· жаңартылуда…'}
               </p>
             </div>
             <div className="flex gap-1">

@@ -16,7 +16,8 @@ export async function POST(req: NextRequest) {
     if (!exam || !cfg || exam.group_id !== me.group_id) {
       return NextResponse.json({ error: 'Сынақ табылмады' }, { status: 404 })
     }
-    if (!exam.practice && !liveSubjects(exam).includes(cfg.id)) {
+    // Кешкі тест 22:00-де жабылады; таймері жүріп тұрғандар үшін 25 минут қосымша
+    if (!exam.practice && !liveSubjects(exam, Date.now(), 25 * 60_000).includes(cfg.id)) {
       return NextResponse.json({ error: 'Бұл пән бойынша жауап қабылдау жабық' }, { status: 403 })
     }
     // Уақыт шегі: серверде де тексеріледі (бет жабылса не таймер бұзылса да, уақыт біткен соң жауап қабылданбайды)

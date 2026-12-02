@@ -54,9 +54,16 @@ export type Exam = {
 }
 
 // Оқушы үшін дәл қазір ашық пәндер: opens_at келмесе — бос
-export function liveSubjects(e: Pick<Exam, 'open_subjects' | 'opens_at'>, now = Date.now()): SubjectId[] {
+export function liveSubjects(e: Pick<Exam, 'open_subjects' | 'opens_at'> & { id?: string }, now = Date.now(), graceMs = 0): SubjectId[] {
   if (e.opens_at && now < Date.parse(e.opens_at)) return []
+  const close = closesAt(e.id)
+  if (close !== null && now > close + graceMs) return []
   return e.open_subjects
+}
+// Жабылу уақыты: кешкі «Evening English Vocabulary» тесті (…_evening-vocab-YYYY-MM-DD) сол күні 22:00-де (Алматы) жабылады
+export function closesAt(id: string | undefined): number | null {
+  const m = id ? /_evening-vocab-(\d{4}-\d{2}-\d{2})$/.exec(id) : null
+  return m ? Date.parse(`${m[1]}T22:00:00+05:00`) : null
 }
 export function opensLater(e: Pick<Exam, 'open_subjects' | 'opens_at'>, now = Date.now()): boolean {
   return !!e.opens_at && e.open_subjects.length > 0 && now < Date.parse(e.opens_at)

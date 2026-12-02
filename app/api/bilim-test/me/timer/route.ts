@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
   const exam = await getExam(req.nextUrl.searchParams.get('exam') ?? '', false)
   const subject = req.nextUrl.searchParams.get('subject') ?? ''
   const cfg = exam?.subjects.find((s) => s.id === subject)
-  if (!exam || !cfg || exam.group_id !== me.group_id || exam.practice || !liveSubjects(exam).includes(subject) || !cfg.minutes) {
+  if (!exam || !cfg || exam.group_id !== me.group_id || exam.practice || !liveSubjects(exam, Date.now(), 25 * 60_000).includes(subject) || !cfg.minutes) {
     return NextResponse.json({ timer: null }, { headers: { 'Cache-Control': 'no-store' } })
   }
   // peek=1: тек қарау (таймерді қоспайды) — «Бастау» алдындағы ескерту үшін
