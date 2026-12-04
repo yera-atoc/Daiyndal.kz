@@ -22,9 +22,11 @@ import {
   resetPin,
   saveExam,
   saveGroup,
+  setOpensAt,
 } from '@/lib/bilimTestStore'
 import { askLLM, friendlyError } from '@/lib/llm'
 import { buildPrompt, parseReply, topicPool, type QIn } from '@/lib/topicSuggest'
+import { buildWeekly } from '@/lib/weeklyTest'
 import { seasonView } from '@/lib/bilimSeasonServer'
 import { seasonFor } from '@/lib/bilimSeason'
 import { dayKey } from '@/lib/daily'
@@ -197,6 +199,28 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true })
     }
     // Сынақтың барлық нәтижесін өшіру (қайтарылмайды): тек b.confirm === true болғанда
+    // ── НЗМ апталық тест: кілті бар JSON-нан 6 пәнді (таймерімен) жасайды немесе кілтін жаңартады
+    if (action === 'import-weekly') {
+      const group = (await listGroups()).find((g) => g.id === String(b.group ?? ''))
+      if (!group) return bad('Топ табылмады', 404)
+      let ex
+      try {
+        ex = buildWeekly(group.id, { date: String(b.date ?? ''), no: Number(b.no), keys: b.keys, topics: b.topics, opens: b.opens })
+      } catch (e: any) {
+        return bad(e.message)
+      }
+      const old = await getExam(ex.id)
+      if (old) ex = { ...ex, published: old.published, open_subjects: old.open_subjects, questions: { ...old.questions, ...ex.questions } }
+      const opens_at = ex.opens_at
+      await saveExam(ex)
+      // Ашылу уақыты (кері санақ): бағана болмаса — пәндер жабық қалады, әкімші өзі ашады
+      let scheduled = false
+      if (!old && opens_at && Date.parse(opens_at) > Date.now()) {
+        scheduled = await setOpensAt(ex.id, opens_at)
+        if (!scheduled) await saveExam({ ...ex, open_subjects: [] })
+      } else if (!old) await setOpensAt(ex.id, null)
+      return NextResponse.json({ ok: true, id: ex.id, title: ex.title, updated: !!old, scheduled, opens_at: scheduled ? opens_at : null })
+    }
     if (action === 'clear-exam-results') {
       if (b.confirm !== true) return bad('Растау керек')
       const exam = await getExam(String(b.exam ?? ''))
