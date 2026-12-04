@@ -71,6 +71,18 @@ export function DailyRunner({ data, onBack, onDone }: { data: DailyData; onBack:
   }, [k, ans])
 
   const r = data.result
+  // Қатемен жұмыс: тек қате/бос сұрақтарды көрсету және оларды қайта шешу (нәтижеге әсер етпейді)
+  const wrongIdx = r ? data.questions.map((_, i) => i).filter((i) => r.answers[i] !== r.key[i]) : []
+  const [mode, setMode] = useState<'all' | 'wrong' | 'retry'>('all')
+  const [rAns, setRAns] = useState<Record<number, string>>({})
+  const [checked, setChecked] = useState(false)
+  const fixed = wrongIdx.filter((i) => rAns[i] && rAns[i] === r?.key[i]).length
+  const startRetry = (only?: number[]) => {
+    setRAns((p) => (only ? Object.fromEntries(Object.entries(p).filter(([i]) => !only.includes(Number(i)))) : {}))
+    setChecked(false)
+    setMode('retry')
+    window.scrollTo({ top: 0 })
+  }
   // Пәндер бойынша бөлімдер (формулалар, математика, ағылшын…) және әр бөлімдегі нәтиже
   const sections: { name: string; from: number; to: number }[] = []
   data.questions.forEach((q, i) => {
@@ -119,6 +131,30 @@ export function DailyRunner({ data, onBack, onDone }: { data: DailyData; onBack:
         <div className={`mt-4 rounded-2xl p-4 ${r.correct >= data.questions.length * 0.8 ? 'bg-emerald-50' : r.correct >= data.questions.length * 0.4 ? 'bg-blue-50' : 'bg-amber-50'}`}>
           <div className="text-3xl font-extrabold tabular-nums">{r.correct}<span className="text-lg text-slate-400"> / {data.questions.length}</span></div>
           <p className="text-sm text-slate-600">{r.correct === data.questions.length ? 'Керемет! Бәрі дұрыс.' : 'Төменде әр сұрақтың шешімі бар — қатені қарап шық.'} Ертең жаңа сұрақтар.</p>
+          {wrongIdx.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button onClick={() => startRetry()} className="rounded-xl bg-[#0E1424] px-4 py-2 text-sm font-semibold text-white">✍️ Қатемен жұмыс ({wrongIdx.length})</button>
+              <button onClick={() => { setMode(mode === 'wrong' ? 'all' : 'wrong'); setChecked(false) }} className={`rounded-xl border px-4 py-2 text-sm font-semibold ${mode === 'wrong' ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 bg-white text-slate-700'}`}>
+                {mode === 'wrong' ? 'Барлық сұрақтар' : 'Тек қателерді көрсету'}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {r && mode === 'retry' && (
+        <div className="mt-3 rounded-2xl border-2 border-dashed border-blue-300 bg-blue-50/60 p-4 text-sm text-slate-700">
+          <div className="flex items-center justify-between gap-2">
+            <b className="text-base text-slate-900">Қатемен жұмыс</b>
+            <button onClick={() => setMode('all')} className="text-blue-600">Жабу ✕</button>
+          </div>
+          <p className="mt-1">Қате кеткен {wrongIdx.length} сұрақты қайта шеш. Жауаптар көрсетілмейді — алдымен өзің ойлан, сосын «Тексеру» бас. Бұл бүгінгі нәтижеге әсер етпейді.</p>
+          {checked && (
+            <p className="mt-2 font-semibold">
+              Түзетілді: <span className="text-emerald-700">{fixed}</span> / {wrongIdx.length}
+              {fixed === wrongIdx.length ? ' — керемет, барлық қате түзелді! 🎉' : ''}
+            </p>
+          )}
         </div>
       )}
 
@@ -138,8 +174,10 @@ export function DailyRunner({ data, onBack, onDone }: { data: DailyData; onBack:
 
       <ol className="mt-4 space-y-3">
         {data.questions.map((q, i) => {
-          const a = r ? r.answers[i] : ans[i]
-          const sec = sections.find((x) => x.from === i)
+          if (r && mode !== 'all' && !wrongIdx.includes(i)) return null
+          const retry = !!r && mode === 'retry'
+          const a = retry ? rAns[i] : r ? r.answers[i] : ans[i]
+          const sec = mode === 'all' ? sections.find((x) => x.from === i) : undefined
           return (
             <li key={q.id} className="rounded-2xl border border-slate-200 bg-white p-4" style={{ scrollMarginTop: 56 }} id={sec ? `sec-${i}` : undefined}>
               {sec && sections.length > 1 && <div className="-mt-1 mb-3 text-xs font-bold uppercase tracking-wider text-blue-600">{sec.name}</div>}
@@ -161,22 +199,46 @@ export function DailyRunner({ data, onBack, onDone }: { data: DailyData; onBack:
                 {q.options.map((o, j) => {
                   const l = LETTERS[j]
                   const key = r?.key[i]
-                  const tone = r
+                  const reveal = !!r && (!retry || checked) // нәтиже/қатемен жұмыста «Тексеру»-ден кейін ғана дұрыс жауап көрінеді
+                  const pickable = !r || (retry && !checked)
+                  const tone = reveal
                     ? l === key ? 'border-emerald-500 bg-emerald-50' : l === a ? 'border-red-500 bg-red-50' : 'border-slate-200 opacity-60'
                     : a === l ? 'border-blue-600 bg-blue-50' : 'border-slate-200 active:border-blue-300'
+                  const pick = () => {
+                    if (retry) return setRAns((p) => ({ ...p, [i]: p[i] === l ? '' : l }))
+                    pr.mark(i)
+                    setAns((p) => { const n = [...p]; n[i] = n[i] === l ? '' : l; return n })
+                  }
                   return (
-                    <button key={l} disabled={!!r} onClick={() => { pr.mark(i); setAns((p) => { const n = [...p]; n[i] = n[i] === l ? '' : l; return n }) }} className={`flex items-center gap-3 rounded-xl border-2 px-3 py-2.5 text-left transition ${tone}`}>
-                      <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-bold ${r && l === key ? 'bg-emerald-500 text-white' : r && l === a ? 'bg-red-500 text-white' : !r && a === l ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}`}>{l}</span>
+                    <button key={l} disabled={!pickable} onClick={pick} className={`flex items-center gap-3 rounded-xl border-2 px-3 py-2.5 text-left transition ${tone}`}>
+                      <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-bold ${reveal && l === key ? 'bg-emerald-500 text-white' : reveal && l === a ? 'bg-red-500 text-white' : !reveal && a === l ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}`}>{l}</span>
                       <span className="text-[15px]">{o}</span>
                     </button>
                   )
                 })}
               </div>
-              {r && r.explain[i] && <p className="mt-3 whitespace-pre-line rounded-xl bg-slate-50 p-3 text-sm text-slate-700"><b>Шешімі:</b> {r.explain[i]}</p>}
+              {retry && checked && <p className={`mt-2 text-sm font-semibold ${a === r!.key[i] ? 'text-emerald-700' : 'text-red-600'}`}>{a === r!.key[i] ? '✓ Түзеттің!' : a ? '✗ Тағы қате' : '— Жауап берілмеді'}</p>}
+              {r && r.explain[i] && (!retry || checked) && <p className="mt-3 whitespace-pre-line rounded-xl bg-slate-50 p-3 text-sm text-slate-700"><b>Шешімі:</b> {r.explain[i]}</p>}
             </li>
           )
         })}
       </ol>
+
+      {r && mode === 'retry' && (
+        <div className="sticky bottom-3 mt-4 flex gap-2">
+          {!checked ? (
+            <button onClick={() => { setChecked(true); window.scrollTo({ top: 0, behavior: 'smooth' }) }} className="flex-1 rounded-2xl bg-blue-600 py-3.5 font-semibold text-white shadow-lg">
+              Тексеру ({wrongIdx.filter((i) => rAns[i]).length} / {wrongIdx.length})
+            </button>
+          ) : fixed < wrongIdx.length ? (
+            <button onClick={() => startRetry(wrongIdx.filter((i) => rAns[i] !== r.key[i]))} className="flex-1 rounded-2xl bg-[#0E1424] py-3.5 font-semibold text-white shadow-lg">
+              Қалған {wrongIdx.length - fixed} қатені қайта шешу
+            </button>
+          ) : (
+            <button onClick={() => setMode('all')} className="flex-1 rounded-2xl bg-emerald-600 py-3.5 font-semibold text-white shadow-lg">Дайын ✓</button>
+          )}
+        </div>
+      )}
 
       {r && data.board.length > 0 && (
         <section className="mt-6">
