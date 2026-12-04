@@ -234,6 +234,16 @@ export async function clearExamResults(examId: string): Promise<number> {
   return (rows as unknown[]).length
 }
 
+export async function deleteExam(id: string): Promise<void> {
+  await clearExamResults(id)
+  if (DEMO) {
+    mem().exams = mem().exams.filter((x) => x.id !== id)
+    return
+  }
+  const sb = await db()
+  check(await sb.from('bt_exams').delete().eq('id', id))
+}
+
 export async function deleteSubmission(id: string): Promise<void> {
   if (DEMO) {
     mem().subs = mem().subs.filter((s) => s.id !== id)
