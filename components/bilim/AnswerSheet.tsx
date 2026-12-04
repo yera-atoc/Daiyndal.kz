@@ -179,7 +179,7 @@ export default function AnswerSheet({
                   <span className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-bold ${a ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-500'}`}>{i + 1}</span>
                   <div className="min-w-0 flex-1">
                     {q?.text && <p className="whitespace-pre-line font-semibold leading-snug">{q.text}</p>}
-                    {q?.image && <img src={fileSrc(q.image)} alt="" className="mt-2 max-h-72 rounded-lg border border-slate-200" />}
+                    {q?.image && <img src={fileSrc(q.image)} alt="" className={q.image.startsWith('data:') ? 'mt-2 w-full rounded-lg border border-slate-200' : 'mt-2 max-h-72 rounded-lg border border-slate-200'} />}
                   </div>
                 </div>
                 {isMultiQ(subject, i) && <p className="mt-2 text-xs font-semibold text-blue-700">2–3 дұрыс жауапты белгіле</p>}

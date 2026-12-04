@@ -26,7 +26,7 @@ import {
 } from '@/lib/bilimTestStore'
 import { askLLM, friendlyError } from '@/lib/llm'
 import { buildPrompt, parseReply, topicPool, type QIn } from '@/lib/topicSuggest'
-import { buildWeekly } from '@/lib/weeklyTest'
+import { buildWeekly, weeklyId } from '@/lib/weeklyTest'
 import { seasonView } from '@/lib/bilimSeasonServer'
 import { seasonFor } from '@/lib/bilimSeason'
 import { dayKey } from '@/lib/daily'
@@ -225,6 +225,22 @@ export async function POST(req: NextRequest) {
         } else await setOpensAt(ex.id, null)
       }
       return NextResponse.json({ ok: true, id: ex.id, title: ex.title, updated: !!old, scheduled, opens_at: scheduled ? opens_at : null, now: b.opens === 'now' })
+    }
+    // Апталық тесттің сұрақтары: PDF-тен қиылған суреттер (әр сұрақ — бір сурет), бір пәнге бір сұраныс
+    if (action === 'import-weekly-questions') {
+      const exam = await getExam(weeklyId(String(b.group ?? ''), String(b.date ?? '')))
+      if (!exam) return bad('Алдымен кілті бар апталық тестті жүктеңіз', 404)
+      const cfg = exam.subjects.find((s) => s.id === String(b.subject ?? ''))
+      if (!cfg) return bad('Пән табылмады', 404)
+      const imgs: unknown = b.images
+      if (!Array.isArray(imgs) || imgs.length !== cfg.questions) return bad(`${cfg.name}: ${cfg.questions} сурет керек`)
+      const clean = imgs.map((u) => cleanUrl(u))
+      const miss = clean.findIndex((u) => !u)
+      if (miss >= 0) return bad(`${cfg.name}: ${miss + 1}-сурет жарамсыз`)
+      const prev = exam.questions[cfg.id] ?? []
+      exam.questions[cfg.id] = clean.map((image, i) => ({ ...(prev[i] ?? {}), image }))
+      await saveExam(exam)
+      return NextResponse.json({ ok: true, subject: cfg.name, count: clean.length })
     }
     if (action === 'clear-exam-results') {
       if (b.confirm !== true) return bad('Растау керек')
