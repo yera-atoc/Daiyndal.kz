@@ -795,7 +795,7 @@ export function ExamImport({ draft, setDraft, flash, subs = 0 }: { draft: Exam; 
 }
 
 // НЗМ апталық тест: кілті бар JSON файлды жүктейді → 6 пән (таймерімен) жасалады не кілті жаңарады
-export function WeeklyImport({ groupName, run }: { groupName: string; run: (payload: any) => Promise<{ title: string; updated: boolean; scheduled: boolean; opens_at: string | null; now?: boolean }> }) {
+export function WeeklyImport({ groupName, run }: { groupName: string; run: (payload: any) => Promise<any> }) {
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
   const [when, setWhen] = useState<'file' | 'now'>('file')
@@ -804,7 +804,19 @@ export function WeeklyImport({ groupName, run }: { groupName: string; run: (payl
     setMsg('')
     try {
       const j = JSON.parse(text)
-      const r = await run(when === 'now' ? { ...j, opens: 'now' } : j)
+      // Сұрақ суреттері бар файл: әр пәнді бөлек жібереміз (сұраныс көлемі шектеулі)
+      if (j.images) {
+        const done: string[] = []
+        for (const [subject, images] of Object.entries(j.images)) {
+          setMsg(`Жүктелуде… ${done.length}/${Object.keys(j.images).length}`)
+          const r = await run({ action: 'import-weekly-questions', date: j.date, subject, images })
+          done.push(`${r.subject} (${r.count})`)
+        }
+        setMsg(`✓ Сұрақтар қосылды: ${done.join(', ')}.`)
+        setBusy(false)
+        return
+      }
+      const r = await run({ action: 'import-weekly', ...(when === 'now' ? { ...j, opens: 'now' } : j) })
       setMsg(`✓ «${r.title}» ${r.updated ? 'жаңартылды' : 'жасалды'}${r.now ? '. ҚАЗІР АШЫҚ: бүкіл топ көреді. Көріп болған соң «Кестемен» режимімен қайта жүктеп, жабыңыз' : r.scheduled && r.opens_at ? `. Оқушыларға ${new Date(r.opens_at).toLocaleString('ru-RU', { timeZone: 'Asia/Almaty', dateStyle: 'short', timeStyle: 'short' })} (Алматы) кезінде ашылады` : r.updated ? '' : '. Пәндер жабық: «Баптау» бетінен ашыңыз'}.`)
     } catch (e: any) {
       setMsg(`Қате: ${e.message}`)
