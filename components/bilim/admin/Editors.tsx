@@ -795,16 +795,17 @@ export function ExamImport({ draft, setDraft, flash, subs = 0 }: { draft: Exam; 
 }
 
 // НЗМ апталық тест: кілті бар JSON файлды жүктейді → 6 пән (таймерімен) жасалады не кілті жаңарады
-export function WeeklyImport({ groupName, run }: { groupName: string; run: (payload: any) => Promise<{ title: string; updated: boolean; scheduled: boolean; opens_at: string | null }> }) {
+export function WeeklyImport({ groupName, run }: { groupName: string; run: (payload: any) => Promise<{ title: string; updated: boolean; scheduled: boolean; opens_at: string | null; now?: boolean }> }) {
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
+  const [when, setWhen] = useState<'file' | 'now'>('file')
   const go = async (text: string) => {
     setBusy(true)
     setMsg('')
     try {
       const j = JSON.parse(text)
-      const r = await run(j)
-      setMsg(`✓ «${r.title}» ${r.updated ? 'жаңартылды' : 'жасалды'}${r.scheduled && r.opens_at ? `. Оқушыларға ${new Date(r.opens_at).toLocaleString('ru-RU', { timeZone: 'Asia/Almaty', dateStyle: 'short', timeStyle: 'short' })} (Алматы) кезінде ашылады` : r.updated ? '' : '. Пәндер жабық: «Баптау» бетінен ашыңыз'}.`)
+      const r = await run(when === 'now' ? { ...j, opens: 'now' } : j)
+      setMsg(`✓ «${r.title}» ${r.updated ? 'жаңартылды' : 'жасалды'}${r.now ? '. ҚАЗІР АШЫҚ: бүкіл топ көреді. Көріп болған соң «Кестемен» режимімен қайта жүктеп, жабыңыз' : r.scheduled && r.opens_at ? `. Оқушыларға ${new Date(r.opens_at).toLocaleString('ru-RU', { timeZone: 'Asia/Almaty', dateStyle: 'short', timeStyle: 'short' })} (Алматы) кезінде ашылады` : r.updated ? '' : '. Пәндер жабық: «Баптау» бетінен ашыңыз'}.`)
     } catch (e: any) {
       setMsg(`Қате: ${e.message}`)
     }
@@ -814,6 +815,10 @@ export function WeeklyImport({ groupName, run }: { groupName: string; run: (payl
     <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-4">
       <h3 className="font-bold">Апталық тест жүктеу · {groupName}</h3>
       <p className="mt-1 text-sm text-slate-500">Кілті бар JSON файлды таңдаңыз: 6 пән (математика 60, сандық 30, жаратылыстану 30, тілдер 40 мин) таймерімен жасалады. Кабинетте «Апталық тест» табында шығады.</p>
+      <select value={when} onChange={(e) => setWhen(e.target.value as 'file' | 'now')} className="mt-3 rounded-lg border border-slate-300 px-2 py-1.5 text-sm">
+        <option value="file">Кестемен (файлдағы күн мен уақытта ашылады)</option>
+        <option value="now">Қазір ашу (сынап көру)</option>
+      </select>
       <input type="file" accept=".json,application/json,text/plain" disabled={busy} className="mt-3 block text-sm text-slate-600" onChange={async (e) => { const f = e.target.files?.[0]; if (f) await go(await f.text()); e.target.value = '' }} />
       {busy && <p className="mt-2 text-sm text-slate-500">Жүктелуде…</p>}
       {msg && <p className={`mt-2 text-sm ${msg.startsWith('✓') ? 'text-emerald-700' : 'text-red-600'}`}>{msg}</p>}

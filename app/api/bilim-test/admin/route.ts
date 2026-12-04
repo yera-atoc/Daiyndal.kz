@@ -205,21 +205,26 @@ export async function POST(req: NextRequest) {
       if (!group) return bad('Топ табылмады', 404)
       let ex
       try {
-        ex = buildWeekly(group.id, { date: String(b.date ?? ''), no: Number(b.no), keys: b.keys, topics: b.topics, opens: b.opens })
+        ex = buildWeekly(group.id, { date: String(b.date ?? ''), no: Number(b.no), keys: b.keys, topics: b.topics, opens: b.opens === 'now' ? undefined : b.opens })
       } catch (e: any) {
         return bad(e.message)
       }
       const old = await getExam(ex.id)
-      if (old) ex = { ...ex, published: old.published, open_subjects: old.open_subjects, questions: { ...old.questions, ...ex.questions } }
+      // opens: 'now' — қазір ашу (сынап көру үшін), 'HH:MM' — сол күні сол уақытта ашу, жоқ болса — жаңа сынақта 08:00, барында өзгертпейді
+      const explicit = b.opens === 'now' || /^\d{2}:\d{2}$/.test(String(b.opens ?? ''))
+      if (old) ex = { ...ex, published: old.published, open_subjects: explicit ? ex.open_subjects : old.open_subjects, questions: { ...old.questions, ...ex.questions } }
       const opens_at = ex.opens_at
       await saveExam(ex)
       // Ашылу уақыты (кері санақ): бағана болмаса — пәндер жабық қалады, әкімші өзі ашады
       let scheduled = false
-      if (!old && opens_at && Date.parse(opens_at) > Date.now()) {
-        scheduled = await setOpensAt(ex.id, opens_at)
-        if (!scheduled) await saveExam({ ...ex, open_subjects: [] })
-      } else if (!old) await setOpensAt(ex.id, null)
-      return NextResponse.json({ ok: true, id: ex.id, title: ex.title, updated: !!old, scheduled, opens_at: scheduled ? opens_at : null })
+      if (b.opens === 'now') await setOpensAt(ex.id, null)
+      else if (!old || explicit) {
+        if (opens_at && Date.parse(opens_at) > Date.now()) {
+          scheduled = await setOpensAt(ex.id, opens_at)
+          if (!scheduled) await saveExam({ ...ex, open_subjects: [] })
+        } else await setOpensAt(ex.id, null)
+      }
+      return NextResponse.json({ ok: true, id: ex.id, title: ex.title, updated: !!old, scheduled, opens_at: scheduled ? opens_at : null, now: b.opens === 'now' })
     }
     if (action === 'clear-exam-results') {
       if (b.confirm !== true) return bad('Растау керек')
