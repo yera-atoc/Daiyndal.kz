@@ -17,7 +17,7 @@ import {
 import { ranking, type Exam, type Group } from '@/lib/bilimTest'
 import Dashboard from '@/components/bilim/admin/Dashboard'
 import StudentProfile from '@/components/bilim/admin/StudentProfile'
-import { ExamImport, GroupModal, KeyEditor, QuestionsEditor, Results, Settings, StudentsTab } from '@/components/bilim/admin/Editors'
+import { ExamImport, GroupModal, WeeklyImport, KeyEditor, QuestionsEditor, Results, Settings, StudentsTab } from '@/components/bilim/admin/Editors'
 import { BRAND, post, type Resp } from '@/components/bilim/admin/shared'
 import { ExamCountdown, SeasonMatrix } from '@/components/bilim/Season'
 import { seasonFor } from '@/lib/bilimSeason'
@@ -292,6 +292,7 @@ function Admin() {
               {current === 'settings' && (
                 <Settings exam={exam} draft={draft} setDraft={setDraft} hasSubs={data.submissions.length > 0} onInstant={(e, note) => save(e, note)} busy={busy} />
               )}
+              {current === 'settings' && <WeeklyImport groupName={group.name} run={(p) => post({ action: 'import-weekly', group: group.id, ...p }).then(async (j: any) => { await refresh(); return j })} />}
               {current === 'settings' && <ExamImport draft={draft} setDraft={setDraft} flash={flash} subs={data.submissions.length} />}
               {current === 'settings' && data.submissions.length > 0 && (
                 <div className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4">

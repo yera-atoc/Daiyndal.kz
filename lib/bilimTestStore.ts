@@ -157,6 +157,17 @@ export async function saveExam(e: Exam): Promise<void> {
   check(await (await db()).from('bt_exams').upsert(row))
 }
 
+// Ашылу уақытын жазады. Бағана жоқ ескі базада қате болса — false қайтарады (сынақ сақталған күйде қалады).
+export async function setOpensAt(id: string, iso: string | null): Promise<boolean> {
+  if (DEMO) {
+    const e = mem().exams.find((x) => x.id === id)
+    if (e) (e as any).opens_at = iso
+    return !!e
+  }
+  const r: any = await (await db()).from('bt_exams').update({ opens_at: iso }).eq('id', id)
+  return !r.error
+}
+
 export function newExam(group: Group, month: string): Exam {
   return {
     id: examIdFor(group.id, month),

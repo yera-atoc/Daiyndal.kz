@@ -1,3 +1,4 @@
+import { isWeeklyId } from '@/lib/weeklyTest'
 import { NextResponse } from 'next/server'
 import { groupMaterials } from '@/lib/teacherAssign'
 import { currentStudent } from '@/lib/bilimTestAuth'
@@ -54,7 +55,7 @@ export async function GET() {
     for (const e of [...exams, ...tests].sort((a, b) => a.month.localeCompare(b.month) || Number(!!a.standalone) - Number(!!b.standalone)).reverse()) {
       // Кесте бойынша кейін ашылатын сынақ: кері санақ үшін ғана (пәндер жабық)
       if (opensLater(e)) {
-        upcoming.push({ id: e.id, title: e.title, opens_at: e.opens_at, subjects: e.subjects.map((s) => s.name) })
+        upcoming.push({ id: e.id, weekly: isWeeklyId(e.id), title: e.title, opens_at: e.opens_at, subjects: e.subjects.map((s) => s.name) })
         continue
       }
       const live = liveSubjects(e)
@@ -68,6 +69,7 @@ export async function GET() {
           title: e.title,
           shuffle: !!e.shuffle,
           ...(e.standalone ? { standalone: true } : {}),
+          ...(isWeeklyId(e.id) ? { weekly: true } : {}),
           subjects: e.subjects.map((s) => ({
             id: s.id,
             name: s.name,

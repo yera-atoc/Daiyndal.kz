@@ -36,9 +36,10 @@ import Coach from '@/components/bilim/Coach'
 import { dailyTrack } from '@/lib/daily'
 import { grantGroup } from '@/lib/nisGrant'
 import { fileSrc } from '@/lib/fileUrl'
+import { isWeeklyId } from '@/lib/weeklyTest'
 import Watermark from '@/components/Watermark'
 
-type OpenExam = { id: string; title: string; shuffle?: boolean; standalone?: boolean; subjects: (SheetSubject & { open: boolean; done: boolean })[] }
+type OpenExam = { id: string; title: string; shuffle?: boolean; standalone?: boolean; weekly?: boolean; subjects: (SheetSubject & { open: boolean; done: boolean })[] }
 type Summary = {
   examId: string
   title: string
@@ -65,10 +66,10 @@ type Practice = {
   month: string
   subjects: { id: string; name: string; questions: number; max: number; score: number | null; correct: number | null }[]
 }
-type Upcoming = { id: string; title: string; opens_at: string; subjects: string[] }
+type Upcoming = { id: string; weekly?: boolean; title: string; opens_at: string; subjects: string[] }
 type TMaterial = { id: string; title: string; description: string | null; url: string | null; subject: string; created_at: string }
 type Me = { student: { id: string; name: string }; group: { id: string; name: string }; open: OpenExam[]; upcoming?: Upcoming[]; now?: number; results: Summary[]; practice?: Practice[]; season?: SeasonView | null; materials?: TMaterial[] }
-type Tab = 'tests' | 'level' | 'coach' | 'english' | 'lessons' | 'results' | 'rating'
+type Tab = 'tests' | 'weekly' | 'level' | 'coach' | 'english' | 'lessons' | 'results' | 'rating'
 // Сөздік тесттер «Ағылшын тілі» бөліміне шығады
 const isVocab = (e: { id: string; title: string }) => /сөздік/i.test(e.title) || /_sozdik-v|vocab/i.test(e.id)
 
@@ -253,6 +254,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
   const nish = isNishGroup(me.group.id, me.group.name)
   const coach = coachAllowed(me.group.id, me.group.name)
 
+  const hasWeekly = me.open.some((e) => e.weekly) || (me.upcoming ?? []).some((u) => u.weekly) || me.results.some((r) => isWeeklyId(r.examId))
   const hasVocab = !!me && ((me.practice ?? []).some(isVocab) || me.open.some(isVocab))
   const hasLessons = lessonsFor(me.group.name).length > 0 || (me.materials ?? []).length > 0
   const go = (t: Tab) => {
@@ -288,6 +290,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
           <nav className="no-scrollbar mx-auto flex max-w-3xl gap-1 overflow-x-auto px-2">
             {([
               ['tests', 'Сынақ'],
+              ...(hasWeekly ? [['weekly', 'Апталық тест']] : []),
               ...(nish ? [['level', 'Деңгей']] : []),
               ...(coach ? [['coach', 'Көмекші']] : []),
               ...(hasVocab ? [['english', 'Ағылшын тілі']] : []),
@@ -371,6 +374,15 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
             onRefresh={refresh}
           />
           </>
+        ) : tab === 'weekly' ? (
+          <Tests
+            me={me}
+            done={done}
+            weekly
+            onOpen={(examId, subject) => { setDone(null); if (subject.minutes) setGate({ examId, subject }); else setSheet({ examId, subject }) }}
+            onPractice={() => {}}
+            onRefresh={refresh}
+          />
         ) : tab === 'level' ? (
           <LevelUpTab name={me.student.name} />
         ) : tab === 'coach' ? (
@@ -511,17 +523,20 @@ function Tests({
   onPractice,
   onRefresh,
   english = false,
+  weekly = false,
 }: {
   me: Me
   done: string | null
   onRefresh?: () => void
   english?: boolean
+  weekly?: boolean
   onOpen: (examId: string, s: SheetSubject) => void
   onPractice: (examId: string, subjectId: string) => void
 }) {
   // Сынақ бөлімі — сөздік тесттерсіз; «Ағылшын тілі» бөлімі — тек сөздік тесттер
-  const practice = (me.practice ?? []).filter((e) => isVocab(e) === english)
-  const openList = me.open.filter((e) => isVocab(e) === english && !isLessonTest(e.id, me.group.name))
+  const practice = weekly ? [] : (me.practice ?? []).filter((e) => isVocab(e) === english)
+  const openList = me.open.filter((e) => isVocab(e) === english && !!e.weekly === weekly && !isLessonTest(e.id, me.group.name))
+  const upcomingList = (me.upcoming ?? []).filter((u) => !!u.weekly === weekly)
   if (english) return <Vocab open={openList} practice={practice} done={done} onOpen={onOpen} onPractice={onPractice} />
   return (
     <div className="mx-auto max-w-xl">
@@ -530,13 +545,13 @@ function Tests({
           <b>{done}</b> жауаптары қабылданды. Жарайсың!
         </div>
       )}
-      {(me.upcoming ?? []).map((u) => (
+      {upcomingList.map((u) => (
         <Countdown key={u.id} u={u} skew={me.now ? me.now - Date.now() : 0} onDue={() => onRefresh?.()} />
       ))}
-      {openList.length === 0 && !(me.upcoming ?? []).length && (
+      {openList.length === 0 && !upcomingList.length && (
         <Empty
-          title="Қазір ашық сынақ жоқ"
-          text={practice.length ? 'Мұғалім сынақты ашқанда осында пайда болады. Әзірге төмендегі дайындық сынағын тапсырып көр.' : 'Мұғалім сынақты ашқанда осында пайда болады.'}
+          title={weekly ? 'Қазір ашық апталық тест жоқ' : 'Қазір ашық сынақ жоқ'}
+          text={weekly ? 'Мұғалім апталық тестті ашқанда осында пайда болады.' : practice.length ? 'Мұғалім сынақты ашқанда осында пайда болады. Әзірге төмендегі дайындық сынағын тапсырып көр.' : 'Мұғалім сынақты ашқанда осында пайда болады.'}
         />
       )}
       {openList.map((e) => (
