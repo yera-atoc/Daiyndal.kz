@@ -232,12 +232,40 @@ export async function POST(req: NextRequest) {
       if (!exam) return bad('Алдымен кілті бар апталық тестті жүктеңіз', 404)
       const cfg = exam.subjects.find((s) => s.id === String(b.subject ?? ''))
       if (!cfg) return bad('Пән табылмады', 404)
+      const prev = exam.questions[cfg.id] ?? []
+      const txt = (v: any, n: number) => String(v ?? '').replace(/\u0000/g, '').trim().slice(0, n)
+      if (Array.isArray(b.questions)) {
+        const qs: any[] = b.questions
+        if (qs.length !== cfg.questions) return bad(`${cfg.name}: ${cfg.questions} сұрақ керек`)
+        const out: any[] = []
+        for (let i = 0; i < qs.length; i++) {
+          const q = qs[i] ?? {}
+          const o: any = { ...(prev[i] ?? {}) }
+          delete o.text; delete o.image; delete o.passage; delete o.options
+          if (q.text) o.text = txt(q.text, 1500)
+          if (q.passage) o.passage = txt(q.passage, 6000)
+          if (q.topic) o.topic = txt(q.topic, 80)
+          if (q.image) {
+            const u = cleanUrl(q.image)
+            if (!u) return bad(`${cfg.name}: ${i + 1}-сурет жарамсыз`)
+            o.image = u
+          }
+          if (Array.isArray(q.options)) {
+            if (q.options.length < 4 || q.options.length > 6) return bad(`${cfg.name}: ${i + 1}-сұрақ нұсқалары жарамсыз`)
+            o.options = Object.fromEntries(q.options.map((t: any, k: number) => [String.fromCharCode(65 + k), txt(t, 400)]))
+          }
+          if (!o.text && !o.image) return bad(`${cfg.name}: ${i + 1}-сұрақ бос`)
+          out.push(o)
+        }
+        exam.questions[cfg.id] = out
+        await saveExam(exam)
+        return NextResponse.json({ ok: true, subject: cfg.name, count: out.length })
+      }
       const imgs: unknown = b.images
       if (!Array.isArray(imgs) || imgs.length !== cfg.questions) return bad(`${cfg.name}: ${cfg.questions} сурет керек`)
       const clean = imgs.map((u) => cleanUrl(u))
       const miss = clean.findIndex((u) => !u)
       if (miss >= 0) return bad(`${cfg.name}: ${miss + 1}-сурет жарамсыз`)
-      const prev = exam.questions[cfg.id] ?? []
       exam.questions[cfg.id] = clean.map((image, i) => ({ ...(prev[i] ?? {}), image }))
       await saveExam(exam)
       return NextResponse.json({ ok: true, subject: cfg.name, count: clean.length })

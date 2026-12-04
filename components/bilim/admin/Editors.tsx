@@ -805,11 +805,12 @@ export function WeeklyImport({ groupName, run }: { groupName: string; run: (payl
     try {
       const j = JSON.parse(text)
       // Сұрақ суреттері бар файл: әр пәнді бөлек жібереміз (сұраныс көлемі шектеулі)
-      if (j.images) {
+      const bank = j.questions ?? j.images
+      if (bank) {
         const done: string[] = []
-        for (const [subject, images] of Object.entries(j.images)) {
-          setMsg(`Жүктелуде… ${done.length}/${Object.keys(j.images).length}`)
-          const r = await run({ action: 'import-weekly-questions', date: j.date, subject, images })
+        for (const [subject, items] of Object.entries(bank)) {
+          setMsg(`Жүктелуде… ${done.length}/${Object.keys(bank).length}`)
+          const r = await run({ action: 'import-weekly-questions', date: j.date, subject, ...(j.questions ? { questions: items } : { images: items }) })
           done.push(`${r.subject} (${r.count})`)
         }
         setMsg(`✓ Сұрақтар қосылды: ${done.join(', ')}.`)

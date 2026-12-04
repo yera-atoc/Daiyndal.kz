@@ -44,6 +44,7 @@ export default function AnswerSheet({
     return Array.from({ length: subject.questions }, (_, i) => d[i] ?? '')
   })
   const [confirm, setConfirm] = useState(false)
+  const [zoom, setZoom] = useState('')
   const [sending, setSending] = useState(false)
   const [err, setErr] = useState('')
   const pr = useProctor({ kind: 'bilim', ref: `${examId}/${subject.id}`, title: `Білім тексеру · ${subject.name}`, questions: subject.questions })
@@ -134,6 +135,11 @@ export default function AnswerSheet({
   return (
     <>
       {pr.ui}
+      {zoom && (
+        <div className="fixed inset-0 z-50 overflow-auto bg-black/85 p-2" onClick={() => setZoom('')}>
+          <img src={zoom} alt="" className="mx-auto min-w-[160%] max-w-none sm:min-w-0 sm:max-w-full" />
+        </div>
+      )}
       {left !== null && (
         <div className={`sticky top-2 z-30 mb-3 flex items-center justify-between rounded-2xl px-4 py-2.5 text-white shadow-lg ${timeUp ? 'bg-slate-700' : left <= 60 ? 'bg-red-600' : 'bg-slate-900'}`}>
           <span className="text-sm font-semibold">{timeUp ? (sending ? 'Уақыт бітті — жіберілуде…' : 'Уақыт бітті') : 'Қалған уақыт'}</span>
@@ -179,7 +185,7 @@ export default function AnswerSheet({
                   <span className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-bold ${a ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-500'}`}>{i + 1}</span>
                   <div className="min-w-0 flex-1">
                     {q?.text && <p className="whitespace-pre-line font-semibold leading-snug">{q.text}</p>}
-                    {q?.image && <img src={fileSrc(q.image)} alt="" className={q.image.startsWith('data:') ? 'mt-2 w-full rounded-lg border border-slate-200' : 'mt-2 max-h-72 rounded-lg border border-slate-200'} />}
+                    {q?.image && <img src={fileSrc(q.image)} alt="" onClick={() => setZoom(fileSrc(q.image!))} className="mt-2 h-auto max-w-full cursor-zoom-in rounded-lg border border-slate-200" />}
                   </div>
                 </div>
                 {isMultiQ(subject, i) && <p className="mt-2 text-xs font-semibold text-blue-700">2–3 дұрыс жауапты белгіле</p>}
