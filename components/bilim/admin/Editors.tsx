@@ -833,6 +833,23 @@ export function WeeklyImport({ groupName, run }: { groupName: string; run: (payl
         <option value="now">Қазір ашу (сынап көру)</option>
       </select>
       <input type="file" accept=".json,application/json,text/plain" disabled={busy} className="mt-3 block text-sm text-slate-600" onChange={async (e) => { const f = e.target.files?.[0]; if (f) await go(await f.text()); e.target.value = '' }} />
+      <button
+        disabled={busy}
+        onClick={async () => {
+          if (!confirm('Апталық тестті (05.12.2026) және оның барлық нәтижесін өшіру керек пе?')) return
+          setBusy(true)
+          try {
+            await run({ action: 'delete-weekly', date: '2026-12-05', confirm: true })
+            setMsg('✓ Апталық тест өшірілді, топқа көрінбейді.')
+          } catch (e: any) {
+            setMsg(`Қате: ${e.message}`)
+          }
+          setBusy(false)
+        }}
+        className="mt-3 block rounded-lg border border-red-300 px-3 py-1.5 text-sm font-semibold text-red-600 disabled:opacity-50"
+      >
+        Апталық тест №1 өшіру
+      </button>
       {busy && <p className="mt-2 text-sm text-slate-500">Жүктелуде…</p>}
       {msg && <p className={`mt-2 text-sm ${msg.startsWith('✓') ? 'text-emerald-700' : 'text-red-600'}`}>{msg}</p>}
     </div>

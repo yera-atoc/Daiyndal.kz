@@ -9,7 +9,7 @@ import {
   deleteStudent,
   deleteSubmission,
   getExam,
-  clearExamResults,
+  clearExamResults, deleteExam,
   groupHistories,
   listExams,
   listGroups,
@@ -269,6 +269,13 @@ export async function POST(req: NextRequest) {
       exam.questions[cfg.id] = clean.map((image, i) => ({ ...(prev[i] ?? {}), image }))
       await saveExam(exam)
       return NextResponse.json({ ok: true, subject: cfg.name, count: clean.length })
+    }
+    if (action === 'delete-weekly') {
+      if (b.confirm !== true) return bad('Растау керек')
+      const id = weeklyId(String(b.group ?? ''), String(b.date ?? ''))
+      if (!(await getExam(id))) return bad('Апталық тест табылмады', 404)
+      await deleteExam(id)
+      return NextResponse.json({ ok: true })
     }
     if (action === 'clear-exam-results') {
       if (b.confirm !== true) return bad('Растау керек')
