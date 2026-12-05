@@ -251,7 +251,7 @@ function Quiz({ words, onDone }: { words: W[]; onDone: (got: number, max: number
       if (i < qs.length - 1) {
         setI(i + 1)
         setPick(null)
-      } else onDone(total, 140)
+      } else onDone(total, qs.length * 5 + Math.max(0, qs.length - 2) * 2)
     }, ok ? 450 : 1100)
   }
   return (
