@@ -29,7 +29,8 @@ export const LESSONS: Lesson[] = [
     title: 'Сөз ойыны · A2–B1',
     subtitle: 'AtoC кітапшасы, 1–10 тарау · әр тарауда 20 сөз: карточка, жұп тап, жылдам таңдау, әріптерден құра',
     level: 'A2–B1',
-    forGroup: (n) => /(^|[^0-9])4\s*[-–—·]?\s*(сынып|class|класс|кл\b|grade)/i.test(n),
+    // барлық 4-сынып топтары + «5 сынып - 4 English»
+    forGroup: (n) => /(^|[^0-9])4\s*[-–—·]?\s*(сынып|class|класс|кл\b|grade)/i.test(n) || /^\s*5\s*сынып\s*[-–—]\s*4\s*english/i.test(n),
     kind: 'game',
   },
 ]
