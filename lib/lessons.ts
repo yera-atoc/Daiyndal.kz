@@ -6,7 +6,7 @@ export type Lesson = {
   subtitle: string
   level: string
   forGroup: (groupName: string) => boolean
-  kind: 'irregular'
+  kind: 'irregular' | 'game'
   // Сабаққа байланысты тесттер (bt_exams id-і осымен аяқталады), ретімен
   tests?: { suffix: string; label: string }[]
 }
@@ -23,6 +23,14 @@ export const LESSONS: Lesson[] = [
       { suffix: '_irregular-text-30', label: 'Текстовая работа · 3 текста, 30 пропусков' },
       { suffix: '_irregular-verbs-40', label: 'Итоговый тест · 40 вопросов' },
     ],
+  },
+  {
+    id: 'a2b1-word-game',
+    title: 'Сөз ойыны · A2–B1',
+    subtitle: 'AtoC кітапшасы, 1–10 тарау · әр тарауда 20 сөз: карточка, жұп тап, жылдам таңдау, әріптерден құра',
+    level: 'A2–B1',
+    forGroup: (n) => /(^|[^0-9])4\s*[-–—·]?\s*(сынып|class|класс|кл\b|grade)/i.test(n),
+    kind: 'game',
   },
 ]
 
