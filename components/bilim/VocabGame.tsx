@@ -245,20 +245,22 @@ function Quiz({ words, onDone }: { words: W[]; onDone: (got: number, max: number
     const ns = ok ? streak + 1 : 0
     setStreak(ns)
     const pts = ok ? 5 + (ns >= 3 ? 2 : 0) : 0
-    const total = got + pts
+    // Барлық 20 сұраққа дұрыс жауап берсе — «мінсіз» бонусы +4 (сонда ең көп ұпай 140, жалпы 340/340)
+    const perfect = ok && i === qs.length - 1 && ns === qs.length ? 4 : 0
+    const total = got + pts + perfect
     setGot(total)
     setTimeout(() => {
       if (i < qs.length - 1) {
         setI(i + 1)
         setPick(null)
-      } else onDone(total, qs.length * 5 + Math.max(0, qs.length - 2) * 2)
+      } else onDone(total, qs.length * 5 + Math.max(0, qs.length - 2) * 2 + 4)
     }, ok ? 450 : 1100)
   }
   return (
     <div>
       <div className="mb-2 flex justify-between text-sm font-semibold text-slate-600">
         <span>{i + 1} / {qs.length}</span>
-        <span>{streak >= 3 ? `🔥 ${streak} қатарынан · +2 бонус` : `✓ ${got} ұпай`}</span>
+        <span>{streak >= 3 ? `🔥 ${streak} қатарынан · +2 бонус` : `✓ ${got} ұпай`}{pick && i === qs.length - 1 && streak === qs.length ? ' · 💯 +4' : ''}</span>
       </div>
       <div className="rounded-3xl bg-white p-6 text-center shadow-lg">
         <div className="text-xs font-bold uppercase tracking-widest text-slate-400">{q.toKz ? 'Қазақшасы қандай?' : 'Ағылшынша қалай?'}</div>
