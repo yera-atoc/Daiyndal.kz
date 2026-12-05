@@ -51,12 +51,14 @@ export type Exam = {
   standalone?: boolean
   // Кесте бойынша ашылу уақыты (ISO): осы уақытқа дейін оқушыға пәндер жабық, кабинетте кері санақ көрінеді
   opens_at?: string | null
+  // Жабылу уақыты (ISO): осыдан кейін оқушы жаңа жауап жібере алмайды
+  closes_at?: string | null
 }
 
 // Оқушы үшін дәл қазір ашық пәндер: opens_at келмесе — бос
-export function liveSubjects(e: Pick<Exam, 'open_subjects' | 'opens_at'> & { id?: string }, now = Date.now(), graceMs = 0): SubjectId[] {
+export function liveSubjects(e: Pick<Exam, 'open_subjects' | 'opens_at'> & { id?: string; closes_at?: string | null }, now = Date.now(), graceMs = 0): SubjectId[] {
   if (e.opens_at && now < Date.parse(e.opens_at)) return []
-  const close = closesAt(e.id)
+  const close = e.closes_at ? Date.parse(e.closes_at) : closesAt(e.id)
   if (close !== null && now > close + graceMs) return []
   return e.open_subjects
 }

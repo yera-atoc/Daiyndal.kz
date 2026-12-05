@@ -82,12 +82,13 @@ function normExam(e: any): Exam {
     shuffle: !!e.shuffle,
     standalone: !!e.standalone,
     opens_at: e.opens_at ?? null,
+    closes_at: e.closes_at ?? null,
   })
 }
 
 // Айлық ресми сынақтар (әдепкі). 'only' — тек дайындық сынақтары, 'tests' — жеке ресми тесттер (standalone), 'all' — бәрі.
 // full=false: сұрақ мәтіндерін (questions — ең ауыр баған) жүктемейді. Supabase egress-ті үнемдейді.
-const LIGHT_COLS = 'id,group_id,month,title,subjects,open_subjects,answer_key,published,practice,shuffle,standalone,opens_at'
+const LIGHT_COLS = 'id,group_id,month,title,subjects,open_subjects,answer_key,published,practice,shuffle,standalone,opens_at,closes_at'
 export async function listExams(groupId?: string, practice: 'none' | 'only' | 'tests' | 'all' = 'none', full = false): Promise<Exam[]> {
   let rows: any[]
   if (DEMO) rows = mem().exams
