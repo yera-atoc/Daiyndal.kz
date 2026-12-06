@@ -9,7 +9,7 @@ import {
   type PlanData, type TeacherData,
 } from '@/lib/planner'
 
-type Row = { id: string; name: string; plan: { data: PlanData; teacher: TeacherData; updated_at: string | null } | null }
+type Row = { id: string; name: string; quest?: { points: number; done: string[] }; plan: { data: PlanData; teacher: TeacherData; updated_at: string | null } | null }
 type Resp = { me?: string; groups: { id: string; name: string }[]; group: { id: string; name: string } | null; students: Row[]; migration?: boolean; error?: string }
 
 const tone = (p: number) => (p >= 80 ? 'text-emerald-700 bg-emerald-50' : p >= 50 ? 'text-amber-700 bg-amber-50' : 'text-red-700 bg-red-50')
@@ -103,7 +103,7 @@ export default function StaffPlanner({ asTeacher = false }: { asTeacher?: boolea
           ['Жоспар жазған', `${active} / ${rows.length}`, 'оқушы осы аптада'],
           ['Орташа орындалу', `${avg}%`, 'жоспар жазғандар арасында'],
           ['Түсініксіз тақырып', String(topics.reduce((a, x) => a + x.who.length, 0)), `${topics.length} түрлі тақырып`],
-          ['Жазылған нәтиже', String(rows.reduce((a, r) => a + r.st.results, 0)), 'тест/сынақ балы'],
+          ['Квест ұпайы', String(rows.reduce((a, r) => a + (r.quest?.points ?? 0), 0)), `${rows.filter((r) => r.quest?.points).length} оқушы квест орындады`],
         ].map(([a, b, c]) => (
           <div key={a} className="rounded-2xl border border-slate-200 bg-white p-4">
             <div className="text-xs font-semibold text-slate-500">{a}</div>
@@ -143,16 +143,17 @@ export default function StaffPlanner({ asTeacher = false }: { asTeacher?: boolea
 
       {/* Оқушылар */}
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-500 sm:grid-cols-[minmax(0,1fr)_repeat(7,28px)_70px_70px_90px]">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-500 sm:grid-cols-[minmax(0,1fr)_repeat(7,28px)_70px_60px_60px_90px]">
           <span>Оқушы</span>
           {DAYS_SHORT.map((x) => <span key={x} className="hidden text-center sm:block">{x}</span>)}
           <span className="text-right">Апта</span>
           <span className="hidden text-right sm:block">Нәтиже</span>
+          <span className="hidden text-right sm:block">Квест</span>
           <span className="hidden text-right sm:block">Соңғы</span>
         </div>
         {rows.map((r) => (
           <div key={r.id}>
-            <button onClick={() => setOpen(open === r.id ? null : r.id)} className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-slate-100 px-4 py-2.5 text-left hover:bg-slate-50 sm:grid-cols-[minmax(0,1fr)_repeat(7,28px)_70px_70px_90px]">
+            <button onClick={() => setOpen(open === r.id ? null : r.id)} className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-slate-100 px-4 py-2.5 text-left hover:bg-slate-50 sm:grid-cols-[minmax(0,1fr)_repeat(7,28px)_70px_60px_60px_90px]">
               <span className="truncate font-medium">
                 {r.name}
                 {r.st.unclear > 0 && <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 text-xs font-bold text-amber-800">❓{r.st.unclear}</span>}
@@ -164,6 +165,7 @@ export default function StaffPlanner({ asTeacher = false }: { asTeacher?: boolea
               })}
               <span className={`rounded-lg px-2 py-0.5 text-right text-sm font-extrabold ${r.st.all ? tone(r.st.pct) : 'text-slate-300'}`}>{r.st.all ? `${r.st.pct}%` : '—'}</span>
               <span className="hidden text-right text-sm sm:block">{r.st.results || '—'}</span>
+              <span className="hidden text-right text-sm font-bold text-amber-600 sm:block">{r.quest?.points ? `${r.quest.points}` : '—'}</span>
               <span className="hidden text-right text-xs text-slate-400 sm:block">{ago(r.plan?.updated_at ?? null)}</span>
             </button>
             {open === r.id && cur && <Detail r={cur} wk={wk} post={post} />}

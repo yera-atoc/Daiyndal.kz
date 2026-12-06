@@ -38,11 +38,19 @@ export async function GET(req: NextRequest) {
   try {
     const st = await listStudents(group.id)
     const plans = await getPlans(st.map((s) => s.id), week)
+    // Квест ұпайлары (кесте жоқ болса — бос)
+    const qd = await sb.from('bt_quest_done').select('student_id, quest_id, points').in('student_id', st.map((s) => s.id))
+    const quest: Record<string, { points: number; done: string[] }> = {}
+    for (const r of qd.error ? [] : qd.data ?? []) {
+      const q = (quest[r.student_id] ??= { points: 0, done: [] })
+      q.points += r.points ?? 0
+      q.done.push(r.quest_id)
+    }
     return NextResponse.json({
       me: who.name,
       groups: who.groups,
       group,
-      students: st.map((s) => ({ id: s.id, name: s.full_name, plan: plans[s.id] ?? null })),
+      students: st.map((s) => ({ id: s.id, name: s.full_name, plan: plans[s.id] ?? null, quest: quest[s.id] ?? { points: 0, done: [] } })),
     })
   } catch (e: any) {
     if (isMissingTable(e)) return NextResponse.json({ groups: who.groups, group, students: [], migration: true })

@@ -7,6 +7,7 @@ import {
   DAYS, DAYS_SHORT, MAX_TASKS, PLAN_SUBJECTS, addDays, dayKey, dayStat, emptyPlan, emptyTeacher, mondayOf, newId, shortDate, weekLabel, weekStat,
   type PlanData, type TeacherData,
 } from '@/lib/planner'
+import Quests from './Quests'
 
 const Ring = ({ pct, size = 64, color = '#2563eb' }: { pct: number; size?: number; color?: string }) => (
   <div className="grid shrink-0 place-items-center rounded-full" style={{ width: size, height: size, background: `conic-gradient(${color} ${pct * 3.6}deg, #e5e7eb 0)` }}>
@@ -28,6 +29,7 @@ export default function StudentPlanner() {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const pending = useRef<PlanData | null>(null)
   const week = dayKey(wk)
+  const [reload, setReload] = useState(0)
 
   const flush = useCallback(async (w: string) => {
     const data = pending.current
@@ -55,7 +57,7 @@ export default function StudentPlanner() {
     return () => {
       off = true
     }
-  }, [week])
+  }, [week, reload])
   // Апта ауысқанда не бет жабылғанда — сақталмағанын жіберу
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); void flush(week) }, [week, flush])
 
@@ -173,6 +175,9 @@ export default function StudentPlanner() {
           <textarea value={p.days[day].note} onChange={(e) => edit((c) => { c.days[day].note = e.target.value; return c })} rows={2} placeholder="Күн туралы жазба (не үйрендім, не қиын болды)…" className="w-full resize-none rounded-xl bg-slate-50 px-3 py-2 text-base outline-none focus:bg-white focus:ring-2 focus:ring-blue-200" />
         </div>
       </div>
+
+      {/* Квесттер: оқу → тексеру → ұпай; тапсырма бүгінгі жоспарға түседі */}
+      <Quests onTask={() => { if (thisWeek) { void flush(week).then(() => setReload((x) => x + 1)) } }} />
 
       {/* Нәтижелер */}
       <Section title="📊 Осы аптадағы нәтижелерім" hint="Тест, сынақ, үй жұмысы — балын жаз, мұғалім көреді.">

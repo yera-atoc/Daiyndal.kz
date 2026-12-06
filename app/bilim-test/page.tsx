@@ -2,6 +2,7 @@
 
 import Lessons from '@/components/bilim/Lessons'
 import StudentPlanner from '@/components/planner/StudentPlanner'
+import { QuestBoard, useQuests } from '@/components/planner/Quests'
 import { plannerEnabled } from '@/lib/planner'
 import { lessonsFor, isLessonTest } from '@/lib/lessons'
 import { useCallback, useEffect, useState } from 'react'
@@ -415,7 +416,10 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
             <Results list={me.results} onOpen={setDetail} season={me.season ?? null} drills={(me.practice ?? []).length > 0} grant={grantGroup(me.group.id)} />
           )
         ) : (
-          <Rating list={me.results} season={me.season ?? null} />
+          <>
+            {hasPlan && <QuestRating />}
+            <Rating list={me.results} season={me.season ?? null} />
+          </>
         )}
       </main>
     </>
@@ -1077,6 +1081,13 @@ function ResultDetail({ examId, onBack, startMistakes = false }: { examId: strin
       )}
     </>
   )
+}
+
+// НЗМ квест ұпайлары бойынша топ рейтингі
+function QuestRating() {
+  const { d } = useQuests()
+  if (!d || d.error || !d.board?.length) return null
+  return <div className="mb-6"><QuestBoard board={d.board} title="🏅 Квест рейтингі (жоспар → квесттер)" /></div>
 }
 
 function Rating({ list, season }: { list: Summary[]; season: SeasonView | null }) {
