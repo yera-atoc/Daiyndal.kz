@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import {
   BarChart3,
   BookOpenCheck,
+  ListChecks,
   FileQuestion,
   KeyRound,
   Layers,
@@ -23,14 +24,16 @@ import { ExamCountdown, SeasonMatrix } from '@/components/bilim/Season'
 import { seasonFor } from '@/lib/bilimSeason'
 import { GrantTable } from '@/components/bilim/Grant'
 import VocabResults from '@/components/bilim/admin/Vocab'
+import StaffPlanner from '@/components/planner/StaffPlanner'
 import { grantGroup } from '@/lib/nisGrant'
 
-type View = 'overview' | 'rating' | 'vocab' | 'results' | 'key' | 'questions' | 'settings' | 'students' | 'groups'
+type View = 'overview' | 'rating' | 'vocab' | 'plans' | 'results' | 'key' | 'questions' | 'settings' | 'students' | 'groups'
 
 const NAV: { id: View; label: string; icon: typeof LayoutDashboard; needsExam?: boolean }[] = [
   { id: 'overview', label: 'Шолу', icon: LayoutDashboard, needsExam: true },
   { id: 'rating', label: 'Рейтинг', icon: Trophy },
   { id: 'vocab', label: 'Күнделікті сөздік', icon: BookOpenCheck },
+  { id: 'plans', label: 'Апталық жоспарлар', icon: ListChecks },
   { id: 'results', label: 'Нәтижелер', icon: BarChart3, needsExam: true },
   { id: 'key', label: 'Жауап кілті', icon: KeyRound, needsExam: true },
   { id: 'questions', label: 'Сұрақтар', icon: FileQuestion, needsExam: true },
@@ -219,7 +222,7 @@ function Admin() {
           <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
             <div>
               <h1 className="font-display text-2xl font-semibold tracking-tight md:text-[28px]">
-                {current === 'groups' ? 'Топтар' : current === 'students' ? 'Оқушылар' : current === 'rating' ? 'Рейтинг' : current === 'vocab' ? 'Күнделікті сөздік · нәтижелер' : exam ? `${exam.title}` : group?.name}
+                {current === 'groups' ? 'Топтар' : current === 'students' ? 'Оқушылар' : current === 'rating' ? 'Рейтинг' : current === 'vocab' ? 'Күнделікті сөздік · нәтижелер' : current === 'plans' ? 'НЗМ · апталық жоспарлар' : exam ? `${exam.title}` : group?.name}
               </h1>
               <p className="mt-1 text-sm" style={{ color: BRAND.muted }}>
                 {current === 'groups'
@@ -276,13 +279,14 @@ function Admin() {
             </div>
           )}
 
+          {current === 'plans' && <StaffPlanner />}
           {current === 'vocab' && <VocabResults groupId={group?.id} onGroup={(id) => nav({ group: id, view: 'vocab' })} />}
 
-          {group && !exam && current !== 'students' && current !== 'groups' && current !== 'rating' && current !== 'vocab' && (
+          {group && !exam && current !== 'students' && current !== 'groups' && current !== 'rating' && current !== 'vocab' && current !== 'plans' && (
             <Empty text="Бұл топта әзірге сынақ жоқ. Жоғарыдан айды таңдап, «Ай ашу» басыңыз." />
           )}
 
-          {group && exam && draft && rk && current !== 'vocab' && (
+          {group && exam && draft && rk && current !== 'vocab' && current !== 'plans' && (
             <>
               {current === 'overview' && seasonFor(group.id, group.name) && <div className="mb-5"><ExamCountdown cfg={seasonFor(group.id, group.name)!} compact /></div>}
               {current === 'overview' && <Dashboard data={data} exam={exam} onOpenStudent={setProfile} />}

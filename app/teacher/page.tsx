@@ -12,6 +12,7 @@ import WeeklyTimetable from '@/components/WeeklyTimetable'
 import TeacherJournal from '@/components/journal/TeacherJournal'
 import EnglishResults from '@/components/teacher/EnglishResults'
 import OverviewTab from '@/components/teacher/OverviewTab'
+import StaffPlanner from '@/components/planner/StaffPlanner'
 import { MaterialAssign, MyGroups, TestAssign, useAssignData, type AssignData } from '@/components/teacher/Assign'
 import Today from '@/components/lesson/Today'
 import PlanEditor from '@/components/lesson/PlanEditor'
@@ -48,7 +49,7 @@ type StudentRow = {
 }
 type AttendanceRecord = { id: string; student_id: string; date: string; present: boolean }
 
-type Tab = 'today' | 'grid' | 'help' | 'plan' | 'overview' | 'journal' | 'schedule' | 'students' | 'notes' | 'results' | 'materials' | 'tests' | 'profile'
+type Tab = 'plans' | 'today' | 'grid' | 'help' | 'plan' | 'overview' | 'journal' | 'schedule' | 'students' | 'notes' | 'results' | 'materials' | 'tests' | 'profile'
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10)
@@ -117,6 +118,7 @@ export default function TeacherDashboard() {
       label: 'Оқушылар',
       tabs: [
         ['overview', 'Прогресс'],
+        ['plans', 'Апталық жоспар'],
         ['help', 'Көмек керек'],
         ['students', 'Тізім'],
         ['notes', 'Пікір'],
@@ -191,6 +193,7 @@ export default function TeacherDashboard() {
         )}
 
         {tab === 'today' && <Today />}
+        {tab === 'plans' && <StaffPlanner asTeacher />}
         {tab === 'grid' && <GroupGrid classId={null} />}
         {tab === 'help' && <HelpList />}
         {tab === 'plan' && <PlanEditor classId={null} onBack={() => setTab('today')} />}
