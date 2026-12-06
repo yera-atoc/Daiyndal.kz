@@ -28,6 +28,7 @@ export default function AssignPage() {
     setSubjects(j.subjects)
     setPick(Object.fromEntries(j.rows.map((x: Row) => [key(x), x.teacherId ?? ''])))
     setOn(Object.fromEntries(j.rows.map((x: Row) => [key(x), !!x.teacherId && !x.linked])))
+    setEngT((cur) => cur || j.rows.find((x: Row) => x.subject === 'english' && x.teacherId)?.teacherId || '')
   }, [])
   useEffect(() => {
     load()
@@ -47,6 +48,14 @@ export default function AssignPage() {
     return Array.from(m.entries()).sort((a, b) => tName(a[0]).localeCompare(tName(b[0])))
   }, [rows, pick, teachers]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const [engT, setEngT] = useState('')
+  const engRows = (rows ?? []).filter((r) => r.subject === 'english')
+  const markEnglish = () => {
+    if (!engT) return
+    setPick((p) => ({ ...p, ...Object.fromEntries(engRows.map((r) => [key(r), engT])) }))
+    setOn(Object.fromEntries((rows ?? []).map((r) => [key(r), r.subject === 'english'])))
+    setMsg(`Ағылшын: ${engRows.length} топ (${engRows.reduce((a, r) => a + r.students, 0)} оқушы) → ${tName(engT)}. Тексеріп, төмендегі «Бекіту» басыңыз.`)
+  }
   const chosen = (rows ?? []).filter((r) => on[key(r)] && pick[key(r)])
   const apply = async () => {
     setBusy(true)
@@ -70,12 +79,26 @@ export default function AssignPage() {
       <a href="/admin" className="text-sm font-semibold text-[#2B6BF3]">← Әкімші</a>
       <h1 className="mt-1 text-2xl font-semibold">Оқушыларды мұғалімдерге бөлу</h1>
       <p className="mt-1 text-sm text-[#687085]">
-        Ереже: ағылшын — Ернар; математика 5–6 сынып — Жолтай (5 сыныптағы Бибі, Алима, Зере тобы — Айдын); математика 3, 4, 7–11 сынып — Айдын; физика — Асан; қазақ тілі — Ақниет Рамазанова; орыс тілі — орыс тілі мұғалімі; Қазақстан тарихы — Алуа; жаратылыстану — Карабаева Диана.
+        Ереже: ағылшын — Ернар (yernar b); математика 5–6 сынып — Жолтай (5 сыныптағы Бибі, Алима, Зере тобы — Айдын); математика 3, 4, 7–11 сынып — Айдын; физика — Асан; қазақ тілі — Ақниет Рамазанова; орыс тілі — орыс тілі мұғалімі; Қазақстан тарихы — Алуа; жаратылыстану — Карабаева Диана.
         Бір оқушының бірнеше мұғалімі болуы мүмкін (мысалы, математика мен ағылшын). Тексеріп, керек болса мұғалімді ауыстырып, «Бекіту» басыңыз.
       </p>
       {err && <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">{err}</p>}
       {msg && <p className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{msg}</p>}
       {!rows && !err && <p className="py-10 text-center text-sm text-[#687085]">Жүктелуде…</p>}
+
+      {engRows.length > 0 && (
+        <div className="mt-4 flex flex-wrap items-center gap-2 rounded-2xl border border-[#E3E7F0] bg-[#F5F8FF] p-3 text-sm">
+          <b>Барлық ағылшын тілі оқушылары ({engRows.length} топ)</b>
+          <span className="text-[#687085]">→</span>
+          <select value={engT} onChange={(e) => setEngT(e.target.value)} className="rounded-xl border border-[#E3E7F0] bg-white px-2 py-1.5" aria-label="Ағылшын мұғалімі">
+            <option value="">мұғалімді таңдаңыз</option>
+            {teachers.map((t) => (
+              <option key={t.id} value={t.id}>{t.name}{t.subject ? ` (${t.subject})` : ''}</option>
+            ))}
+          </select>
+          <button onClick={markEnglish} disabled={!engT} className="rounded-xl bg-[#2B6BF3] px-3 py-1.5 font-semibold text-white disabled:opacity-50">Белгілеу</button>
+        </div>
+      )}
 
       {summary.length > 0 && (
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">

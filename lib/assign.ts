@@ -84,7 +84,8 @@ export function findTeacher(teachers: ATeacher[], key: 'ernar' | 'zholtai' | 'as
   const byName = (re: RegExp) => teachers.find((t) => re.test(low(t.name))) ?? null
   switch (key) {
     case 'ernar':
-      return byName(/ернар/)
+      // «yernar b», «Ернар», «Yernar» — латынша да, кириллицамен де; болмаса — пәні ағылшын мұғалімі
+      return byName(/yernar|\bernar\b|ернар/) ?? teachers.find((t) => /english|ағылшын|английск/.test(low(t.subject))) ?? null
     case 'zholtai':
       return byName(/жолтай/)
     case 'asan':

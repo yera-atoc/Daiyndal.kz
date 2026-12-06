@@ -82,3 +82,11 @@ describe('көмекшілер', () => {
     expect(isAidynFifthGroup(['Айзере', 'Айбибі', 'Алима'])).toBe(false)
   })
 })
+
+import { findTeacher as ft2 } from '@/lib/assign'
+import { test as t2, expect as e2 } from 'vitest'
+t2('ағылшын мұғалімі латынша аты бойынша да табылады', () => {
+  const ts = [{ id: '1', name: 'Жолтай', subject: 'Математика' }, { id: '2', name: 'yernar b', subject: 'ағылшын тілі' }]
+  e2(ft2(ts, 'ernar')?.id).toBe('2')
+  e2(ft2([{ id: '3', name: 'Мадина', subject: 'English' }], 'ernar')?.id).toBe('3')
+})
