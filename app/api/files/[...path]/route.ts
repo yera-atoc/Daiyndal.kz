@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
 import { whoIsLoggedIn as who } from '@/lib/anySession'
 import { throttleCheck, throttleFail } from '@/lib/security'
+import { canOpenMaterialFile } from '@/lib/materialAccess'
 
 export const dynamic = 'force-dynamic'
 
@@ -18,6 +19,9 @@ export async function GET(req: NextRequest, { params }: { params: { path: string
     if (wait) return new NextResponse('Тым көп файл ашылды. Біраз күтіп, қайталаңыз.', { status: 429 })
     await throttleFail(key) // әр ашу санауышқа қосылады
   }
+
+  // Жабық материал: тек мұғалім берген топтың оқушысына
+  if (!(await canOpenMaterialFile(actor, path))) return new NextResponse('Бұл материал сізге әлі ашылмаған. Мұғаліміңізге хабарласыңыз.', { status: 403 })
 
   const { data, error } = await supabaseAdmin.storage.from('materials').createSignedUrl(path, 600)
   if (error || !data?.signedUrl) return new NextResponse('Файл табылмады', { status: 404 })

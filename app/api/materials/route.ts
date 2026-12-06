@@ -30,18 +30,19 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Тақырып пен пән міндетті' }, { status: 400 })
   }
 
-  const { data, error } = await supabaseAdmin
-    .from('materials')
-    .insert({
-      teacher_id: teacherId,
-      subject: body.subject,
-      title: body.title,
-      description: body.description ?? null,
-      url: body.url ?? null,
-    })
-    .select()
-    .single()
-
+  const row: Record<string, unknown> = {
+    teacher_id: teacherId,
+    subject: body.subject,
+    title: body.title,
+    description: body.description ?? null,
+    url: body.url ?? null,
+  }
+  // private: true — тек мұғалім таңдаған топтарға (әзірге ешкімге) көрінеді
+  if (body.private) row.bt_group_ids = []
+  const { data, error } = await supabaseAdmin.from('materials').insert(row).select().single()
+  if (error && body.private && /bt_group_ids/.test(error.message)) {
+    return NextResponse.json({ error: 'Жабық материал үшін әкімші supabase/migrations/20261206_01_private_materials.sql файлын бір рет іске қосуы керек' }, { status: 400 })
+  }
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json(data)
 }

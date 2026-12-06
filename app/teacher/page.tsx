@@ -31,6 +31,7 @@ type Material = {
   description: string | null
   url: string | null
   created_at: string
+  bt_group_ids?: string[] | null
 }
 type Test = {
   id: string
@@ -571,6 +572,7 @@ function MaterialsTab({
 
   return (
     <section className="mt-8">
+      <BulkUpload reload={reload} />
       <form onSubmit={addMaterial} className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm">
         <div className="flex flex-wrap gap-3">
           <select
@@ -639,7 +641,12 @@ function MaterialsTab({
         {materials.map((m) => (
           <div key={m.id} className="flex items-start justify-between gap-4 px-4 py-3">
             <div>
-              <p className="font-medium text-zinc-900">{m.title}</p>
+              <p className="font-medium text-zinc-900">
+                {m.title}
+                {Array.isArray(m.bt_group_ids) && (
+                  <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">Жабық · тек берілген топтарға</span>
+                )}
+              </p>
               <p className="text-xs text-zinc-500">
                 {subjects.find((s) => s.id === m.subject)?.name ?? m.subject}
               </p>
@@ -669,6 +676,101 @@ function MaterialsTab({
         )}
       </div>
     </section>
+  )
+}
+
+/** Файл атауынан әдемі атау: CEFR_B2_Speak_and_Write_KZ.pdf → CEFR B2 · Speak & Write (KZ) */
+function titleFromFile(name: string): string {
+  const base = name.replace(/\.[^.]+$/, '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim()
+  const m = /^(.*?)\s+(KZ|RU|EN)$/i.exec(base)
+  const core = (m ? m[1] : base).replace(/\band\b/g, '&').replace(/\s+(Speak & Write)/i, ' · $1')
+  return m ? `${core} (${m[2].toUpperCase()})` : core
+}
+
+/** Бірнеше файлды бірден жүктеу (мысалы, 36 PDF кітап). Әдепкі — жабық: оқушыларға «Оқушыларға беру» арқылы өзіңіз ашасыз. */
+function BulkUpload({ reload }: { reload: () => Promise<void> }) {
+  const [files, setFiles] = useState<File[]>([])
+  const [subject, setSubject] = useState('english')
+  const [priv, setPriv] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [done, setDone] = useState<Record<string, 'ok' | string>>({})
+
+  async function uploadOne(f: File) {
+    if (f.size > MAX_FILE_MB * 1024 * 1024) throw new Error(`тым үлкен (макс. ${MAX_FILE_MB}MB)`)
+    const r = await fetch('/api/materials/upload-url', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fileName: f.name }) })
+    const info = await r.json().catch(() => ({}))
+    if (!r.ok) throw new Error(info.error ?? 'сілтеме алынбады')
+    const { error } = await supabase.storage.from(MATERIALS_BUCKET).uploadToSignedUrl(info.path, info.token, f)
+    if (error) throw new Error(error.message)
+    const c = await fetch('/api/materials', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ subject, title: titleFromFile(f.name), description: null, url: info.publicUrl, private: priv }),
+    })
+    const cj = await c.json().catch(() => ({}))
+    if (!c.ok) throw new Error(cj.error ?? 'сақталмады')
+  }
+
+  async function start() {
+    setBusy(true)
+    const res: Record<string, 'ok' | string> = {}
+    for (const f of files) {
+      try {
+        await uploadOne(f)
+        res[f.name] = 'ok'
+      } catch (e: any) {
+        res[f.name] = e?.message ?? 'қате'
+        if (/миграция|migrations/i.test(res[f.name])) { setDone({ ...res }); break }
+      }
+      setDone({ ...res })
+    }
+    setBusy(false)
+    await reload()
+  }
+
+  const okCount = Object.values(done).filter((v) => v === 'ok').length
+  return (
+    <div className="mb-4 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-base font-bold">Бірнеше файлды бірден жүктеу</h3>
+        <span className="text-xs text-zinc-500">Атауы файл атынан алынады</span>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <select value={subject} onChange={(e) => setSubject(e.target.value)} className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm">
+          {subjects.map((s) => (
+            <option key={s.id} value={s.id}>{s.name}</option>
+          ))}
+        </select>
+        <label className="cursor-pointer rounded-lg border border-dashed border-zinc-300 bg-zinc-50 px-3 py-2 text-sm hover:border-black">
+          {files.length ? `${files.length} файл таңдалды` : 'Файлдарды таңдау (PDF…)'}
+          <input type="file" multiple accept=".pdf,application/pdf,image/*,.doc,.docx" className="hidden" onChange={(e) => { setFiles(Array.from(e.target.files ?? [])); setDone({}) }} />
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={priv} onChange={(e) => setPriv(e.target.checked)} />
+          Жабық — оқушыларға өзім ашамын
+        </label>
+        <button disabled={busy || !files.length} onClick={start} className="rounded-lg bg-black px-5 py-2 text-sm font-semibold text-white disabled:opacity-50">
+          {busy ? `Жүктелуде… ${Object.keys(done).length}/${files.length}` : 'Жүктеу'}
+        </button>
+      </div>
+      {files.length > 0 && (
+        <ul className="mt-3 max-h-56 space-y-1 overflow-auto text-sm">
+          {files.map((f) => (
+            <li key={f.name} className="flex justify-between gap-3">
+              <span className="truncate">{titleFromFile(f.name)}</span>
+              <span className={done[f.name] === 'ok' ? 'text-emerald-600' : done[f.name] ? 'text-red-600' : 'text-zinc-400'}>
+                {done[f.name] === 'ok' ? '✓' : done[f.name] ?? `${(f.size / 1048576).toFixed(1)} MB`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {okCount > 0 && !busy && (
+        <p className="mt-2 text-sm text-emerald-700">
+          {okCount} материал қосылды.{priv ? ' Әзірге ешкімге көрінбейді — төмендегі тізімнен «Оқушыларға беру» арқылы керек топтарды таңдаңыз.' : ''}
+        </p>
+      )}
+    </div>
   )
 }
 
