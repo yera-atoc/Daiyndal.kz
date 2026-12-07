@@ -61,7 +61,7 @@ export async function GET(req: NextRequest) {
       : Promise.resolve({ data: [] }),
   ])
   // IELTS материалдары: мұғалімнің ағылшын материалдары (әкімшіге — барлық ағылшын) және кімге ашылғаны
-  let mq = sb.from('materials').select('id, title, url, created_at, teacher_id').eq('subject', 'english').order('title')
+  let mq = sb.from('materials').select('id, title, url, created_at, teacher_id').in('subject', ['Ағылшын тілі', 'english', 'English', 'Английский язык']).order('title')
   if (!who.admin && who.teacherId) mq = mq.eq('teacher_id', who.teacherId)
   const [{ data: mats }, macc] = await Promise.all([mq, sb.from('ielts_material_access').select('material_id, student_id')])
   return NextResponse.json({
