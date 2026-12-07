@@ -1,19 +1,27 @@
 // «Shorts» — НИШ 6-сынып пәндері бойынша TikTok сияқты қысқа түсіндірме карточкалар.
 // Әр карточка — бір ғана ой. [[сөз]] — сары түспен ерекшеленеді.
-// Әзірге сынақ режимі: тек рұқсат етілген оқушыларға (SHORTS_PILOT) көрінеді.
+// НЗМ/НИШ 6-сынып топтарына — 6 пәннің бәрі; ағылшын оқитын басқа оқушыларға — деңгейіне сай English Reading.
+import { MORE } from './shortsMore'
 
 export type ShortCard =
   | { k: 'idea'; icon: string; h: string; b?: string; f?: string }
   | { k: 'quiz'; icon: string; p?: string; q: string; o: string[]; a: number; why: string }
+  | { k: 'fact'; icon: string; n?: string; h: string; b?: string }
 
-export type ShortSubject = { id: string; name: string; icon: string; bg: string; cards: ShortCard[] }
+export type ShortSubject = { id: string; name: string; icon: string; bg: string; cards: ShortCard[]; lang?: 'ru' }
 
-/** Сынақ: НЗМ/НИШ 6-сынып топтарындағы аты «Шыңғыс» оқушы */
-const PILOT_NAMES = /(шыңғыс|шынғыс|шынгыс|шыңгыс|чингиз|chingis|shyngys)/i
-export function shortsAllowed(studentName: string, groupName: string, groupId: string): boolean {
+/** НЗМ/НИШ 6-сынып тобы ма — 6 пәннің бәрі ашылады */
+export function shortsAllowed(_studentName: string, groupName: string, groupId: string): boolean {
   const nis = groupId === 'nzm' || /(нзм|ниш|\bnis\b)/i.test(groupName)
   const six = groupId === 'nzm' || /(^|[^0-9])6([^0-9]|$)/.test(groupName)
-  return nis && six && PILOT_NAMES.test(studentName)
+  return nis && six
+}
+
+/** Қосымша карточкаларды қосу: бірінші қосымша («ілмек» дерек) — басына, қалғаны — соңына */
+function withMore<T extends { id: string; cards: ShortCard[] }>(s: T): T {
+  const m = MORE[s.id]
+  if (!m?.length) return s
+  return { ...s, cards: [m[0], ...s.cards, ...m.slice(1)] }
 }
 
 // ── Ағылшын тілі: мәтінмен жұмыс (Reading), деңгей бойынша ──
@@ -52,7 +60,7 @@ const EN_A2: ShortSubject = {
   ],
 }
 
-const EN_NIS: ShortSubject = {
+const EN_NIS: ShortSubject = withMore({
   id: 'english',
   name: 'English · NIS Reading',
   icon: '🇬🇧',
@@ -69,7 +77,7 @@ const EN_NIS: ShortSubject = {
     { k: 'quiz', icon: '🌍', p: 'The Aral Sea was once the fourth largest lake on Earth. Because rivers were used to water cotton fields, it lost most of its water.', q: 'Why did the Aral Sea become smaller?', o: ['Because of cold weather', 'Because river water was used for farming', 'Because people swam there'], a: 1, why: '«to water cotton fields» = «used for farming». Бұл paraphrase.' },
     { k: 'idea', icon: '🎯', h: 'Нәтиже 200/200: [[дәлелсіз жауап жоқ]]', b: 'Әр жауапқа мәтіннен сөйлем тауып, астын сыз. Табылмаса — тағы оқы немесе Not Given-ді ойла.' },
   ],
-}
+})
 
 const EN_B2: ShortSubject = {
   id: 'en-b2',
@@ -108,7 +116,7 @@ export function englishShorts(groupName: string, groupId: string): ShortSubject 
 }
 
 /** НИШ 6 пәні (сынақ оқушыларына) */
-export const SHORTS: ShortSubject[] = [
+export const SHORTS: ShortSubject[] = ([
   {
     id: 'math',
     name: 'Математика',
@@ -204,6 +212,7 @@ export const SHORTS: ShortSubject[] = [
   },
   {
     id: 'russian',
+    lang: 'ru',
     name: 'Орыс тілі · текст',
     icon: '📚',
     bg: 'from-rose-900 via-red-900 to-orange-700',
@@ -240,7 +249,7 @@ export const SHORTS: ShortSubject[] = [
     ],
   },
   EN_NIS,
-]
+] as ShortSubject[]).map((x) => (x.id === 'english' ? x : withMore(x)))
 
 /** Оқушыға көрінетін Shorts: сынақ оқушысы — 6 пән, ағылшын оқитындар — деңгейіне сай English Reading */
 export function shortsFor(studentName: string, groupName: string, groupId: string): ShortSubject[] {

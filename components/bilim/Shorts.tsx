@@ -51,6 +51,11 @@ export default function Shorts({ subjects }: { subjects: ShortSubject[] }) {
       <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-900 to-violet-800 p-5 text-white">
         <div className="text-xs font-bold uppercase tracking-widest text-yellow-300">Shorts · {SHORTS.length > 1 ? 'НИШ 6-сынып' : SHORTS[0]?.name}</div>
         <h2 className="mt-1 text-2xl font-extrabold leading-tight">Бір карточка — бір ой.<br />Айналдыр да, түсін.</h2>
+        <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-bold">
+          <span className="rounded-full bg-white/15 px-2 py-0.5">💡 Түсіндірме</span>
+          <span className="rounded-full bg-fuchsia-500/80 px-2 py-0.5">🤯 Білесің бе?</span>
+          <span className="rounded-full bg-yellow-300 px-2 py-0.5 text-slate-900">⚡ Сұрақ</span>
+        </div>
         <p className="mt-2 text-sm text-white/75">{SHORTS.length > 1 ? 'Пәнді таңда. ' : ''}Әр 2–3 карточкадан кейін шағын сұрақ бар — жауап берсең, бірден түсіндіріледі.</p>
       </div>
       <div className={`mt-4 grid gap-3 ${SHORTS.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
@@ -123,13 +128,19 @@ function Feed({ subject, onClose, onNext, hasNext }: { subject: ShortSubject; on
   return (
     <div className="fixed inset-0 z-50 bg-black">
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 px-3 pt-[max(env(safe-area-inset-top),10px)]">
-        <div className="flex gap-1">
-          {Array.from({ length: total }, (_, i) => (
-            <div key={i} className="h-1 flex-1 overflow-hidden rounded-full bg-white/25">
-              <div className={`h-full bg-white transition-all ${i <= cur ? 'w-full' : 'w-0'}`} />
-            </div>
-          ))}
-        </div>
+        {total <= 15 ? (
+          <div className="flex gap-1">
+            {Array.from({ length: total }, (_, i) => (
+              <div key={i} className="h-1 flex-1 overflow-hidden rounded-full bg-white/25">
+                <div className={`h-full bg-white transition-all ${i <= cur ? 'w-full' : 'w-0'}`} />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="h-1.5 overflow-hidden rounded-full bg-white/25">
+            <div className="h-full rounded-full bg-white transition-all" style={{ width: `${Math.round(((cur + 1) / total) * 100)}%` }} />
+          </div>
+        )}
         <div className="mt-2 flex items-center justify-between">
           <span className="rounded-full bg-black/30 px-3 py-1 text-sm font-bold text-white backdrop-blur">{subject.icon} {subject.name}</span>
           <button onClick={onClose} className="pointer-events-auto grid h-9 w-9 place-items-center rounded-full bg-black/40 text-lg text-white backdrop-blur" aria-label="Жабу">✕</button>
@@ -141,13 +152,13 @@ function Feed({ subject, onClose, onNext, hasNext }: { subject: ShortSubject; on
           <section key={i} data-i={i} className={`relative flex h-[100dvh] snap-start snap-always flex-col justify-end overflow-hidden bg-gradient-to-b ${subject.bg} px-5 pt-24 pb-[max(env(safe-area-inset-bottom),28px)] text-white`}>
             <Art icon={c.icon} i={i} />
             <div className="relative z-[1] pr-14">
-              {c.k === 'idea' ? <Idea c={c} /> : <Quiz c={c} state={p.ok.includes(i) ? 'ok' : p.bad.includes(i) ? 'bad' : null} onAnswer={(ok) => upd((o) => ({ ...o, ok: ok ? [...o.ok, i] : o.ok, bad: ok ? o.bad : [...o.bad, i] }))} />}
+              {c.k === 'idea' ? <Idea c={c} /> : c.k === 'fact' ? <Fact c={c} ru={subject.lang === 'ru'} /> : <Quiz ru={subject.lang === 'ru'} c={c} state={p.ok.includes(i) ? 'ok' : p.bad.includes(i) ? 'bad' : null} onAnswer={(ok) => upd((o) => ({ ...o, ok: ok ? [...o.ok, i] : o.ok, bad: ok ? o.bad : [...o.bad, i] }))} />}
               {i === 0 && <div className="mt-6 animate-bounce text-center text-sm text-white/70">↑ жоғары айналдыр</div>}
             </div>
             <div className="absolute bottom-[max(env(safe-area-inset-bottom),28px)] right-3 z-[2] flex flex-col items-center gap-4">
               <button onClick={() => upd((o) => ({ ...o, likes: o.likes.includes(i) ? o.likes.filter((x) => x !== i) : [...o.likes, i] }))} className="flex flex-col items-center text-white" aria-label="Ұнады">
                 <span className={`text-3xl drop-shadow transition ${p.likes.includes(i) ? 'scale-110' : 'opacity-90 grayscale'}`}>❤️</span>
-                <span className="text-[11px] font-semibold">Ұнады</span>
+                <span className="text-[11px] font-semibold">{subject.lang === 'ru' ? 'Нравится' : 'Ұнады'}</span>
               </button>
               <span className="flex flex-col items-center text-white">
                 <span className="text-lg font-extrabold tabular-nums drop-shadow">{i + 1}/{subject.cards.length}</span>
@@ -197,12 +208,23 @@ function Idea({ c }: { c: Extract<ShortCard, { k: 'idea' }> }) {
   )
 }
 
-function Quiz({ c, state, onAnswer }: { c: Extract<ShortCard, { k: 'quiz' }>; state: 'ok' | 'bad' | null; onAnswer: (ok: boolean) => void }) {
+function Fact({ c, ru }: { c: Extract<ShortCard, { k: 'fact' }>; ru: boolean }) {
+  return (
+    <>
+      <div className="mb-2 inline-block rounded-full bg-fuchsia-500 px-3 py-1 text-xs font-black uppercase tracking-wider text-white shadow">🤯 {ru ? 'А ты знал?' : 'Білесің бе?'}</div>
+      {c.n && <div className={`break-words font-black ${c.n.length > 12 ? 'text-[1.9rem]' : 'text-[2.6rem]'}`} style={{ lineHeight: 1 }}><span className="text-yellow-300 [text-shadow:0_3px_0_#000,0_6px_20px_rgba(0,0,0,.6)]">{c.n}</span></div>}
+      <h3 className="mt-2 text-[1.5rem] font-black uppercase leading-[1.1] tracking-tight [text-shadow:0_2px_0_#000,0_4px_14px_rgba(0,0,0,.6)]"><Hl s={c.h} /></h3>
+      {c.b && <p className="mt-3 text-[1.05rem] leading-snug text-white/90 [text-shadow:0_1px_6px_rgba(0,0,0,.7)]">{c.b}</p>}
+    </>
+  )
+}
+
+function Quiz({ c, state, onAnswer, ru }: { c: Extract<ShortCard, { k: 'quiz' }>; state: 'ok' | 'bad' | null; onAnswer: (ok: boolean) => void; ru?: boolean }) {
   const [pick, setPick] = useState<number | null>(null)
   const shown = pick !== null || state !== null
   return (
     <>
-      <div className="mb-2 inline-block rounded-full bg-yellow-300 px-3 py-1 text-xs font-black uppercase tracking-wider text-slate-900">{c.p ? '📖 Мәтінді оқы' : '⚡ Тексеріп көр'}</div>
+      <div className="mb-2 inline-block rounded-full bg-yellow-300 px-3 py-1 text-xs font-black uppercase tracking-wider text-slate-900">{c.p ? (ru ? '📖 Прочитай текст' : '📖 Мәтінді оқы') : ru ? '⚡ Проверь себя' : '⚡ Тексеріп көр'}</div>
       {c.p && <p className="mb-3 max-h-[34dvh] overflow-y-auto rounded-2xl bg-white/95 p-3.5 text-[0.98rem] leading-relaxed text-slate-900 shadow-lg">{c.p}</p>}
       <h3 className="text-[1.35rem] font-extrabold leading-snug [text-shadow:0_2px_10px_rgba(0,0,0,.7)]"><Hl s={c.q} /></h3>
       <div className="mt-4 space-y-2">
@@ -220,7 +242,7 @@ function Quiz({ c, state, onAnswer }: { c: Extract<ShortCard, { k: 'quiz' }>; st
       </div>
       {shown && (
         <div className={`mt-3 rounded-2xl p-3 text-[0.98rem] leading-snug backdrop-blur ${(pick ?? -1) === c.a || (pick === null && state === 'ok') ? 'bg-emerald-900/70' : 'bg-rose-900/70'}`}>
-          <b>{(pick ?? -1) === c.a || (pick === null && state === 'ok') ? 'Дұрыс! ' : 'Қате. '}</b>
+          <b>{(pick ?? -1) === c.a || (pick === null && state === 'ok') ? (ru ? 'Верно! ' : 'Дұрыс! ') : ru ? 'Неверно. ' : 'Қате. '}</b>
           {c.why}
         </div>
       )}
