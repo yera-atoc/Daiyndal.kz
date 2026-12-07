@@ -217,9 +217,63 @@ export default function Overview({
       {noPlan > 0 && (
         <p className="text-sm" style={{ color: BRAND.muted }}>
           {noPlan} оқушыға төлем мерзімі мен сомасы белгіленбеген.{' '}
-          <button onClick={() => go('students')} className="font-semibold" style={{ color: BRAND.blue }}>Толтыру</button>
+          <button onClick={() => go('payments')} className="font-semibold" style={{ color: BRAND.blue }}>Топ бойынша толтыру</button>
         </p>
       )}
+
+      <Business data={data} H={H} />
+    </div>
+  )
+}
+
+/** Иесіне: топтардың экономикасы және оқушылар ағыны */
+function Business({ data, H }: { data: CrmData; H: (v: string) => string }) {
+  const { today, students, groups } = data
+  const month = today.slice(0, 7)
+  const active = students.filter((s) => (s.status ?? 'active') === 'active')
+  const rows = groups
+    .map((g) => {
+      const list = active.filter((s) => s.group_id === g.id)
+      const planned = list.reduce((a, s) => a + (s.payment_amount ?? 0), 0)
+      const overdue = list.filter((s) => s.payment_deadline && s.payment_deadline < today).length
+      const noInfo = list.filter((s) => !s.payment_deadline || !s.payment_amount).length
+      return { id: g.id, name: g.name, n: list.length, planned, overdue, noInfo }
+    })
+    .filter((r) => r.n > 0)
+    .sort((a, b) => b.planned - a.planned || b.n - a.n)
+  const planned = rows.reduce((a, r) => a + r.planned, 0)
+  const joined = students.filter((s) => (s.start_date ?? s.created_at?.slice(0, 10) ?? '').startsWith(month)).length
+  const paused = students.filter((s) => s.status === 'paused').length
+  const left = students.filter((s) => s.status === 'left').length
+  return (
+    <div className="grid gap-5 lg:grid-cols-3">
+      <Panel title="Оқушылар ағыны" note={monthTitle(month)}>
+        <div className="grid grid-cols-3 gap-2 text-center">
+          <div className="rounded-xl p-3" style={{ background: BRAND.paper }}><div className="text-xl font-bold" style={{ color: '#15803D' }}>{H(`+${joined}`)}</div><div className="text-xs" style={{ color: BRAND.muted }}>осы айда келді</div></div>
+          <div className="rounded-xl p-3" style={{ background: BRAND.paper }}><div className="text-xl font-bold" style={{ color: '#B45309' }}>{H(`${paused}`)}</div><div className="text-xs" style={{ color: BRAND.muted }}>үзілісте</div></div>
+          <div className="rounded-xl p-3" style={{ background: BRAND.paper }}><div className="text-xl font-bold" style={{ color: BRAND.red }}>{H(`${left}`)}</div><div className="text-xs" style={{ color: BRAND.muted }}>кеткен</div></div>
+        </div>
+        <p className="mt-3 text-sm">Жоспарлы айлық түсім: <b>{H(tg(planned))}</b></p>
+        <p className="text-xs" style={{ color: BRAND.muted }}>Белсенді оқушылардың айлық сомаларының қосындысы</p>
+      </Panel>
+      <Panel title="Топтар экономикасы" note="Оқушы саны, айлық жоспарлы түсім, кешіккен және мәліметі жоқ" className="lg:col-span-2">
+        <div className="max-h-80 overflow-y-auto">
+          <table className="w-full text-sm">
+            <thead><tr className="text-left text-xs" style={{ color: BRAND.muted }}><th className="py-1.5">Топ</th><th className="text-right">Оқушы</th><th className="text-right">Айына</th><th className="text-right">Кешікті</th><th className="text-right">Мәлімет жоқ</th></tr></thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id} className="border-t" style={{ borderColor: BRAND.line }}>
+                  <td className="max-w-[220px] truncate py-1.5">{r.name}</td>
+                  <td className="text-right tabular-nums">{r.n}</td>
+                  <td className="text-right tabular-nums">{r.planned ? H(tg(r.planned)) : '—'}</td>
+                  <td className="text-right tabular-nums" style={{ color: r.overdue ? BRAND.red : undefined }}>{r.overdue || ''}</td>
+                  <td className="text-right tabular-nums" style={{ color: r.noInfo ? '#B45309' : undefined }}>{r.noInfo || ''}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Panel>
     </div>
   )
 }
