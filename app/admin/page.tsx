@@ -30,15 +30,16 @@ import Proctor from '@/components/crm/Proctor'
 import TeacherOps from '@/components/crm/TeacherOps'
 import AdminToday, { DebtsPanel } from '@/components/crm/Today'
 import PaymentSetup from '@/components/crm/PaymentSetup'
+import Stats from '@/components/crm/Stats'
 import LessonToday from '@/components/lesson/Today'
 
-type View = 'today' | 'jarvis' | 'import' | 'parents' | 'proctor' | 'tops' | 'overview' | 'students' | 'payments' | 'attendance' | 'schedule' | 'rooms' | 'groups' | 'teachers' | 'journal' | 'lessons' | 'leads' | 'site'
+type View = 'today' | 'stats' | 'jarvis' | 'import' | 'parents' | 'proctor' | 'tops' | 'overview' | 'students' | 'payments' | 'attendance' | 'schedule' | 'rooms' | 'groups' | 'teachers' | 'journal' | 'lessons' | 'leads' | 'site'
 
 // Күнделікті керегі — жоғарыда; сирек керегі — «Тағы» ішінде
 // Мәзір: 6 бөлім. Бөлімнің ішкі беттері жоғарыда қойынды болып тұрады (?view= сілтемелері бұрынғыдай)
 type Section = { id: string; label: string; icon: typeof LayoutDashboard; views: { id: View; label: string }[] }
 const SECTIONS: Section[] = [
-  { id: 'home', label: 'Бүгін', icon: Sun, views: [{ id: 'today', label: 'Бүгін' }, { id: 'jarvis', label: 'Beles Manager' }, { id: 'overview', label: 'Шолу' }] },
+  { id: 'home', label: 'Бүгін', icon: Sun, views: [{ id: 'today', label: 'Бүгін' }, { id: 'stats', label: 'Статистика' }, { id: 'jarvis', label: 'Beles Manager' }, { id: 'overview', label: 'Шолу' }] },
   { id: 'people', label: 'Оқушылар', icon: Users, views: [{ id: 'students', label: 'Оқушылар' }, { id: 'groups', label: 'Топтар' }, { id: 'attendance', label: 'Қатысу' }, { id: 'leads', label: 'Өтінімдер' }, { id: 'import', label: 'Енгізу' }] },
   { id: 'money', label: 'Төлемдер', icon: Wallet, views: [{ id: 'payments', label: 'Төлемдер' }, { id: 'parents', label: 'Ата-аналарға хабар' }] },
   { id: 'study', label: 'Сабақтар', icon: BookOpenCheck, views: [{ id: 'lessons', label: 'Сабақ журналы' }, { id: 'schedule', label: 'Кесте' }, { id: 'rooms', label: 'Кабинеттер' }] },
@@ -198,6 +199,7 @@ function Crm() {
           />
         )}
         {view === 'today' && <AdminToday go={go} />}
+        {view === 'stats' && <Stats />}
         {view === 'jarvis' && <Jarvis />}
         {view === 'import' && <Import teachers={data.teachers} students={data.students} crmGroups={data.groups} reload={load} flash={flash} />}
         {view === 'parents' && <Parents flash={flash} />}
