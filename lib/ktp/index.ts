@@ -1,20 +1,23 @@
 // КТП үлгілерін топқа бейімдеу: аптасына неше сабақ, айлық Білім тексеру апталары, қысқы қайталау.
 import { BASE_TEMPLATES, type KtpTemplate } from './templates'
 import { MATH_PHYS } from './gradesMathPhys'
-import { ENGLISH } from './gradesEnglish'
+import { ENGLISH, withSpeakWrite } from './gradesEnglish'
 import { KAZAKH, RUSSIAN } from './gradesKazRus'
 import { HISTORY } from './gradesHistory'
 import { SCIENCE } from './gradesScience'
 import { gradeOfGroup, subjectsFromText } from '../assign'
 
 /** Барлық үлгі: сынып бойынша мектеп бағдарламасы + НЗМ/БИЛ/ҰБТ/IELTS дайындық курстары */
-export const TEMPLATES: KtpTemplate[] = [...MATH_PHYS, ...ENGLISH, ...KAZAKH, ...RUSSIAN, ...HISTORY, ...SCIENCE, ...BASE_TEMPLATES]
+export const TEMPLATES: KtpTemplate[] = [...MATH_PHYS, ...ENGLISH, ...KAZAKH, ...RUSSIAN, ...HISTORY, ...SCIENCE, ...BASE_TEMPLATES].map((t) =>
+  // Pre-IELTS (9–10 сынып) — алдымен Speak & Write C
+  t.id === 'preielts' ? { ...t, title: `${t.title} · Speak & Write C`, weeks: withSpeakWrite('C', t.weeks) } : t,
+)
 /** PDF/сүзгі үшін мұғалімдер реті */
 export const KTP_TEACHERS = ['Айдын', 'Жолтай', 'Ернар', 'Асан', 'Ақниет', 'Орыс тілі', 'Алуа', 'Диана']
 
 export type { KtpTemplate }
 
-export type KtpWeek = { a: string; b: string; hw: string | null }
+export type KtpWeek = { a: string; b: string; c?: string; hw: string | null }
 export type KtpItem = { topic: string; homework: string | null; week: number; kind: 'lesson' | 'test' | 'review' }
 
 const MONTH_GEN = ['қаңтар', 'ақпан', 'наурыз', 'сәуір', 'мамыр', 'маусым', 'шілде', 'тамыз', 'қыркүйек', 'қазан', 'қараша', 'желтоқсан']
@@ -27,8 +30,8 @@ export function parseWeeks(t: KtpTemplate): KtpWeek[] {
     .filter(Boolean)
     .map((l) => {
       const [lessons, hw] = l.split('::').map((x) => x.trim())
-      const [a, b] = lessons.split(';').map((x) => x.trim())
-      return { a, b: b || a, hw: hw && hw !== '—' ? hw : null }
+      const [a, b, c] = lessons.split(';').map((x) => x.trim())
+      return { a, b: b || a, ...(c ? { c } : {}), hw: hw && hw !== '—' ? hw : null }
     })
 }
 
@@ -102,7 +105,8 @@ export function buildPlan(t: KtpTemplate, perWeek: number, from: string): KtpIte
         : [
             { topic: wk.a, homework: wk.hw },
             { topic: wk.b, homework: wk.hw },
-            ...Array.from({ length: n - 2 }, (_, i) => ({ topic: `Практикум: ${i % 2 ? wk.b : wk.a}`, homework: 'Қосымша есептер / тест (кабинетте)' })),
+            // Үшінші сабақ үлгіде берілсе (Speak & Write: Film it) — сол, әйтпесе практикум
+            ...Array.from({ length: n - 2 }, (_, i) => (i === 0 && wk.c ? { topic: wk.c, homework: wk.hw } : { topic: `Практикум: ${i % 2 ? wk.b : wk.a}`, homework: 'Қосымша есептер / тест (кабинетте)' })),
           ]
     lessons.forEach((x) => out.push({ ...x, week: wi, kind: 'lesson' }))
   })

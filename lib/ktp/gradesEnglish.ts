@@ -1,15 +1,24 @@
 // Сынып бойынша КТП: ағылшын тілі 3–11 (Қараша — Мамыр, 21 мазмұнды апта). Мұғалім: Ернар.
 import type { KtpTemplate } from './templates'
+import { swLevel, swWeeks } from './speakWrite'
 
-const E = (g: number, weeks: string): KtpTemplate => ({
-  id: `eng${g}`,
-  title: `English · ${g} сынып`,
-  subject: 'Ағылшын тілі',
-  keys: ['english', 'ағылшын', 'английский'],
-  grades: [g, g],
-  teacher: 'Ернар',
-  weeks,
-})
+/** Speak & Write-тің 12 бөлімі (12 апта) алдымен, содан кейін бұрынғы бағдарламаның 13-аптасынан бастап */
+export const withSpeakWrite = (level: 'A' | 'B' | 'C', weeks: string) =>
+  [...swWeeks(level), ...weeks.split('\n').map((l) => l.trim()).filter(Boolean).slice(12)].join('\n')
+
+const OLD: Record<number, string> = {}
+const E = (g: number, weeks: string): KtpTemplate => {
+  OLD[g] = weeks
+  return {
+    id: `eng${g}`,
+    title: `English · ${g} сынып · Speak & Write ${swLevel(g, false)}`,
+    subject: 'Ағылшын тілі',
+    keys: ['english', 'ағылшын', 'английский'],
+    grades: [g, g],
+    teacher: 'Ернар',
+    weeks: withSpeakWrite(swLevel(g, false), weeks),
+  }
+}
 
 export const ENGLISH: KtpTemplate[] = [
   E(3, `Hello again! Greetings & classroom language; Alphabet and phonics review :: 10 words
@@ -201,4 +210,14 @@ Mock test 2 (full); Strategy review :: correction
 Grammar for ҰБТ English; ҰБТ format practice :: ҰБТ test
 Review: grammar and vocabulary; Final mock :: personal plan
 Final test; Exam-day strategies :: —`),
+  // НЗМ/БИЛ дайындық топтары (5–6 сынып) — Speak & Write B
+  {
+    id: 'nzmeng',
+    title: 'English · НЗМ / БИЛ · Speak & Write B',
+    subject: 'Ағылшын тілі',
+    keys: ['нзм', 'ниш', 'бил', 'english', 'ағылшын'],
+    grades: [5, 6],
+    teacher: 'Ернар',
+    weeks: withSpeakWrite('B', OLD[6] ?? ''),
+  },
 ]
