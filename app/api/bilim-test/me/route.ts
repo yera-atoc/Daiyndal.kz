@@ -2,7 +2,7 @@ import { isWeeklyId } from '@/lib/weeklyTest'
 import { NextResponse } from 'next/server'
 import { groupMaterials } from '@/lib/teacherAssign'
 import { currentStudent } from '@/lib/bilimTestAuth'
-import { listExams, listGroups, listStudents, listSubmissions, saveExam } from '@/lib/bilimTestStore'
+import { listExams, listGroups, listStudents, listSubmissionsMany, saveExam } from '@/lib/bilimTestStore'
 import { eveningVocabEnabled, eveningVocabExam, eveningVocabId, isEveningVocabId } from '@/lib/eveningVocab'
 import { almatyDay, dailyVocabKind, dailyVocabExam, dailyVocabId, isDailyVocabId } from '@/lib/vocabDaily'
 import { DEFAULT_SUBJECTS, liveSubjects, opensLater, examTitle, gradeSubject, ranking, rowTotal, shortName } from '@/lib/bilimTest'
@@ -48,6 +48,15 @@ export async function GET() {
     const tests = all.filter((e) => !e.practice && !!e.standalone && !(isEveningVocabId(e.id) && e.id.slice(-10) < weekAgo))
     const names = new Set(peers.map((p) => p.full_name))
 
+    // Тапсырмаларды алдын ала бір рет жүктейміз: ашық/жарияланған сынақтар — бүкіл топтікі (рейтинг үшін), жаттығулар — тек өзімдікі
+    const listed = [...exams, ...tests].filter((e) => !opensLater(e) && (liveSubjects(e).length > 0 || e.published))
+    const [subsBy, mySubsBy, materials, season] = await Promise.all([
+      listSubmissionsMany(listed.map((e) => e.id)),
+      listSubmissionsMany(drills.map((e) => e.id), me.full_name),
+      groupMaterials(me.group_id).catch(() => []),
+      seasonFor(me.group_id, groupName) ? seasonView(me.group_id, { id: me.id }) : Promise.resolve(null),
+    ])
+
     const open = []
     const upcoming = []
     const results = []
@@ -61,7 +70,7 @@ export async function GET() {
       const live = liveSubjects(e)
       const isOpen = live.length > 0
       if (!isOpen && !e.published) continue
-      const subs = await listSubmissions(e.id)
+      const subs = subsBy.get(e.id) ?? []
       const mine = subs.filter((s) => s.student_name === me.full_name)
       if (isOpen) {
         open.push({
@@ -94,7 +103,7 @@ export async function GET() {
     // Күнделікті сөздік — ең жоғарыда, бүгінгісі бірінші
     const dayFirst = (a: string, b: string) => Number(isDailyVocabId(b)) - Number(isDailyVocabId(a)) || (isDailyVocabId(a) ? b.localeCompare(a) : 0)
     for (const e of [...drills].sort((a, b) => dayFirst(a.id, b.id) || b.month.localeCompare(a.month) || a.id.localeCompare(b.id))) {
-      const mine = (await listSubmissions(e.id)).filter((s) => s.student_name === me.full_name)
+      const mine = mySubsBy.get(e.id) ?? []
       practice.push({
         id: e.id,
         title: e.title,
@@ -158,9 +167,9 @@ export async function GET() {
         results,
         practice,
         // Мұғалім берген материалдар («Сабақтар» бөлімі)
-        materials: await groupMaterials(me.group_id).catch(() => []),
+        materials,
         // Маусым: айлар бойынша нәтиже және рейтинг (НЗМ: Қыркүйек → Наурыз)
-        season: seasonFor(me.group_id, groups.find((g) => g.id === me.group_id)?.name) ? await seasonView(me.group_id, { id: me.id }) : null,
+        season,
       },
       { headers: { 'Cache-Control': 'no-store' } }
     )

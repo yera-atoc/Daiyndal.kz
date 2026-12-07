@@ -191,6 +191,36 @@ export async function listSubmissions(examId: string): Promise<Submission[]> {
     []) as Submission[]
 }
 
+/** Бірнеше сынақтың тапсырмалары бір-екі сұраумен (N+1 сұраудың орнына). studentName берілсе — тек сол оқушынікі. */
+export async function listSubmissionsMany(examIds: string[], studentName?: string): Promise<Map<string, Submission[]>> {
+  const out = new Map<string, Submission[]>(examIds.map((id) => [id, []]))
+  if (!examIds.length) return out
+  let rows: Submission[]
+  if (DEMO) rows = mem().subs.filter((s) => out.has(s.exam_id) && (!studentName || s.student_name === studentName))
+  else {
+    const sb = await db()
+    const PAGE = 1000
+    const chunks: string[][] = []
+    for (let i = 0; i < examIds.length; i += 20) chunks.push(examIds.slice(i, i + 20))
+    const parts = await Promise.all(
+      chunks.map(async (ids) => {
+        const acc: Submission[] = []
+        for (let from = 0; ; from += PAGE) {
+          let q = sb.from('bt_submissions').select('*').in('exam_id', ids)
+          if (studentName) q = q.eq('student_name', studentName)
+          const got = (check(await q.order('submitted_at').order('id').range(from, from + PAGE - 1)) ?? []) as Submission[]
+          acc.push(...got)
+          if (got.length < PAGE) break
+        }
+        return acc
+      })
+    )
+    rows = parts.flat()
+  }
+  for (const r of rows) out.get(r.exam_id)?.push(r)
+  return out
+}
+
 // 'duplicate' — бұл пәнді оқушы бұрын тапсырған
 export async function addSubmission(s: Omit<Submission, 'id' | 'submitted_at'>): Promise<'ok' | 'duplicate'> {
   if (DEMO) {

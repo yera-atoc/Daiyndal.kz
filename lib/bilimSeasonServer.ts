@@ -2,15 +2,16 @@ import { liveSubjects } from './bilimTest'
 // Маусым кестесінің деректерін жинау (сервер)
 import { DEFAULT_SUBJECTS, scoresForExam } from './bilimTest'
 import { buildSeason, seasonFor, type SeasonInput, type SeasonView } from './bilimSeason'
-import { listExams, listGroups, listStudents, listSubmissions } from './bilimTestStore'
+import { listExams, listGroups, listStudents, listSubmissionsMany } from './bilimTestStore'
 
 export async function seasonInput(groupId: string): Promise<SeasonInput> {
   const [groups, exams, students] = await Promise.all([listGroups(), listExams(groupId), listStudents(groupId)])
   const group = groups.find((g) => g.id === groupId)
   const names = new Set(students.map((s) => s.full_name))
+  const subsBy = await listSubmissionsMany(exams.map((e) => e.id))
   const ex = await Promise.all(
     exams.map(async (e) => {
-      const subs = (await listSubmissions(e.id)).filter((s) => names.has(s.student_name))
+      const subs = (subsBy.get(e.id) ?? []).filter((s) => names.has(s.student_name))
       return {
         id: e.id,
         month: e.month,
