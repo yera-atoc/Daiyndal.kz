@@ -27,3 +27,12 @@ describe('reportMessage', () => {
   })
   it('нәтижесіз де жұмыс істейді', () => expect(reportMessage('Әли', null, 'u', null, { deadline: null, amount: null, kind: 'none', days: null })).not.toContain('сынақ:'))
 })
+
+import { presetsFor } from '@/lib/quizPresets'
+describe('presetsFor', () => {
+  const ids = (n: string, s: string) => presetsFor({ name: n, subject: s }).map((p) => p.id)
+  it('математикаға тест жоқ', () => expect(ids('4-сынып 1-топ', 'Математика ҰБТ')).toEqual([]))
+  it('НЗМ-1 6-сынып — тек 6-блоктар', () => expect(ids('НЗМ-1 (6 сынып)', 'Ағылшын тілі').filter((x) => x.startsWith('ktp-'))).toEqual(['ktp-6-1', 'ktp-6-2', 'ktp-6-3']))
+  it('Adults — A-блоктар', () => expect(ids('Adults-English', 'Ағылшын тілі').filter((x) => x.startsWith('ktp-')).length).toBe(6))
+  it('5-сынып', () => expect(ids('5-сынып (2-ауысым) · Ағылшын тілі', 'Ағылшын тілі')).toContain('ktp-5-2'))
+})

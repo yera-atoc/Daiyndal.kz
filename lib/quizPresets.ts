@@ -107,8 +107,19 @@ const A1_100: QuizQ[] = [
   {"q": "I _____ my teeth twice a day.", "options": ["wash", "brush", "make", "clean"], "correct": 1},
 ]
 
+import { KTP_PRESETS } from './quizPresetsKtp'
+
 export const QUIZ_PRESETS: QuizPreset[] = [
+  ...KTP_PRESETS,
   { id: 'atoc-a1-100', topic: 'Тест A1 · 100 сұрақ (Grammar 60 + Vocabulary 40)', about: 'Workbook A1 тақырыптары: 1–60 грамматика, 61–100 сөздік', questions: A1_100 },
 ]
 
 export const quizPreset = (id: string) => QUIZ_PRESETS.find((p) => p.id === id)
+
+/** Топқа сай дайын тесттер: КТП тесттері тек өз тобына (5-сынып, НЗМ 6-сынып, Adults), қалғаны — ағылшын топтарына */
+export function presetsFor(c: { name: string; subject: string | null }): QuizPreset[] {
+  const english = /ағылшын|english/i.test(`${c.subject ?? ''} ${c.name}`)
+  if (!english) return []
+  const prefix = /adult/i.test(c.name) ? 'ktp-a-' : /нзм|6/i.test(c.name) ? 'ktp-6-' : /5/.test(c.name) ? 'ktp-5-' : null
+  return QUIZ_PRESETS.filter((p) => !p.id.startsWith('ktp-') || (prefix && p.id.startsWith(prefix)))
+}
