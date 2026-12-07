@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { currentAdmin } from '@/lib/requireAdmin'
 import { addDays, todayAlmaty, type AttStatus } from '@/lib/journal'
 import { db, journalWho } from '@/lib/journalServer'
-import { recordPaymentFor, todayItems } from '@/lib/lessonServer'
+import { recordPaymentFor, todayItems, undoPayment } from '@/lib/lessonServer'
 import { progressOf, type HwMark } from '@/lib/lesson'
 import { paymentStatus } from '@/lib/payments'
 import { planScheduleSync } from '@/lib/scheduleSync'
@@ -232,6 +232,22 @@ export async function POST(req: NextRequest) {
     if (b?.action === 'ktpAll') return NextResponse.json({ ok: true, ...(await ktpAll(true)) })
     if (b?.action === 'btToCrm') return NextResponse.json({ ok: true, ...(await btToCrm(true)) })
     if (b?.action === 'syncSchedule') return NextResponse.json({ ok: true, ...(await scheduleSync(true)) })
+    if (b?.action === 'undoPay') return NextResponse.json(await undoPayment(String(b.paymentId ?? '')))
+    if (b?.action === 'payMany') {
+      // Бірнеше оқушының төлемін бірден жазу (кешіккен төлемдерді CRM-ге енгізу үшін)
+      const items: { studentId: string; amount?: number }[] = Array.isArray(b.items) ? b.items.slice(0, 200) : []
+      const done: { id: string; studentId: string; name: string; amount: number }[] = []
+      const failed: { studentId: string; error: string }[] = []
+      for (const it of items) {
+        try {
+          const r = await recordPaymentFor(String(it.studentId ?? ''), admin.actor, 'әкімші', { amount: it.amount, method: b.method, paidOn: b.paidOn })
+          done.push({ id: r.id, studentId: String(it.studentId), name: r.name, amount: r.amount })
+        } catch (e: any) {
+          failed.push({ studentId: String(it.studentId ?? ''), error: e.message })
+        }
+      }
+      return NextResponse.json({ ok: true, done, failed })
+    }
     if (b?.action !== 'pay') return bad('Белгісіз әрекет')
     return NextResponse.json(await recordPaymentFor(String(b.studentId ?? ''), admin.actor, 'әкімші', b))
   } catch (e: any) {

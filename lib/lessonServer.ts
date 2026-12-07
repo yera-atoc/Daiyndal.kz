@@ -1,7 +1,7 @@
 // «Бір экран — бір сабақ»: дерекқор (тек серверде)
 import { addDays, isLessonDay, todayAlmaty, weekdayOf, type AttStatus, type JClass } from './journal'
 import { db, listClasses, syncCrmAttendance, type Who } from './journalServer'
-import { nextDeadlineAfter, paymentStatus } from './payments'
+import { clampPaidOn, nextDeadlineAfter, paymentStatus } from './payments'
 import { signRefs } from './privateFiles'
 import { monthVisits, nextPlanItem, progressOf, type HwMark, type LessonView, type PlanItem, type QuizQ, type TodayItem } from './lesson'
 
@@ -187,7 +187,7 @@ export async function saveLesson(c: JClass, date: string, actor: string, b: any)
 export async function recordPayment(c: JClass, studentId: string, actor: string, actorName: string, b: any) {
   const ids = new Set((await classStudents(c.id)).map((s: any) => s.id as string))
   if (!ids.has(studentId)) throw Object.assign(new Error('Оқушы бұл топта жоқ'), { status: 403 })
-  return recordPaymentFor(studentId, actor, actorName, b)
+  return recordPaymentFor(studentId, actor, actorName, { ...b, paidOn: undefined }) // мұғалім — тек бүгінгі күнмен
 }
 
 /** Төлемді жазу (рұқсатты шақырушы тексереді) */
@@ -195,22 +195,41 @@ export async function recordPaymentFor(studentId: string, actor: string, actorNa
   const sb = await db()
   const { data: s } = await sb.from('students').select('id, full_name, payment_deadline, payment_amount').eq('id', studentId).maybeSingle()
   if (!s) throw Object.assign(new Error('Оқушы табылмады'), { status: 404 })
-  const paidOn = todayAlmaty()
+  const today = todayAlmaty()
+  // Әкімші кешіккен төлемді жазғанда нақты төлеген күнін көрсете алады (болашақ емес, 120 күннен ескі емес)
+  const paidOn = clampPaidOn(b.paidOn, today)
   const raw = b.amount === undefined || b.amount === '' || b.amount === null ? s.payment_amount : b.amount
   const amount = raw == null || !(Number(raw) > 0) ? null : Math.min(2_000_000, Math.round(Number(raw)))
   if (!amount) throw Object.assign(new Error('Соманы жазыңыз'), { status: 400 })
   const method = ['kaspi', 'cash', 'transfer'].includes(b.method) ? b.method : 'kaspi'
   const METHOD = { kaspi: 'Kaspi', cash: 'Қолма-қол', transfer: 'Аударым' } as Record<string, string>
   const nextDeadline = nextDeadlineAfter(s.payment_deadline, paidOn)
-  const row: Record<string, unknown> = { student_id: s.id, student_name: s.full_name, amount, paid_on: paidOn, period_end: nextDeadline, note: `${METHOD[method]} · қабылдады: ${actorName}`.slice(0, 300), method, recorded_by: actor }
+  const row: Record<string, unknown> = { student_id: s.id, student_name: s.full_name, amount, paid_on: paidOn, period_end: nextDeadline, note: `${METHOD[method]} · қабылдады: ${actorName}`.slice(0, 300), method, recorded_by: actor, prev_deadline: s.payment_deadline ?? null }
   let ins = await sb.from('crm_payments').insert(row).select('id').single()
-  if (ins.error && /method|recorded_by/.test(ins.error.message)) {
+  if (ins.error && /method|recorded_by|prev_deadline/.test(ins.error.message)) {
     delete row.method
     delete row.recorded_by
+    delete row.prev_deadline
     ins = await sb.from('crm_payments').insert(row).select('id').single()
   }
   if (ins.error) throw new Error(ins.error.message)
   const { error } = await sb.from('students').update({ payment_date: paidOn, payment_deadline: nextDeadline, payment_amount: amount }).eq('id', s.id)
   if (error) throw new Error(error.message)
-  return { ok: true, id: ins.data.id, amount, nextDeadline }
+  return { ok: true, id: ins.data.id, amount, nextDeadline, name: s.full_name as string }
+}
+
+/** Қате басылған төлемді болдырмау: тек оқушының соңғы төлемі және 24 сағат ішінде */
+export async function undoPayment(paymentId: string) {
+  const sb = await db()
+  const { data: p } = await sb.from('crm_payments').select('id, student_id, created_at, prev_deadline').eq('id', paymentId).maybeSingle()
+  if (!p) throw Object.assign(new Error('Төлем табылмады'), { status: 404 })
+  if (Date.now() - new Date(p.created_at).getTime() > 24 * 3600_000) throw Object.assign(new Error('24 сағаттан ескі төлемді тек CRM-нен өзгертуге болады'), { status: 400 })
+  const { data: last } = await sb.from('crm_payments').select('id').eq('student_id', p.student_id).order('created_at', { ascending: false }).limit(1).maybeSingle()
+  if (last?.id !== p.id) throw Object.assign(new Error('Бұл оқушының соңғы төлемі емес'), { status: 400 })
+  const { error: dErr } = await sb.from('crm_payments').delete().eq('id', p.id)
+  if (dErr) throw new Error(dErr.message)
+  const { data: prev } = await sb.from('crm_payments').select('paid_on').eq('student_id', p.student_id).order('paid_on', { ascending: false }).limit(1).maybeSingle()
+  const { error } = await sb.from('students').update({ payment_deadline: p.prev_deadline ?? null, payment_date: prev?.paid_on ?? null }).eq('id', p.student_id)
+  if (error) throw new Error(error.message)
+  return { ok: true }
 }

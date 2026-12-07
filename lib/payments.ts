@@ -91,3 +91,8 @@ export function money(n: number | null | undefined): string {
 }
 
 export const ISO_RE = /^\d{4}-\d{2}-\d{2}$/
+
+/** Әкімші көрсеткен төлем күні: болашақ емес және 120 күннен ескі емес, әйтпесе — бүгін */
+export function clampPaidOn(input: unknown, today: string): string {
+  return typeof input === 'string' && ISO_RE.test(input) && input <= today && diffDays(input, today) <= 120 ? input : today
+}

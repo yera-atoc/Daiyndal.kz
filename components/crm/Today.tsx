@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { parentText } from '@/lib/lesson'
 import { waPhone } from '@/lib/payments'
 import { BRAND, dmy, tg } from './core'
@@ -284,11 +284,23 @@ function Greeting({ today }: { today: string }) {
 }
 
 /** «Төлемдер» бетінің басындағы блок: төлемі өткендер + мұғалімдер қабылдаған төлемдер (бірінші беттен көшірілді) */
+type Toast = { msg: string; undo?: string[] }
+
 export function DebtsPanel() {
   const [d, setD] = useState<Data | null>(null)
   const [pay, setPay] = useState<Debt | null>(null)
   const [oldOpen, setOldOpen] = useState(false)
-  const [toast, setToast] = useState('')
+  const [toast, setToastS] = useState<Toast | null>(null)
+  const [busyId, setBusyId] = useState('')
+  const [bulk, setBulk] = useState(false)
+  const [sel, setSel] = useState<Set<string>>(new Set())
+  const [bulkOpen, setBulkOpen] = useState(false)
+  const timer = useRef<ReturnType<typeof setTimeout>>()
+  const setToast = (t: Toast | null, ms = 4000) => {
+    clearTimeout(timer.current)
+    setToastS(t)
+    if (t) timer.current = setTimeout(() => setToastS(null), t.undo ? 20000 : ms)
+  }
   const load = useCallback(async () => {
     const r = await fetch('/api/admin/today', { cache: 'no-store' })
     const j = await r.json().catch(() => null)
@@ -302,12 +314,49 @@ export function DebtsPanel() {
   const month = d.debts.filter((x) => x.days < -7 && x.days >= -31)
   const old = d.debts.filter((x) => x.days < -31)
   const teacherPays = d.payments.filter((p) => p.byTeacher)
+  const chosen = d.debts.filter((x) => sel.has(x.id))
+
+  // Бір басу: сомасы белгілі болса — бірден Kaspi, бүгінгі күнмен жазамыз; 20 секунд ішінде болдырмауға болады
+  const quickPay = async (s: Debt) => {
+    if (!s.amount) return setPay(s)
+    setBusyId(s.id)
+    try {
+      const r = await lessonPost('/api/admin/today', { action: 'pay', studentId: s.id, amount: s.amount, method: 'kaspi' })
+      setToast({ msg: `${s.name}: ${tg(r.amount)} жазылды · келесі ${dmy(r.nextDeadline)}`, undo: [r.id] })
+      load()
+    } catch (e: any) {
+      setToast({ msg: e.message })
+    } finally {
+      setBusyId('')
+    }
+  }
+  const undo = async (ids: string[]) => {
+    setToast({ msg: 'Болдырмау…' })
+    let fail = 0
+    for (const id of ids) await lessonPost('/api/admin/today', { action: 'undoPay', paymentId: id }).catch(() => fail++)
+    setToast({ msg: fail ? `${ids.length - fail} төлем болдырылмады, ${fail} қате` : ids.length > 1 ? `${ids.length} төлем болдырылмады` : 'Төлем болдырылмады' })
+    load()
+  }
+  const toggle = (id: string) => setSel((x) => { const n = new Set(x); n.has(id) ? n.delete(id) : n.add(id); return n })
+
   const debtRow = (s: Debt) => {
     const link = wa(s.phone, parentText('pay', s.name, { amount: s.amount, days: s.days }))
+    const sub = [s.group, s.amount ? tg(s.amount) : 'сомасы жоқ', s.days === 0 ? 'бүгін' : `${Math.abs(s.days)} күн кешікті`, s.deadline ? `(${dmy(s.deadline)})` : null].filter(Boolean).join(' · ')
+    if (bulk)
+      return (
+        <label key={s.id} className="flex cursor-pointer items-center gap-3 px-4 py-2.5" style={{ background: sel.has(s.id) ? '#F0FDF4' : undefined }}>
+          <input type="checkbox" checked={sel.has(s.id)} onChange={() => toggle(s.id)} className="h-5 w-5 accent-[#15803D]" />
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm font-medium" style={{ color: s.days < -31 ? '#B91C1C' : undefined }}>{s.name}</div>
+            <div className="truncate text-xs" style={{ color: BRAND.muted }}>{sub}</div>
+          </div>
+        </label>
+      )
     return (
-      <Row key={s.id} title={s.name} sub={[s.group, s.amount ? tg(s.amount) : null, s.days === 0 ? 'бүгін' : `${Math.abs(s.days)} күн кешікті`, s.deadline ? `(${dmy(s.deadline)})` : null].filter(Boolean).join(' · ')} bad={s.days < -31}>
+      <Row key={s.id} title={s.name} sub={sub} bad={s.days < -31}>
         {link && <A href={link} light>Еске салу</A>}
-        <button onClick={() => setPay(s)} className="rounded-lg px-3 py-1.5 text-xs font-bold text-white" style={{ background: '#15803D' }}>Төледі</button>
+        <button onClick={() => setPay(s)} title="Сомасы, тәсілі, күні" className="rounded-lg border px-2 py-1.5 text-xs font-bold" style={{ borderColor: BRAND.line, color: BRAND.muted }}>⋯</button>
+        <button onClick={() => quickPay(s)} disabled={busyId === s.id} className="rounded-lg px-3 py-1.5 text-xs font-bold text-white disabled:opacity-60" style={{ background: '#15803D' }}>{busyId === s.id ? '…' : 'Төледі ✓'}</button>
       </Row>
     )
   }
@@ -319,7 +368,20 @@ export function DebtsPanel() {
       </div>
       {d.debts.length > 0 && (
         <div id="debts">
-          <Block title={`Төлемі өткен оқушылар · ${d.debts.length}`} note="Жуырда өткендері жоғарыда. «Төледі» — бір басу; «Еске салу» — ата-анаға дайын хабарлама">
+          <Block
+            title={`Төлемі өткен оқушылар · ${d.debts.length}`}
+            note={bulk ? 'Төлегендерді белгілеңіз — астындағы батырма бәрін бірден жазады' : '«Төледі ✓» — бір басу (Kaspi, бүгін, белгіленген сома). «⋯» — басқа сома, тәсіл не күн. «Еске салу» — ата-анаға дайын хабарлама'}
+          >
+            <div className="flex items-center gap-2 px-4 py-2" style={{ background: BRAND.paper }}>
+              <button onClick={() => { setBulk(!bulk); setSel(new Set()) }} className="rounded-lg border bg-white px-3 py-1.5 text-xs font-bold" style={{ borderColor: BRAND.line }}>
+                {bulk ? '✕ Белгілеуді жабу' : '☑ Бірнешеуін белгілеу'}
+              </button>
+              {bulk && (
+                <button onClick={() => { setSel(new Set(d.debts.map((x) => x.id))); setOldOpen(true) }} className="text-xs font-semibold" style={{ color: BRAND.muted }}>
+                  Бәрін таңдау
+                </button>
+              )}
+            </div>
             {week.length > 0 && <Sub label={`Осы аптада · ${week.length}`} />}
             {week.map(debtRow)}
             {month.length > 0 && <Sub label={`1–4 апта бұрын · ${month.length}`} />}
@@ -343,20 +405,106 @@ export function DebtsPanel() {
           ))}
         </Block>
       )}
-      {pay && (
-        <AdminPay
-          s={pay}
-          onClose={() => setPay(null)}
-          onDone={(m) => {
-            setPay(null)
-            setToast(m)
-            setTimeout(() => setToast(''), 3500)
+      {bulk && sel.size > 0 && (
+        <div className="fixed inset-x-0 bottom-4 z-40 mx-auto w-[min(92vw,480px)]">
+          <button onClick={() => setBulkOpen(true)} className="w-full rounded-2xl py-3.5 font-semibold text-white shadow-lg" style={{ background: '#15803D' }}>
+            {sel.size} оқушы төледі · {tg(chosen.reduce((a, x) => a + (x.amount ?? 0), 0))} →
+          </button>
+        </div>
+      )}
+      {bulkOpen && (
+        <BulkPay
+          list={chosen}
+          today={d.today}
+          onClose={() => setBulkOpen(false)}
+          onDone={(r) => {
+            setBulkOpen(false)
+            setBulk(false)
+            setSel(new Set())
+            setToast({ msg: `${r.done.length} төлем жазылды${r.failed.length ? ` · ${r.failed.length} қате` : ''}`, undo: r.done.map((x) => x.id) })
             load()
           }}
         />
       )}
-      {toast && <div className="fixed inset-x-0 bottom-6 z-50 mx-auto w-fit rounded-2xl px-4 py-2.5 text-sm font-semibold text-white shadow-lg" style={{ background: BRAND.ink }}>{toast}</div>}
+      {pay && (
+        <AdminPay
+          s={pay}
+          today={d.today}
+          onClose={() => setPay(null)}
+          onDone={(m, id) => {
+            setPay(null)
+            setToast({ msg: m, undo: id ? [id] : undefined })
+            load()
+          }}
+        />
+      )}
+      {toast && (
+        <div className="fixed inset-x-0 bottom-6 z-50 mx-auto flex w-fit max-w-[92vw] items-center gap-3 rounded-2xl px-4 py-2.5 text-sm font-semibold text-white shadow-lg" style={{ background: BRAND.ink }}>
+          <span>{toast.msg}</span>
+          {toast.undo && toast.undo.length > 0 && (
+            <button onClick={() => undo(toast.undo!)} className="shrink-0 rounded-lg bg-white/15 px-2.5 py-1 text-xs font-bold">
+              Болдырмау
+            </button>
+          )}
+        </div>
+      )}
     </div>
+  )
+}
+
+function BulkPay({ list, today, onClose, onDone }: { list: Debt[]; today: string; onClose: () => void; onDone: (r: { done: { id: string }[]; failed: { studentId: string; error: string }[] }) => void }) {
+  const [method, setMethod] = useState<'kaspi' | 'cash' | 'transfer'>('kaspi')
+  const [paidOn, setPaidOn] = useState(today)
+  const [amounts, setAmounts] = useState<Record<string, string>>(() => Object.fromEntries(list.map((s) => [s.id, s.amount ? String(s.amount) : ''])))
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const missing = list.filter((s) => !Number((amounts[s.id] ?? '').replace(/\D/g, '')))
+  const total = list.reduce((a, s) => a + (Number((amounts[s.id] ?? '').replace(/\D/g, '')) || 0), 0)
+  const go = async () => {
+    setBusy(true)
+    setErr('')
+    try {
+      const r = await lessonPost('/api/admin/today', { action: 'payMany', method, paidOn, items: list.map((s) => ({ studentId: s.id, amount: Number((amounts[s.id] ?? '').replace(/\D/g, '')) })) })
+      onDone(r)
+    } catch (e: any) {
+      setErr(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Sheet title={`Төлем · ${list.length} оқушы`} onClose={onClose}>
+      <div className="max-h-[38vh] divide-y overflow-y-auto rounded-xl border" style={{ borderColor: BRAND.line }}>
+        {list.map((s) => (
+          <div key={s.id} className="flex items-center gap-2 px-3 py-2">
+            <span className="min-w-0 flex-1 truncate text-sm">{s.name}</span>
+            <input inputMode="numeric" value={amounts[s.id] ?? ''} onChange={(e) => setAmounts((a) => ({ ...a, [s.id]: e.target.value }))} placeholder="сома" className="w-28 rounded-lg border px-2 py-1.5 text-right text-sm tabular-nums" style={{ borderColor: Number((amounts[s.id] ?? '').replace(/\D/g, '')) ? BRAND.line : '#F87171' }} />
+          </div>
+        ))}
+      </div>
+      <PayOptions method={method} setMethod={setMethod} paidOn={paidOn} setPaidOn={setPaidOn} today={today} />
+      {missing.length > 0 && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{missing.length} оқушының сомасы жоқ — толтырыңыз</p>}
+      {err && <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">{err}</p>}
+      <button onClick={go} disabled={busy || missing.length > 0} className="mt-4 w-full rounded-2xl py-3.5 font-semibold text-white disabled:opacity-60" style={{ background: '#15803D' }}>
+        {busy ? 'Сақталуда…' : `Бәрін сақтау · ${tg(total)}`}
+      </button>
+    </Sheet>
+  )
+}
+
+function PayOptions({ method, setMethod, paidOn, setPaidOn, today }: { method: string; setMethod: (m: 'kaspi' | 'cash' | 'transfer') => void; paidOn: string; setPaidOn: (d: string) => void; today: string }) {
+  return (
+    <>
+      <div className="mt-3 grid grid-cols-3 gap-2">
+        {([['kaspi', 'Kaspi'], ['cash', 'Қолма-қол'], ['transfer', 'Аударым']] as const).map(([k, l]) => (
+          <button key={k} onClick={() => setMethod(k)} className="rounded-xl border py-2.5 text-sm font-semibold" style={{ borderColor: method === k ? BRAND.ink : BRAND.line, background: method === k ? BRAND.ink : '#fff', color: method === k ? '#fff' : BRAND.text }}>{l}</button>
+        ))}
+      </div>
+      <label className="mt-3 flex items-center justify-between gap-3 text-sm">
+        <span style={{ color: BRAND.muted }}>Төлеген күні</span>
+        <input type="date" value={paidOn} max={today} onChange={(e) => setPaidOn(e.target.value || today)} className="rounded-xl border px-3 py-2 text-sm" style={{ borderColor: BRAND.line }} />
+      </label>
+    </>
   )
 }
 
@@ -407,17 +555,18 @@ function A({ href, children, light }: { href: string; children: React.ReactNode;
   )
 }
 
-function AdminPay({ s, onClose, onDone }: { s: Debt; onClose: () => void; onDone: (m: string) => void }) {
+function AdminPay({ s, today, onClose, onDone }: { s: Debt; today?: string; onClose: () => void; onDone: (m: string, paymentId?: string) => void }) {
   const [amount, setAmount] = useState(s.amount ? String(s.amount) : '')
   const [method, setMethod] = useState<'kaspi' | 'cash' | 'transfer'>('kaspi')
+  const [paidOn, setPaidOn] = useState(today ?? '')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const go = async () => {
     setBusy(true)
     setErr('')
     try {
-      const r = await lessonPost('/api/admin/today', { action: 'pay', studentId: s.id, amount: Number(amount.replace(/\D/g, '')), method })
-      onDone(`${s.name}: ${tg(r.amount)} жазылды · келесі ${dmy(r.nextDeadline)}`)
+      const r = await lessonPost('/api/admin/today', { action: 'pay', studentId: s.id, amount: Number(amount.replace(/\D/g, '')), method, paidOn: paidOn || undefined })
+      onDone(`${s.name}: ${tg(r.amount)} жазылды · келесі ${dmy(r.nextDeadline)}`, r.id)
     } catch (e: any) {
       setErr(e.message)
     } finally {
@@ -429,11 +578,15 @@ function AdminPay({ s, onClose, onDone }: { s: Debt; onClose: () => void; onDone
       <p className="font-medium">{s.name}</p>
       <p className="text-sm" style={{ color: BRAND.muted }}>{s.group}</p>
       <input inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} className="mt-4 w-full rounded-xl border px-3 py-3 text-lg font-semibold tabular-nums" style={{ borderColor: BRAND.line }} placeholder="Сомасы" />
-      <div className="mt-3 grid grid-cols-3 gap-2">
-        {([['kaspi', 'Kaspi'], ['cash', 'Қолма-қол'], ['transfer', 'Аударым']] as const).map(([k, l]) => (
-          <button key={k} onClick={() => setMethod(k)} className="rounded-xl border py-2.5 text-sm font-semibold" style={{ borderColor: method === k ? BRAND.ink : BRAND.line, background: method === k ? BRAND.ink : '#fff', color: method === k ? '#fff' : BRAND.text }}>{l}</button>
-        ))}
-      </div>
+      {today ? (
+        <PayOptions method={method} setMethod={setMethod} paidOn={paidOn} setPaidOn={setPaidOn} today={today} />
+      ) : (
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          {([['kaspi', 'Kaspi'], ['cash', 'Қолма-қол'], ['transfer', 'Аударым']] as const).map(([k, l]) => (
+            <button key={k} onClick={() => setMethod(k)} className="rounded-xl border py-2.5 text-sm font-semibold" style={{ borderColor: method === k ? BRAND.ink : BRAND.line, background: method === k ? BRAND.ink : '#fff', color: method === k ? '#fff' : BRAND.text }}>{l}</button>
+          ))}
+        </div>
+      )}
       {err && <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">{err}</p>}
       <button onClick={go} disabled={busy} className="mt-4 w-full rounded-2xl py-3.5 font-semibold text-white disabled:opacity-60" style={{ background: '#15803D' }}>{busy ? 'Сақталуда…' : 'Төледі — сақтау'}</button>
     </Sheet>
