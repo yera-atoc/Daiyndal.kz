@@ -49,7 +49,7 @@ export default function Shorts({ subjects }: { subjects: ShortSubject[] }) {
   return (
     <div>
       <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-900 to-violet-800 p-5 text-white">
-        <div className="text-xs font-bold uppercase tracking-widest text-yellow-300">Shorts · {SHORTS.length > 1 ? 'НИШ 6-сынып' : SHORTS[0]?.name}</div>
+        <div className="text-xs font-bold uppercase tracking-widest text-yellow-300">Shorts · {SHORTS.length > 1 ? 'НИШ дайындық' : SHORTS[0]?.name}</div>
         <h2 className="mt-1 text-2xl font-extrabold leading-tight">Бір карточка — бір ой.<br />Айналдыр да, түсін.</h2>
         <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-bold">
           <span className="rounded-full bg-white/15 px-2 py-0.5">💡 Түсіндірме</span>

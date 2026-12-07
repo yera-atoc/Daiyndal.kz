@@ -1,6 +1,6 @@
 // «Shorts» — НИШ 6-сынып пәндері бойынша TikTok сияқты қысқа түсіндірме карточкалар.
 // Әр карточка — бір ғана ой. [[сөз]] — сары түспен ерекшеленеді.
-// НЗМ/НИШ 6-сынып топтарына — 6 пәннің бәрі; ағылшын оқитын басқа оқушыларға — деңгейіне сай English Reading.
+// НЗМ/НИШ топтарының бәріне — 6 пәннің бәрі; ағылшын оқитын басқа оқушыларға — деңгейіне сай English Reading.
 import { MORE } from './shortsMore'
 
 export type ShortCard =
@@ -10,11 +10,9 @@ export type ShortCard =
 
 export type ShortSubject = { id: string; name: string; icon: string; bg: string; cards: ShortCard[]; lang?: 'ru' }
 
-/** НЗМ/НИШ 6-сынып тобы ма — 6 пәннің бәрі ашылады */
+/** НЗМ/НИШ тобы ма (кез келген сынып) — 6 пәннің бәрі ашылады */
 export function shortsAllowed(_studentName: string, groupName: string, groupId: string): boolean {
-  const nis = groupId === 'nzm' || /(нзм|ниш|\bnis\b)/i.test(groupName)
-  const six = groupId === 'nzm' || /(^|[^0-9])6([^0-9]|$)/.test(groupName)
-  return nis && six
+  return groupId === 'nzm' || /(нзм|ниш|\bnis\b)/i.test(groupName)
 }
 
 /** Қосымша карточкаларды қосу: бірінші қосымша («ілмек» дерек) — басына, қалғаны — соңына */

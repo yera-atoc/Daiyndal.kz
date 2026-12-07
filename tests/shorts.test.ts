@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { SHORTS, englishShorts, shortsAllowed, shortsFor, splitHl } from '@/lib/shorts'
 describe('shorts', () => {
-  it('НЗМ-6 топтарының бәріне — 6 пән', () => {
+  it('НЗМ топтарының бәріне — 6 пән', () => {
     expect(shortsAllowed('Баймұхамбет Шыңғыс', 'НЗМ дайындық тобы - 6 сынып', 'g1')).toBe(true)
     expect(shortsFor('Әлихан', 'НЗМ-6 сынып 2 топ', 'g2')).toHaveLength(6)
     expect(shortsAllowed('Шыңғыс', '5 сынып - 4 English', 'g3')).toBe(false)
     expect(SHORTS.every((s) => s.cards.length >= 20)).toBe(true)
   })
   it('ағылшын оқитындарға — деңгейіне сай бір English Reading', () => {
-    expect(shortsFor('Әлихан', 'НЗМ дайындық тобы - 5 сынып', 'g1').map((s) => s.id)).toEqual(['english'])
+    expect(shortsFor('Әлихан', 'НЗМ дайындық тобы - 5 сынып', 'g1')).toHaveLength(6)
+    expect(shortsFor('Әлихан', 'НИШ 4 сынып', 'g1')).toHaveLength(6)
     expect(englishShorts('4 сынып English', 'x')?.id).toBe('en-a2')
     expect(englishShorts('2 сынып ағылшын', 'x')?.id).toBe('en-a1')
     expect(englishShorts('IELTS 10 сынып', 'x')?.id).toBe('en-b2')
