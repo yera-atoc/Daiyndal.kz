@@ -41,6 +41,8 @@ import { grantGroup } from '@/lib/nisGrant'
 import { fileSrc } from '@/lib/fileUrl'
 import { isWeeklyId } from '@/lib/weeklyTest'
 import { isLevelTestId } from '@/lib/cefr'
+import { shortsAllowed } from '@/lib/shorts'
+import Shorts from '@/components/bilim/Shorts'
 import CefrCard from '@/components/bilim/CefrCard'
 import Watermark from '@/components/Watermark'
 
@@ -74,7 +76,7 @@ type Practice = {
 type Upcoming = { id: string; weekly?: boolean; title: string; opens_at: string; subjects: string[] }
 type TMaterial = { id: string; title: string; description: string | null; url: string | null; subject: string; created_at: string }
 type Me = { student: { id: string; name: string }; group: { id: string; name: string }; open: OpenExam[]; upcoming?: Upcoming[]; now?: number; results: Summary[]; practice?: Practice[]; season?: SeasonView | null; materials?: TMaterial[] }
-type Tab = 'tests' | 'weekly' | 'level' | 'coach' | 'english' | 'lessons' | 'plan' | 'results' | 'rating'
+type Tab = 'tests' | 'weekly' | 'level' | 'coach' | 'english' | 'lessons' | 'plan' | 'shorts' | 'results' | 'rating'
 // Сөздік тесттер «Ағылшын тілі» бөліміне шығады
 const isVocab = (e: { id: string; title: string }) => /сөздік/i.test(e.title) || /_sozdik-v|vocab/i.test(e.id)
 
@@ -263,6 +265,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
   const hasVocab = !!me && ((me.practice ?? []).some(isVocab) || me.open.some(isVocab))
   const hasLessons = lessonsFor(me.group.name).length > 0 || (me.materials ?? []).length > 0
   const hasPlan = plannerEnabled(me.group.name, me.group.id)
+  const hasShorts = shortsAllowed(me.student.name, me.group.name, me.group.id)
   const go = (t: Tab) => {
     setTab(t)
     setSheet(null)
@@ -296,6 +299,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
           <nav className="no-scrollbar mx-auto flex max-w-3xl gap-1 overflow-x-auto px-2">
             {([
               ['tests', 'Сынақ'],
+              ...(hasShorts ? [['shorts', '▶ Шорттар']] : []),
               ...(hasPlan ? [['plan', 'Жоспар']] : []),
               ...(hasWeekly ? [['weekly', 'Апталық тест']] : []),
               ...(nish ? [['level', 'Деңгей']] : []),
@@ -408,6 +412,8 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
             onOpen={(examId, subject) => { setDone(null); if (subject.minutes) setGate({ examId, subject }); else setSheet({ examId, subject }) }}
             onPractice={(examId, subjectId) => { setDone(null); setDrill({ examId, subjectId }); window.scrollTo({ top: 0 }) }}
           />
+        ) : tab === 'shorts' && hasShorts ? (
+          <Shorts />
         ) : tab === 'plan' ? (
           <StudentPlanner />
         ) : tab === 'lessons' ? (
