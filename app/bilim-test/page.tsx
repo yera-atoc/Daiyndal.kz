@@ -40,6 +40,8 @@ import { dailyTrack } from '@/lib/daily'
 import { grantGroup } from '@/lib/nisGrant'
 import { fileSrc } from '@/lib/fileUrl'
 import { isWeeklyId } from '@/lib/weeklyTest'
+import { isLevelTestId } from '@/lib/cefr'
+import CefrCard from '@/components/bilim/CefrCard'
 import Watermark from '@/components/Watermark'
 
 type OpenExam = { id: string; title: string; shuffle?: boolean; standalone?: boolean; weekly?: boolean; subjects: (SheetSubject & { open: boolean; done: boolean })[] }
@@ -348,9 +350,15 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
               subject={sheet.subject}
               onBack={() => setSheet(null)}
               onSubmitted={async () => {
+                const id = sheet.examId
                 setDone(sheet.subject.name)
                 setSheet(null)
                 await refresh()
+                // Сөздік деңгей тесті: нәтиже мен деңгей бірден ашылады
+                if (isLevelTestId(id)) {
+                  setTab('results')
+                  setDetail(id)
+                }
                 window.scrollTo({ top: 0 })
               }}
             />
@@ -898,6 +906,8 @@ function ResultDetail({ examId, onBack, startMistakes = false }: { examId: strin
         <Stat label="Қате" value={`${wrong}`} tone="text-red-600" />
         <Stat label="Бос" value={`${blank}`} tone="text-amber-600" />
       </div>
+
+      {cur.sub && <CefrCard stats={stats} />}
 
       {award && (
         <a href={`/bilim-test/certificate?exam=${encodeURIComponent(exam.id)}`} className="mt-4 flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 active:bg-amber-100">
