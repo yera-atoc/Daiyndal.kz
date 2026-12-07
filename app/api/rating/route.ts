@@ -1,3 +1,4 @@
+import { whoIsLoggedIn } from '@/lib/anySession'
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
 
@@ -5,6 +6,8 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin'
 // already see on a school notice board: name, grade, teacher/subject,
 // points. Never selects login/contact/payment fields.
 export async function GET(req: NextRequest) {
+  // Оқушылардың аты-жөні мен сыныбы — тек әкімші/мұғалімге (бұрын кіру талап етілмейтін)
+  if (!(await whoIsLoggedIn())) return NextResponse.json({ error: 'Кіру керек' }, { status: 401 })
   const limitParam = req.nextUrl.searchParams.get('limit')
   const limit = Math.min(Math.max(Number(limitParam) || 20, 1), 100)
 
