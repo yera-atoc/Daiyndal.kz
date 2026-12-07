@@ -15,3 +15,15 @@ describe('leadOverdue', () => {
   it('жаңа, бірақ 24 сағат толмаған', () => expect(leadOverdue('2026-12-07T01:00:00Z', 'new', now)).toBe(false))
   it('хабарласқан өтінім кешікпейді', () => expect(leadOverdue('2026-11-01T10:00:00Z', 'called', now)).toBe(false))
 })
+
+import { reportMessage } from '@/lib/parentMessages'
+describe('reportMessage', () => {
+  it('сілтеме, нәтиже және төлем күні бар', () => {
+    const m = reportMessage('Әли', 'Айгүл', 'https://x/r/abc', { title: 'БТ', month: '2026-11', score: 80, max: 100, place: 2, of: 10, subjects: [] }, { deadline: '2026-12-10', amount: 36000, kind: 'ok', days: 3 })
+    expect(m).toContain('Сәлеметсіз бе, Айгүл!')
+    expect(m).toContain('https://x/r/abc')
+    expect(m).toContain('80/100')
+    expect(m).toContain('10 желтоқсан')
+  })
+  it('нәтижесіз де жұмыс істейді', () => expect(reportMessage('Әли', null, 'u', null, { deadline: null, amount: null, kind: 'none', days: null })).not.toContain('сынақ:'))
+})

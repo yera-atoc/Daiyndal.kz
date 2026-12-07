@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { reportToken } from '@/lib/reportToken'
 import { currentAdmin } from '@/lib/requireAdmin'
 import { supabaseAdmin as sb } from '@/lib/supabaseAdmin'
 import { examMax, ranking, rowTotal, type Exam } from '@/lib/bilimTest'
@@ -18,6 +19,8 @@ export type ParentRow = {
   phone: string | null
   payment: { deadline: string | null; amount: number | null; kind: string; days: number | null }
   result: ParentResult | null
+  /** Ата-ана есебінің жеке сілтемесінің жолы (/r/<token>) */
+  report: string
 }
 
 // Ата-аналарға хабар: әр оқушының ата-анасы, төлемі және соңғы жарияланған Білім тексеру нәтижесі.
@@ -73,6 +76,7 @@ export async function GET() {
         phone: s.parent_phone || s.phone || null,
         payment: { deadline: s.payment_deadline ?? null, amount: s.payment_amount ?? null, kind: p.kind, days: p.days },
         result: s.bt_student_id ? results.get(s.bt_student_id) ?? null : null,
+        report: `/r/${reportToken(s.id)}`,
       }
     })
     return NextResponse.json({ today, rows }, { headers: { 'Cache-Control': 'no-store' } })

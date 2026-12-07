@@ -1,12 +1,12 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { BarChart3, CheckCircle2, CreditCard, Pencil, Send } from 'lucide-react'
+import { BarChart3, CheckCircle2, CreditCard, FileText, Pencil, Send } from 'lucide-react'
 import { BRAND, inputCls, selCls, btnDark, btnLine } from './core'
-import { paymentMessage, resultMessage, waUrl } from '@/lib/parentMessages'
+import { paymentMessage, reportMessage, resultMessage, waUrl } from '@/lib/parentMessages'
 import type { ParentRow } from '@/app/api/admin/parents/route'
 
-type Kind = 'pay' | 'result'
+type Kind = 'pay' | 'result' | 'report'
 const SENT_KEY = 'beles-parents-sent-v1'
 
 const PAY_BADGE: Record<string, { label: (d: number | null) => string; bg: string; fg: string }> = {
@@ -65,7 +65,8 @@ export default function Parents({ flash }: { flash: (m: string) => void }) {
     [rows, group, q, filter],
   )
 
-  const message = (r: ParentRow, kind: Kind) => (kind === 'pay' ? paymentMessage(r.name, r.parentName, r.payment) : r.result ? resultMessage(r.name, r.parentName, r.result, site) : '')
+  const message = (r: ParentRow, kind: Kind) =>
+    kind === 'pay' ? paymentMessage(r.name, r.parentName, r.payment) : kind === 'report' ? reportMessage(r.name, r.parentName, site + r.report, r.result, r.payment) : r.result ? resultMessage(r.name, r.parentName, r.result, site) : ''
   const open = (r: ParentRow, kind: Kind) => {
     const url = waUrl(r.phone, message(r, kind))
     if (!url) return flash('WhatsApp нөмірі жоқ')
@@ -74,8 +75,10 @@ export default function Parents({ flash }: { flash: (m: string) => void }) {
   }
 
   const startQueue = (kind: Kind) => {
-    const ids = list.filter((r) => waUrl(r.phone, '') && (kind === 'pay' ? ['overdue', 'today', 'soon'].includes(r.payment.kind) : !!r.result)).map((r) => r.id)
-    if (!ids.length) return flash(kind === 'pay' ? 'Төлем мерзімі жақындаған, нөмірі бар оқушы жоқ' : 'Нәтижесі бар, нөмірі бар оқушы жоқ')
+    const ids = list
+      .filter((r) => waUrl(r.phone, '') && (kind === 'pay' ? ['overdue', 'today', 'soon'].includes(r.payment.kind) : kind === 'report' ? !wasSent(r.id, 'report') : !!r.result))
+      .map((r) => r.id)
+    if (!ids.length) return flash(kind === 'pay' ? 'Төлем мерзімі жақындаған, нөмірі бар оқушы жоқ' : kind === 'report' ? 'Нөмірі бар, осы айда есеп жіберілмеген оқушы жоқ' : 'Нәтижесі бар, нөмірі бар оқушы жоқ')
     setQueue({ kind, ids, pos: 0 })
   }
 
@@ -98,13 +101,16 @@ export default function Parents({ flash }: { flash: (m: string) => void }) {
           <button onClick={() => startQueue('result')} className={btnDark} style={{ background: BRAND.blue }}>
             <BarChart3 size={15} className="mr-1.5 inline" /> Тест нәтижесі — кезекпен
           </button>
+          <button onClick={() => startQueue('report')} className={btnDark} style={{ background: '#7C3AED' }}>
+            <FileText size={15} className="mr-1.5 inline" /> Айлық есеп — кезекпен
+          </button>
         </div>
       </div>
 
       {queue && current && (
         <div className="rounded-2xl border-2 bg-white p-4" style={{ borderColor: BRAND.blue }}>
           <div className="flex items-center justify-between text-xs" style={{ color: BRAND.muted }}>
-            <span>{queue.kind === 'pay' ? 'Төлем туралы' : 'Тест нәтижесі'} · {queue.pos + 1} / {queue.ids.length}</span>
+            <span>{queue.kind === 'pay' ? 'Төлем туралы' : queue.kind === 'report' ? 'Айлық есеп' : 'Тест нәтижесі'} · {queue.pos + 1} / {queue.ids.length}</span>
             <button onClick={() => setQueue(null)}>Тоқтату</button>
           </div>
           <div className="mt-2 font-semibold">{current.name} <span className="font-normal" style={{ color: BRAND.muted }}>· {current.parentName ?? 'ата-анасы'} · +{current.phone}</span></div>
@@ -164,6 +170,10 @@ export default function Parents({ flash }: { flash: (m: string) => void }) {
                 <button disabled={!hasPhone || !r.result} onClick={() => open(r, 'result')} className="flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold disabled:opacity-40" style={{ borderColor: BRAND.line }}>
                   {wasSent(r.id, 'result') ? <CheckCircle2 size={14} className="text-emerald-600" /> : <BarChart3 size={14} />} Нәтиже
                 </button>
+                <button disabled={!hasPhone} onClick={() => open(r, 'report')} className="flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold disabled:opacity-40" style={{ borderColor: BRAND.line }}>
+                  {wasSent(r.id, 'report') ? <CheckCircle2 size={14} className="text-emerald-600" /> : <FileText size={14} />} Есеп
+                </button>
+                <a href={r.report} target="_blank" rel="noreferrer" className="text-xs font-semibold" style={{ color: BRAND.blue }}>Қарау</a>
               </div>
               {edit === r.id && <PhoneEdit row={r} onSaved={async () => { setEdit(null); flash('Сақталды'); await load() }} />}
             </li>

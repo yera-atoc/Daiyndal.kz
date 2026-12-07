@@ -39,3 +39,17 @@ export function waUrl(phone: string | null, text: string): string | null {
   if (d.length !== 11) return null
   return `https://wa.me/${d}?text=${encodeURIComponent(text)}`
 }
+
+/** Айлық есеп: жеке сілтеме (кірусіз ашылады) + қысқаша нәтиже және келесі төлем күні */
+export function reportMessage(name: string, parent: string | null, url: string, r: ResultInfo | null, p: PayInfo): string {
+  return [
+    `${hello(parent)} Beles education оқу орталығы.`,
+    `${name} бойынша айлық есеп дайын: қатысу, үй тапсырмасы, сабақ тақырыптары${r ? ' және Білім тексеру нәтижесі' : ''}.`,
+    r ? `Соңғы сынақ: ${r.score}/${r.max} балл${r.place ? `, топта ${r.place}-орын (${r.of} оқушы)` : ''}.` : '',
+    `Есеп: ${url}`,
+    p.deadline ? `Келесі төлем: ${dmy(p.deadline)}${p.amount ? `, ${money(p.amount)}` : ''}.` : '',
+    'Сұрақтарыңыз болса, жазыңыз. Рахмет!',
+  ]
+    .filter(Boolean)
+    .join('\n')
+}
