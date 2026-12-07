@@ -1,7 +1,7 @@
 'use client'
-// «Шорттар»: пәнді таңдайды → TikTok сияқты тік айналатын қысқа түсіндірме карточкалар.
+// «Shorts»: пәнді таңдайды → TikTok сияқты тік айналатын қысқа түсіндірме карточкалар.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { SHORTS, splitHl, type ShortCard, type ShortSubject } from '@/lib/shorts'
+import { splitHl, type ShortCard, type ShortSubject } from '@/lib/shorts'
 
 type Prog = { seen: number[]; ok: number[]; bad: number[]; likes: number[] }
 const KEY = (id: string) => `beles:shorts:${id}`
@@ -27,7 +27,8 @@ function Hl({ s, className }: { s: string; className?: string }) {
   )
 }
 
-export default function Shorts() {
+export default function Shorts({ subjects }: { subjects: ShortSubject[] }) {
+  const SHORTS = subjects
   const [open, setOpen] = useState<ShortSubject | null>(null)
   const [, setTick] = useState(0)
   const progs = useMemo(() => (typeof window === 'undefined' ? {} : Object.fromEntries(SHORTS.map((s) => [s.id, load(s.id)]))), [open]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -37,6 +38,7 @@ export default function Shorts() {
       <Feed
         subject={open}
         onClose={() => { setOpen(null); setTick((t) => t + 1) }}
+        hasNext={SHORTS.length > 1}
         onNext={() => {
           const i = SHORTS.findIndex((s) => s.id === open.id)
           setOpen(SHORTS[(i + 1) % SHORTS.length])
@@ -47,11 +49,11 @@ export default function Shorts() {
   return (
     <div>
       <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-900 to-violet-800 p-5 text-white">
-        <div className="text-xs font-bold uppercase tracking-widest text-yellow-300">Шорттар · НИШ 6-сынып</div>
+        <div className="text-xs font-bold uppercase tracking-widest text-yellow-300">Shorts · {SHORTS.length > 1 ? 'НИШ 6-сынып' : SHORTS[0]?.name}</div>
         <h2 className="mt-1 text-2xl font-extrabold leading-tight">Бір карточка — бір ой.<br />Айналдыр да, түсін.</h2>
-        <p className="mt-2 text-sm text-white/75">Пәнді таңда. Әр 3–4 карточкадан кейін шағын сұрақ бар — жауап берсең, бірден түсіндіріледі.</p>
+        <p className="mt-2 text-sm text-white/75">{SHORTS.length > 1 ? 'Пәнді таңда. ' : ''}Әр 2–3 карточкадан кейін шағын сұрақ бар — жауап берсең, бірден түсіндіріледі.</p>
       </div>
-      <div className="mt-4 grid grid-cols-2 gap-3">
+      <div className={`mt-4 grid gap-3 ${SHORTS.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
         {SHORTS.map((s) => {
           const p = (progs as Record<string, Prog>)[s.id]
           const seen = p ? new Set(p.seen).size : 0
@@ -73,7 +75,7 @@ export default function Shorts() {
   )
 }
 
-function Feed({ subject, onClose, onNext }: { subject: ShortSubject; onClose: () => void; onNext: () => void }) {
+function Feed({ subject, onClose, onNext, hasNext }: { subject: ShortSubject; onClose: () => void; onNext: () => void; hasNext: boolean }) {
   const [p, setP] = useState<Prog>(() => load(subject.id))
   const [cur, setCur] = useState(0)
   const box = useRef<HTMLDivElement>(null)
@@ -136,7 +138,7 @@ function Feed({ subject, onClose, onNext }: { subject: ShortSubject; onClose: ()
 
       <div ref={box} className="no-scrollbar h-[100dvh] snap-y snap-mandatory overflow-y-scroll overscroll-contain">
         {subject.cards.map((c, i) => (
-          <section key={i} data-i={i} className={`relative flex h-[100dvh] snap-start snap-always flex-col justify-end overflow-hidden bg-gradient-to-b ${subject.bg} px-5 pb-[max(env(safe-area-inset-bottom),28px)] text-white`}>
+          <section key={i} data-i={i} className={`relative flex h-[100dvh] snap-start snap-always flex-col justify-end overflow-hidden bg-gradient-to-b ${subject.bg} px-5 pt-24 pb-[max(env(safe-area-inset-bottom),28px)] text-white`}>
             <Art icon={c.icon} i={i} />
             <div className="relative z-[1] pr-14">
               {c.k === 'idea' ? <Idea c={c} /> : <Quiz c={c} state={p.ok.includes(i) ? 'ok' : p.bad.includes(i) ? 'bad' : null} onAnswer={(ok) => upd((o) => ({ ...o, ok: ok ? [...o.ok, i] : o.ok, bad: ok ? o.bad : [...o.bad, i] }))} />}
@@ -156,14 +158,14 @@ function Feed({ subject, onClose, onNext }: { subject: ShortSubject; onClose: ()
         <section data-i={subject.cards.length} className="flex h-[100dvh] snap-start flex-col items-center justify-center bg-gradient-to-b from-slate-900 to-indigo-900 px-6 text-center text-white">
           <div className="text-7xl">🏁</div>
           <h2 className="mt-4 text-3xl font-extrabold">Жарайсың!</h2>
-          <p className="mt-2 text-white/80">«{subject.name}» шорттары бітті.</p>
+          <p className="mt-2 text-white/80">«{subject.name}» бітті.</p>
           {quizN > 0 && (
             <p className="mt-4 rounded-2xl bg-white/10 px-5 py-3 text-lg">
               Сұрақтар: <b className="text-emerald-300">{subject.cards.filter((c, i) => c.k === 'quiz' && p.ok.includes(i)).length}</b> / {quizN} дұрыс
             </p>
           )}
           <div className="mt-8 flex w-full max-w-xs flex-col gap-3">
-            <button onClick={onNext} className="rounded-2xl bg-yellow-300 py-3.5 font-bold text-slate-900">Келесі пән →</button>
+            {hasNext && <button onClick={onNext} className="rounded-2xl bg-yellow-300 py-3.5 font-bold text-slate-900">Келесі пән →</button>}
             <button onClick={() => { upd((o) => ({ ...o, ok: [], bad: [] })); box.current?.scrollTo({ top: 0, behavior: 'smooth' }) }} className="rounded-2xl bg-white/15 py-3.5 font-semibold">↺ Қайта қарау</button>
             <button onClick={onClose} className="py-2 text-sm text-white/70">Пәндерге оралу</button>
           </div>
@@ -200,7 +202,8 @@ function Quiz({ c, state, onAnswer }: { c: Extract<ShortCard, { k: 'quiz' }>; st
   const shown = pick !== null || state !== null
   return (
     <>
-      <div className="mb-2 inline-block rounded-full bg-yellow-300 px-3 py-1 text-xs font-black uppercase tracking-wider text-slate-900">⚡ Тексеріп көр</div>
+      <div className="mb-2 inline-block rounded-full bg-yellow-300 px-3 py-1 text-xs font-black uppercase tracking-wider text-slate-900">{c.p ? '📖 Мәтінді оқы' : '⚡ Тексеріп көр'}</div>
+      {c.p && <p className="mb-3 max-h-[34dvh] overflow-y-auto rounded-2xl bg-white/95 p-3.5 text-[0.98rem] leading-relaxed text-slate-900 shadow-lg">{c.p}</p>}
       <h3 className="text-[1.35rem] font-extrabold leading-snug [text-shadow:0_2px_10px_rgba(0,0,0,.7)]"><Hl s={c.q} /></h3>
       <div className="mt-4 space-y-2">
         {c.o.map((o, j) => {

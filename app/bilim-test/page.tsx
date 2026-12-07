@@ -41,7 +41,7 @@ import { grantGroup } from '@/lib/nisGrant'
 import { fileSrc } from '@/lib/fileUrl'
 import { isWeeklyId } from '@/lib/weeklyTest'
 import { isLevelTestId } from '@/lib/cefr'
-import { shortsAllowed } from '@/lib/shorts'
+import { shortsFor } from '@/lib/shorts'
 import Shorts from '@/components/bilim/Shorts'
 import CefrCard from '@/components/bilim/CefrCard'
 import Watermark from '@/components/Watermark'
@@ -265,7 +265,8 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
   const hasVocab = !!me && ((me.practice ?? []).some(isVocab) || me.open.some(isVocab))
   const hasLessons = lessonsFor(me.group.name).length > 0 || (me.materials ?? []).length > 0
   const hasPlan = plannerEnabled(me.group.name, me.group.id)
-  const hasShorts = shortsAllowed(me.student.name, me.group.name, me.group.id)
+  const shorts = shortsFor(me.student.name, me.group.name, me.group.id)
+  const hasShorts = shorts.length > 0
   const go = (t: Tab) => {
     setTab(t)
     setSheet(null)
@@ -299,7 +300,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
           <nav className="no-scrollbar mx-auto flex max-w-3xl gap-1 overflow-x-auto px-2">
             {([
               ['tests', 'Сынақ'],
-              ...(hasShorts ? [['shorts', '▶ Шорттар']] : []),
+              ...(hasShorts ? [['shorts', '▶ Shorts']] : []),
               ...(hasPlan ? [['plan', 'Жоспар']] : []),
               ...(hasWeekly ? [['weekly', 'Апталық тест']] : []),
               ...(nish ? [['level', 'Деңгей']] : []),
@@ -413,7 +414,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
             onPractice={(examId, subjectId) => { setDone(null); setDrill({ examId, subjectId }); window.scrollTo({ top: 0 }) }}
           />
         ) : tab === 'shorts' && hasShorts ? (
-          <Shorts />
+          <Shorts subjects={shorts} />
         ) : tab === 'plan' ? (
           <StudentPlanner />
         ) : tab === 'lessons' ? (

@@ -1,15 +1,24 @@
 import { describe, expect, it } from 'vitest'
-import { SHORTS, shortsAllowed, splitHl } from '@/lib/shorts'
+import { SHORTS, englishShorts, shortsAllowed, shortsFor, splitHl } from '@/lib/shorts'
 describe('shorts', () => {
-  it('тек НЗМ-6 тобындағы Шыңғыс', () => {
+  it('сынақ: тек НЗМ-6 тобындағы Шыңғыс — 6 пән', () => {
     expect(shortsAllowed('Баймұхамбет Шыңғыс', 'НЗМ дайындық тобы - 6 сынып', 'g1')).toBe(true)
-    expect(shortsAllowed('Шынгыс Ахмет', 'НЗМ-6 сынып 2 топ', 'g2')).toBe(true)
-    expect(shortsAllowed('Әлихан', 'НЗМ дайындық тобы - 6 сынып', 'g1')).toBe(false)
+    expect(shortsFor('Шынгыс Ахмет', 'НЗМ-6 сынып 2 топ', 'g2')).toHaveLength(6)
     expect(shortsAllowed('Шыңғыс', '5 сынып - 4 English', 'g3')).toBe(false)
   })
-  it('6 пән, сұрақ жауаптары дұрыс индексте', () => {
+  it('ағылшын оқитындарға — деңгейіне сай бір English Reading', () => {
+    expect(shortsFor('Әлихан', 'НЗМ дайындық тобы - 6 сынып', 'g1').map((s) => s.id)).toEqual(['english'])
+    expect(englishShorts('4 сынып English', 'x')?.id).toBe('en-a2')
+    expect(englishShorts('2 сынып ағылшын', 'x')?.id).toBe('en-a1')
+    expect(englishShorts('IELTS 10 сынып', 'x')?.id).toBe('en-b2')
+    expect(englishShorts('8 сынып English', 'x')?.id).toBe('english')
+    expect(englishShorts('Starter A1', 'x')?.id).toBe('en-a1')
+    expect(englishShorts('5 сынып математика', 'x')).toBeNull()
+  })
+  it('сұрақ жауаптары дұрыс индексте', () => {
     expect(SHORTS).toHaveLength(6)
-    for (const s of SHORTS) for (const c of s.cards) if (c.k === 'quiz') expect(c.a).toBeLessThan(c.o.length)
+    const all = [...SHORTS, ...['2 сынып English', '4 сынып English', 'IELTS'].map((n) => englishShorts(n, 'x')!)]
+    for (const s of all) for (const c of s.cards) if (c.k === 'quiz') expect(c.a).toBeLessThan(c.o.length)
     expect(splitHl('a [[b]] c')).toEqual([{ t: 'a ', hl: false }, { t: 'b', hl: true }, { t: ' c', hl: false }])
   })
 })
