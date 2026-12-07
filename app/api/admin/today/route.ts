@@ -229,6 +229,8 @@ export async function POST(req: NextRequest) {
   if (!admin) return bad('Рұқсат жоқ', 401)
   try {
     const b = await req.json().catch(() => null)
+    // Кеңсе әкімшісі — тек төлем жазу/болдырмау
+    if (admin.kind === 'teacher' && admin.office && !['pay', 'payMany', 'undoPay'].includes(b?.action)) return bad('Рұқсат жоқ', 403)
     if (b?.action === 'ktpAll') return NextResponse.json({ ok: true, ...(await ktpAll(true)) })
     if (b?.action === 'btToCrm') return NextResponse.json({ ok: true, ...(await btToCrm(true)) })
     if (b?.action === 'syncSchedule') return NextResponse.json({ ok: true, ...(await scheduleSync(true)) })
@@ -240,7 +242,7 @@ export async function POST(req: NextRequest) {
       const failed: { studentId: string; error: string }[] = []
       for (const it of items) {
         try {
-          const r = await recordPaymentFor(String(it.studentId ?? ''), admin.actor, 'әкімші', { amount: it.amount, method: b.method, paidOn: b.paidOn })
+          const r = await recordPaymentFor(String(it.studentId ?? ''), admin.actor, admin.name || 'әкімші', { amount: it.amount, method: b.method, paidOn: b.paidOn })
           done.push({ id: r.id, studentId: String(it.studentId), name: r.name, amount: r.amount })
         } catch (e: any) {
           failed.push({ studentId: String(it.studentId ?? ''), error: e.message })
@@ -249,7 +251,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true, done, failed })
     }
     if (b?.action !== 'pay') return bad('Белгісіз әрекет')
-    return NextResponse.json(await recordPaymentFor(String(b.studentId ?? ''), admin.actor, 'әкімші', b))
+    return NextResponse.json(await recordPaymentFor(String(b.studentId ?? ''), admin.actor, admin.name || 'әкімші', b))
   } catch (e: any) {
     if (e.status) return bad(e.message, e.status)
     await logServerError('admin/today', e)

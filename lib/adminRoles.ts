@@ -12,7 +12,7 @@ const OFFICE_API: { prefix: string; methods?: string[] }[] = [
   { prefix: '/api/attendance' },
   { prefix: '/api/groups', methods: ['GET'] },
   { prefix: '/api/admin/parents' },
-  { prefix: '/api/admin/today', methods: ['GET'] },
+  { prefix: '/api/admin/today', methods: ['GET', 'POST'] }, // POST — тек төлем әрекеттері (route ішінде тексеріледі)
   { prefix: '/api/admin/login' },
   { prefix: '/api/admin/logout' },
   { prefix: '/api/files' },

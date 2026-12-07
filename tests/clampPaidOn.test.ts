@@ -9,3 +9,17 @@ describe('clampPaidOn', () => {
   it('қате формат — бүгін', () => expect(clampPaidOn('20.11.2026', today)).toBe(today))
   it('кешіккен төлем келесі күнді бір айға жылжытады', () => expect(nextDeadlineAfter('2026-11-10', '2026-11-20')).toBe('2026-12-10'))
 })
+
+import { officeApiAllowed } from '@/lib/adminRoles'
+describe('кеңсе әкімшісі', () => {
+  it('төлем бетіне және төлем жазуға рұқсат', () => {
+    expect(officeApiAllowed('/api/admin/today', 'GET')).toBe(true)
+    expect(officeApiAllowed('/api/admin/today', 'POST')).toBe(true)
+    expect(officeApiAllowed('/api/students/x/payments', 'POST')).toBe(true)
+  })
+  it('оқушы құпия сөздері мен басқа әкімші API жабық', () => {
+    expect(officeApiAllowed('/api/students/x/credentials', 'GET')).toBe(false)
+    expect(officeApiAllowed('/api/teachers', 'GET')).toBe(false)
+    expect(officeApiAllowed('/api/admin/import/payments', 'POST')).toBe(false)
+  })
+})
