@@ -30,6 +30,7 @@ import Proctor from '@/components/crm/Proctor'
 import TeacherOps from '@/components/crm/TeacherOps'
 import AdminToday, { DebtsPanel } from '@/components/crm/Today'
 import PaymentSetup from '@/components/crm/PaymentSetup'
+import LessonToday from '@/components/lesson/Today'
 
 type View = 'today' | 'jarvis' | 'import' | 'parents' | 'proctor' | 'tops' | 'overview' | 'students' | 'payments' | 'attendance' | 'schedule' | 'rooms' | 'groups' | 'teachers' | 'journal' | 'lessons' | 'leads' | 'site'
 
@@ -79,6 +80,7 @@ function Crm() {
   const OFFICE: Section[] = [
     { id: 'people', label: 'Оқушылар', icon: Users, views: [{ id: 'students', label: 'Оқушылар' }, { id: 'groups', label: 'Топтар' }, { id: 'attendance', label: 'Қатысу' }, { id: 'leads', label: 'Өтінімдер' }] },
     { id: 'money', label: 'Төлемдер', icon: Wallet, views: [{ id: 'payments', label: 'Төлемдер' }, { id: 'parents', label: 'Ата-аналарға хабар' }] },
+    { id: 'study', label: 'Сабақтар', icon: BookOpenCheck, views: [{ id: 'lessons', label: 'Бүгінгі сабақтар' }] },
   ]
   const sections = office ? OFFICE : SECTIONS
   const title = NAV.find((n) => n.id === view)?.label ?? 'Бүгін'
@@ -215,7 +217,7 @@ function Crm() {
         {view === 'groups' && <Groups data={data} reload={load} flash={flash} onOpenGroup={(id) => { setAttGroup(id); go('attendance') }} />}
         {view === 'teachers' && <Teachers data={data} reload={load} flash={flash} />}
         {view === 'journal' && <Journal />}
-        {view === 'lessons' && <LessonJournal flash={flash} />}
+        {view === 'lessons' && (office ? <LessonToday admin /> : <LessonJournal flash={flash} />)}
         {view === 'leads' && <Leads flash={flash} groups={data.groups} />}
         {view === 'site' && <Achievements flash={flash} />}
       </main>

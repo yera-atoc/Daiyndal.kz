@@ -8,12 +8,12 @@ export async function db() {
   return supabaseAdmin
 }
 
-export type Who = { admin: boolean; teacherId: string | null; actor: string }
+export type Who = { admin: boolean; teacherId: string | null; actor: string; office?: boolean }
 
 /** Әкімші (барлық топ) немесе мұғалім (тек өз топтары) */
 export async function journalWho(): Promise<Who | null> {
   const [admin, teacherId] = await Promise.all([currentAdmin(), currentTeacherId()])
-  if (admin) return { admin: true, teacherId, actor: admin.actor }
+  if (admin) return { admin: true, teacherId, actor: admin.actor, office: admin.kind === 'teacher' && !!admin.office }
   if (teacherId) return { admin: false, teacherId, actor: `teacher:${teacherId}` }
   return null
 }

@@ -23,3 +23,12 @@ describe('кеңсе әкімшісі', () => {
     expect(officeApiAllowed('/api/admin/import/payments', 'POST')).toBe(false)
   })
 })
+
+describe('кеңсе әкімшісі — журнал мен өтінімдер', () => {
+  it('журналды белгілей алады, КТП-ны өзгерте алмайды', () => {
+    expect(officeApiAllowed('/api/lesson', 'POST')).toBe(true)
+    expect(officeApiAllowed('/api/lesson/grid', 'GET')).toBe(true)
+    expect(officeApiAllowed('/api/lesson/plan', 'POST')).toBe(false)
+  })
+  it('өтінімдерді көреді', () => expect(officeApiAllowed('/api/admin/leads', 'PATCH')).toBe(true))
+})

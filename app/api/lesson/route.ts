@@ -34,6 +34,7 @@ export async function GET(req: NextRequest) {
     const date = ISO.test(d) ? d : todayAlmaty()
     // Мұғалімге өз тобының PIN-дері (сыныптағы планшетпен кіру үшін)
     const pinsFor = sp.get('pins')
+    if (pinsFor && who.office) return bad('Рұқсат жоқ', 403) // кеңсе әкімшісіне оқушы PIN-дері жабық
     if (pinsFor) {
       const c = await getClass(pinsFor)
       if (!c || !canSee(who, c)) return bad('Топ табылмады', 404)
@@ -74,6 +75,8 @@ export async function POST(req: NextRequest) {
   if (!who) return bad('Кіру керек', 401)
   try {
     const b = await req.json().catch(() => null)
+    // Кеңсе әкімшісі: тек қатысу/тақырыпты сақтау және төлем
+    if (who.office && !['save', 'pay'].includes(b?.action)) return bad('Рұқсат жоқ', 403)
     const sb = await db()
     if (b?.action === 'quizClose') {
       const { data: q } = await sb.from('class_quizzes').select('id, class_id').eq('id', String(b.quizId ?? '')).maybeSingle()
