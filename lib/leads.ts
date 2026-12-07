@@ -2,7 +2,8 @@
 import { supabaseAdmin } from './supabaseAdmin'
 import { clientIp, throttleCheck, throttleFail } from './security'
 
-export const LEAD_STATUSES = ['new', 'called', 'enrolled', 'declined'] as const
+export const LEAD_STATUSES = ['new', 'called', 'trial', 'enrolled', 'declined'] as const
+export { LEAD_SLA_HOURS, leadOverdue } from './leadsShared'
 export type LeadStatus = (typeof LEAD_STATUSES)[number]
 
 const clip = (v: unknown, n: number) => (typeof v === 'string' ? v.trim().slice(0, n) : '') || null

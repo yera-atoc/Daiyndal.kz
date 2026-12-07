@@ -96,3 +96,11 @@ export const ISO_RE = /^\d{4}-\d{2}-\d{2}$/
 export function clampPaidOn(input: unknown, today: string): string {
   return typeof input === 'string' && ISO_RE.test(input) && input <= today && diffDays(input, today) <= 120 ? input : today
 }
+
+/** Айдың берілген күніне (1–28) сәйкес келесі төлем күні: бүгіннен кейінгі ең жақын (бүгін кірмейді) */
+export function nextDayOfMonth(day: number, today: string): string {
+  const d = Math.min(28, Math.max(1, Math.round(day)))
+  const [y, m] = today.split('-').map(Number)
+  const cand = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+  return cand > today ? cand : addMonthsISO(cand, 1)
+}

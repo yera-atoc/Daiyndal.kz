@@ -29,6 +29,7 @@ import Parents from '@/components/crm/Parents'
 import Proctor from '@/components/crm/Proctor'
 import TeacherOps from '@/components/crm/TeacherOps'
 import AdminToday, { DebtsPanel } from '@/components/crm/Today'
+import PaymentSetup from '@/components/crm/PaymentSetup'
 
 type View = 'today' | 'jarvis' | 'import' | 'parents' | 'proctor' | 'tops' | 'overview' | 'students' | 'payments' | 'attendance' | 'schedule' | 'rooms' | 'groups' | 'teachers' | 'journal' | 'lessons' | 'leads' | 'site'
 
@@ -76,7 +77,7 @@ function Crm() {
   // Шектеулі «кеңсе» әкімшісі: тек оқушылар, топтар, қатысу, төлемдер, ата-аналарға хабар
   const office = !!data.me?.office
   const OFFICE: Section[] = [
-    { id: 'people', label: 'Оқушылар', icon: Users, views: [{ id: 'students', label: 'Оқушылар' }, { id: 'groups', label: 'Топтар' }, { id: 'attendance', label: 'Қатысу' }] },
+    { id: 'people', label: 'Оқушылар', icon: Users, views: [{ id: 'students', label: 'Оқушылар' }, { id: 'groups', label: 'Топтар' }, { id: 'attendance', label: 'Қатысу' }, { id: 'leads', label: 'Өтінімдер' }] },
     { id: 'money', label: 'Төлемдер', icon: Wallet, views: [{ id: 'payments', label: 'Төлемдер' }, { id: 'parents', label: 'Ата-аналарға хабар' }] },
   ]
   const sections = office ? OFFICE : SECTIONS
@@ -203,6 +204,7 @@ function Crm() {
         {view === 'students' && <Students data={data} reload={load} flash={flash} openId={openId} setOpenId={setOpenId} payId={payId} setPayId={setPayId} />}
         {view === 'payments' && (
           <>
+            <PaymentSetup data={data} reload={load} flash={flash} />
             <DebtsPanel />
             <Payments data={data} reload={load} flash={flash} onStudent={openStudent} />
           </>
@@ -214,7 +216,7 @@ function Crm() {
         {view === 'teachers' && <Teachers data={data} reload={load} flash={flash} />}
         {view === 'journal' && <Journal />}
         {view === 'lessons' && <LessonJournal flash={flash} />}
-        {view === 'leads' && <Leads flash={flash} />}
+        {view === 'leads' && <Leads flash={flash} groups={data.groups} />}
         {view === 'site' && <Achievements flash={flash} />}
       </main>
 
