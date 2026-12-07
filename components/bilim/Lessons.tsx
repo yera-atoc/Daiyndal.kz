@@ -1,5 +1,6 @@
 'use client'
 
+import ReadingCourse from '@/components/ielts/ReadingCourse'
 import { useMemo, useState } from 'react'
 import { lessonsFor, type Lesson } from '@/lib/lessons'
 import { IRREGULAR_HTML, IRREGULAR_VERBS } from '@/lib/lessonIrregular'
@@ -71,7 +72,7 @@ export default function Lessons({
             >
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="text-lg font-semibold">{l.kind === 'game' ? '🎮' : '📘'} {l.title}</span>
+                  <span className="text-lg font-semibold">{l.kind === 'game' ? '🎮' : l.kind === 'ielts-reading' ? '📖' : '📘'} {l.title}</span>
                   <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">{l.level}</span>
                 </div>
                 <div className="mt-0.5 text-sm text-slate-500">{l.subtitle}</div>
@@ -88,6 +89,13 @@ export default function Lessons({
 
 function LessonView({ l, open, onOpen, onBack }: { l: Lesson; open: Exam[]; onOpen: (examId: string, s: Subj) => void; onBack: () => void }) {
   const tests = (l.tests ?? []).map((x) => ({ ...x, e: open.find((e) => e.id.endsWith(x.suffix)) })).filter((x) => x.e && x.e.subjects[0]) as { suffix: string; label: string; e: Exam }[]
+  if (l.kind === 'ielts-reading')
+    return (
+      <div className="mx-auto max-w-2xl">
+        <button onClick={onBack} className="mb-3 text-sm font-semibold text-blue-600">← Сабақтар</button>
+        <ReadingCourse />
+      </div>
+    )
   if (l.kind === 'game')
     return (
       <div className="mx-auto max-w-xl">

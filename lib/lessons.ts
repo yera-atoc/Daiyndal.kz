@@ -6,7 +6,7 @@ export type Lesson = {
   subtitle: string
   level: string
   forGroup: (groupName: string) => boolean
-  kind: 'irregular' | 'game'
+  kind: 'irregular' | 'game' | 'ielts-reading'
   // Сабаққа байланысты тесттер (bt_exams id-і осымен аяқталады), ретімен
   tests?: { suffix: string; label: string }[]
 }
@@ -34,6 +34,15 @@ export const LESSONS: Lesson[] = [
     kind: 'game',
   },
 ]
+
+LESSONS.push({
+  id: 'ielts-reading',
+  title: 'IELTS Reading · толық талдау',
+  subtitle: '12 сабақ: True/False/Not Given, Headings, Matching, Completion… — стратегия, тұзақтар, жаттығу',
+  level: 'B1–C1',
+  forGroup: (n) => /ielts/i.test(n),
+  kind: 'ielts-reading',
+})
 
 export const lessonsFor = (groupName: string) => LESSONS.filter((l) => l.forGroup(groupName))
 export const isLessonTest = (examId: string, groupName: string) => lessonsFor(groupName).some((l) => (l.tests ?? []).some((t) => examId.endsWith(t.suffix)))

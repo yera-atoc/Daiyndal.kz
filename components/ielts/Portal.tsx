@@ -12,6 +12,7 @@ import { SubjectCard } from '@/components/ielts/SubjectView'
 import type { MySubject } from '@/lib/subjectTests'
 import Questions, { BLUE, INK, LINE, MUTED } from '@/components/ielts/Questions'
 import AiTrainer from '@/components/ielts/AiTrainer'
+import ReadingCourse from '@/components/ielts/ReadingCourse'
 import AiFeedback, { TASK_NAMES } from '@/components/ielts/AiFeedback'
 import type { AiResult } from '@/lib/aiGrade'
 import LessonQuizzes from '@/components/ielts/LessonQuizzes'
@@ -52,7 +53,9 @@ export default function Portal({ exam }: { exam: Exam }) {
   const router = useRouter()
   const path = usePathname()
   const aid = useSearchParams().get('a')
-  const aiOpen = useSearchParams().get('ai') === '1' && exam !== 'ubt'
+  const sp = useSearchParams()
+  const aiOpen = sp.get('ai') === '1' && exam !== 'ubt'
+  const readingOpen = sp.get('reading') === '1' && exam === 'ielts'
 
   const [me, setMe] = useState<Me | null | undefined>(undefined)
   const [view, setView] = useState<AttemptView | null>(null)
@@ -140,6 +143,14 @@ export default function Portal({ exam }: { exam: Exam }) {
     )
   }
 
+  if (readingOpen)
+    return (
+      <Shell exam={exam} me={me} onLogout={logout}>
+        <button onClick={() => router.push(path)} className="mb-3 inline-flex items-center gap-1 text-sm font-semibold" style={{ color: BLUE }}>← Кабинет</button>
+        <ReadingCourse />
+      </Shell>
+    )
+
   if (aiOpen)
     return (
       <Shell exam={exam} me={me} onLogout={logout}>
@@ -169,6 +180,16 @@ export default function Portal({ exam }: { exam: Exam }) {
       </section>
 
       {err && <div className="mt-4 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{err}</div>}
+
+      {exam === 'ielts' && (
+        <button onClick={() => router.push(`${path}?reading=1`)} className="mt-4 flex w-full items-center gap-4 rounded-3xl bg-white p-5 text-left ring-1 ring-[#E3E7F0] transition hover:ring-[#0B0F19]">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-indigo-600 text-xl text-white">📖</span>
+          <span className="min-w-0">
+            <span className="block font-semibold">Reading · толық талдау</span>
+            <span className="block text-sm" style={{ color: MUTED }}>12 сабақ: әр сұрақ түрі — стратегия, тұзақтар, жаттығу</span>
+          </span>
+        </button>
+      )}
 
       {exam !== 'ubt' && (
         <button onClick={() => router.push(`${path}?ai=1`)} className="mt-4 flex w-full items-center gap-4 rounded-3xl bg-white p-5 text-left ring-1 ring-[#E3E7F0] transition hover:ring-[#0B0F19]">
