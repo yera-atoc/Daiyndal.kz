@@ -38,12 +38,18 @@ async function anthropic(o: Opts): Promise<string> {
     })
   let r = await call(o.webSearch ? { ...body, tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 4 }] } : body)
   if (!r.ok && r.status === 400 && o.webSearch) r = await call(body) // іздеу қосылмаған болса — іздеусіз
+  if (r.status === 529 || r.status === 503 || r.status === 429) {
+    await new Promise((res) => setTimeout(res, 2000)) // уақытша жүктеме — бір рет қайталаймыз
+    r = await call(o.webSearch ? { ...body, tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 4 }] } : body)
+  }
   if (!r.ok) throw new LlmError(r.status, `Anthropic ${r.status}: ${(await r.text()).slice(0, 300)}`)
   const d = await r.json()
   return (d.content ?? []).filter((b: any) => b.type === 'text').map((b: any) => b.text).join('')
 }
 
 const GEMINI = 'https://generativelanguage.googleapis.com/v1beta'
+const TRANSIENT = new Set([429, 500, 503])
+const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms))
 const geminiResolved = new Map<string, string>() // сұралған модель → кілтпен жұмыс істейтіні (сервер тірі тұрғанда есте сақталады)
 
 /** Кілтке қолжетімді модельдердің ішінен ең жаңа «flash» мәтін моделін таңдау */
@@ -80,6 +86,18 @@ async function gemini(o: Opts): Promise<string> {
     })
   const withTools = o.webSearch ? { ...body, tools: [{ google_search: {} }] } : body
   let r = await call(withTools)
+  // Уақытша жүктеме (503/500) не минуттық шектеу (429): бір рет күтіп қайталаймыз, 503 қайталанса — басқа flash модель
+  if (TRANSIENT.has(r.status)) {
+    await sleep(r.status === 429 ? 2500 : 1500)
+    r = await call(withTools)
+    if ((r.status === 503 || r.status === 500) && !/API_KEY/i.test(await r.clone().text())) {
+      const alt = await pickGeminiModel(key, model)
+      if (alt) {
+        model = alt
+        r = await call(withTools)
+      }
+    }
+  }
   // Модель табылмаса не ескірсе — қолжетімдісін тауып, қайталаймыз
   if (r.status === 404 || (r.status === 400 && /not found|not supported|deprecat/i.test(await r.clone().text()))) {
     const alt = await pickGeminiModel(key, model)
