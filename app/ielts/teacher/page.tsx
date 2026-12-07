@@ -18,6 +18,8 @@ type Data = {
   groups: { id: string; name: string }[]
   access: { test_id: string; student_id: string; attempts_allowed: number; combos?: [string, string][] | null }[]
   attempts: { id: string; test_id: string; student_id: string; status: string; scores: Scores; published: boolean; started_at: string; submitted_at: string | null }[]
+  materials?: { id: string; title: string; url: string | null; created_at: string; teacher_id: string }[]
+  materialAccess?: { material_id: string; student_id: string }[] | null
 }
 
 const band = (b: number | null | undefined) => (typeof b === 'number' ? b.toFixed(1) : '—')
@@ -29,7 +31,7 @@ const STATUS: Record<string, [string, string]> = {
 
 export default function IeltsTeacherPage() {
   const [data, setData] = useState<Data | null>(null)
-  const [view, setView] = useState<{ k: 'list' } | { k: 'edit'; test: any } | { k: 'ubtmeta'; test: any } | { k: 'access'; id: string } | { k: 'grade'; id: string }>({ k: 'list' })
+  const [view, setView] = useState<{ k: 'list' } | { k: 'edit'; test: any } | { k: 'ubtmeta'; test: any } | { k: 'access'; id: string } | { k: 'maccess'; id: string } | { k: 'grade'; id: string }>({ k: 'list' })
   const [err, setErr] = useState('')
   const [at, setAt] = useState<Date | null>(null)
   const [note, setNote] = useState('')
@@ -73,6 +75,7 @@ export default function IeltsTeacherPage() {
   if (view.k === 'ubtmeta') return <Shell data={data}><UbtMeta test={view.test} onClose={(s) => { setView({ k: 'list' }); if (s) load() }} /></Shell>
   if (view.k === 'edit') return <Shell data={data}><Builder initial={view.test} onClose={(s) => { setView({ k: 'list' }); if (s) load() }} /></Shell>
   if (view.k === 'access') return <Shell data={data}><Access data={data} testId={view.id} onBack={() => { setView({ k: 'list' }); load() }} reload={load} /></Shell>
+  if (view.k === 'maccess') return <Shell data={data}><MatAccess data={data} materialId={view.id} onBack={() => { setView({ k: 'list' }); load() }} reload={load} /></Shell>
   if (view.k === 'grade') return <Shell data={data}><Grade id={view.id} onBack={() => { setView({ k: 'list' }); load() }} /></Shell>
 
   const name = (id: string) => data.students.find((s) => s.id === id)?.full_name ?? '—'
@@ -103,6 +106,8 @@ export default function IeltsTeacherPage() {
             </div>
           </section>
         )}
+
+        <MaterialsPanel data={data} onOpen={(id) => setView({ k: 'maccess', id })} />
 
         <div className="mt-6 flex flex-wrap items-center gap-2">
           <h2 className="text-lg font-bold">Тесттер</h2>
@@ -405,6 +410,112 @@ function Access({ data, testId, onBack, reload }: { data: Data; testId: string; 
                 >
                   ↻
                 </button>
+              </div>
+            ))}
+            {!chosen.length && <p className="py-4 text-center text-sm" style={{ color: MUTED }}>Оқушы таңдалмаған</p>}
+          </div>
+        </section>
+      </div>
+    </div>
+  )
+}
+
+// ── Материалдар: жеке оқушыларға ашу ───────────────────
+
+function MaterialsPanel({ data, onOpen }: { data: Data; onOpen: (id: string) => void }) {
+  const [q, setQ] = useState('')
+  const mats = (data.materials ?? []).filter((m) => m.title.toLowerCase().includes(q.toLowerCase()))
+  if (!(data.materials ?? []).length) return null
+  const count = (id: string) => (data.materialAccess ?? []).filter((a) => a.material_id === id).length
+  return (
+    <section className="mt-6 rounded-2xl border bg-white p-5" style={{ borderColor: LINE }}>
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="text-lg font-bold">Материалдар</h2>
+        <span className="text-xs" style={{ color: MUTED }}>Мұғалім кабинетіндегі ағылшын материалдары · оқушы /ielts кабинетінде көреді</span>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Іздеу" className={inp + ' ml-auto w-44'} />
+      </div>
+      {data.materialAccess === null && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Оқушыларға ашу үшін Supabase-те <code>20261207_01_ielts_materials.sql</code> миграциясын бір рет іске қосыңыз.</p>}
+      <div className="mt-3 max-h-[50vh] divide-y overflow-y-auto" style={{ borderColor: LINE }}>
+        {mats.map((m) => (
+          <div key={m.id} className="flex items-center gap-3 py-2">
+            <span className="min-w-0 flex-1 truncate text-sm font-medium">{m.title}</span>
+            <span className="text-xs" style={{ color: count(m.id) ? '#15803D' : MUTED }}>{count(m.id) ? `${count(m.id)} оқушы` : 'жабық'}</span>
+            <button onClick={() => onOpen(m.id)} className="rounded-lg border px-3 py-1.5 text-xs font-semibold" style={{ borderColor: LINE }}>Оқушыларға ашу</button>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function MatAccess({ data, materialId, onBack, reload }: { data: Data; materialId: string; onBack: () => void; reload: () => Promise<void> }) {
+  const mat = (data.materials ?? []).find((m) => m.id === materialId)!
+  const [sel, setSel] = useState<Set<string>>(() => new Set((data.materialAccess ?? []).filter((a) => a.material_id === materialId).map((a) => a.student_id)))
+  const [group, setGroup] = useState('')
+  const [q, setQ] = useState('')
+  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+  const shown = useMemo(() => data.students.filter((s) => (!group || s.group_id === group) && s.full_name.toLowerCase().includes(q.toLowerCase())), [data.students, group, q])
+  const gname = (id: string | null) => data.groups.find((g) => g.id === id)?.name ?? ''
+  const toggle = (id: string) => setSel((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
+  const chosen = data.students.filter((s) => sel.has(s.id))
+  const save = async () => {
+    setBusy(true)
+    setMsg('')
+    try {
+      await tcall({ action: 'set-material-access', materialId, studentIds: Array.from(sel) })
+      await reload()
+      setMsg('Сақталды ✓ Оқушылар /ielts кабинетінде PIN арқылы ашады')
+    } catch (e: any) {
+      setMsg(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const copy = () => {
+    const txt = `${mat.title}\n${location.origin}/ielts\n\n` + chosen.map((s) => `${s.full_name} — PIN ${s.ielts_pin ?? '(сақтағаннан кейін)'}`).join('\n')
+    navigator.clipboard.writeText(txt).then(() => setMsg('Тізім көшірілді ✓'))
+  }
+  if (!mat) return null
+  return (
+    <div className="mx-auto max-w-5xl px-4 py-6">
+      <button onClick={onBack} className="text-sm font-semibold" style={{ color: BLUE }}>← Артқа</button>
+      <h1 className="mt-2 text-xl font-bold">{mat.title} · оқушыларға ашу</h1>
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <section className="rounded-2xl border bg-white p-4" style={{ borderColor: LINE }}>
+          <div className="flex gap-2">
+            <select value={group} onChange={(e) => setGroup(e.target.value)} className={inp}>
+              <option value="">Барлық топтар</option>
+              {data.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+            </select>
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Іздеу" className={inp} />
+          </div>
+          <div className="mt-2 flex gap-3 text-xs">
+            <button onClick={() => setSel((s) => new Set([...Array.from(s), ...shown.map((x) => x.id)]))} style={{ color: BLUE }}>Көрінгендердің бәрін таңдау</button>
+            <button onClick={() => setSel((s) => { const n = new Set(s); shown.forEach((x) => n.delete(x.id)); return n })} style={{ color: MUTED }}>Алып тастау</button>
+          </div>
+          <div className="mt-2 max-h-[55vh] overflow-y-auto">
+            {shown.map((s) => (
+              <label key={s.id} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 hover:bg-slate-50">
+                <input type="checkbox" checked={sel.has(s.id)} onChange={() => toggle(s.id)} className="accent-[#2B6BF3]" />
+                <span className="text-sm">{s.full_name}</span>
+                <span className="ml-auto text-xs" style={{ color: MUTED }}>{gname(s.group_id)}</span>
+              </label>
+            ))}
+          </div>
+        </section>
+        <section className="rounded-2xl border bg-white p-4" style={{ borderColor: LINE }}>
+          <div className="flex items-center gap-3">
+            <h3 className="text-sm font-bold">Таңдалғандар және PIN</h3>
+            <button onClick={copy} className="text-xs font-semibold" style={{ color: BLUE }}>Тізімді көшіру</button>
+            <button disabled={busy} onClick={save} className="ml-auto rounded-lg px-4 py-2 text-sm font-semibold text-white" style={{ background: INK }}>{busy ? '…' : `Сақтау · ${sel.size}`}</button>
+          </div>
+          {msg && <p className="mt-2 text-sm" style={{ color: msg.includes('✓') ? '#15803D' : '#B91C1C' }}>{msg}</p>}
+          <div className="mt-2 max-h-[50vh] divide-y overflow-y-auto">
+            {chosen.map((s) => (
+              <div key={s.id} className="flex items-center gap-2 py-1.5 text-sm">
+                <span className="min-w-0 flex-1 truncate">{s.full_name}</span>
+                <span className="font-mono font-bold tracking-widest">{s.ielts_pin ?? '····'}</span>
               </div>
             ))}
             {!chosen.length && <p className="py-4 text-center text-sm" style={{ color: MUTED }}>Оқушы таңдалмаған</p>}

@@ -42,7 +42,11 @@ export async function GET() {
         })),
       }
     })
-    return NextResponse.json({ student: me, tests: list }, { headers: { 'Cache-Control': 'no-store' } })
+    // Мұғалім ашқан материалдар
+    const { data: macc } = await sb.from('ielts_material_access').select('material_id').eq('student_id', me.id)
+    const mids = (macc ?? []).map((m: any) => m.material_id)
+    const { data: mats } = mids.length ? await sb.from('materials').select('id, title, description, url, created_at').in('id', mids).order('title') : { data: [] as any[] }
+    return NextResponse.json({ student: me, tests: list, materials: mats ?? [] }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (e: any) {
     return NextResponse.json({ error: e.message }, { status: 500 })
   }

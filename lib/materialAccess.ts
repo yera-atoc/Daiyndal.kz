@@ -26,10 +26,16 @@ export async function studentBtGroupId(actor: string): Promise<string | null> {
 /** Файлды ашуға бола ма: файл жабық материалға тиесілі болса — тек сол материал берілген топтың оқушысына */
 export async function canOpenMaterialFile(actor: string, path: string): Promise<boolean> {
   if (actor.startsWith('admin') || actor.startsWith('teacher')) return true
-  const { data, error } = await sb.from('materials').select('bt_group_ids').ilike('url', `%/materials/${path}`)
+  const { data, error } = await sb.from('materials').select('id, bt_group_ids').ilike('url', `%/materials/${path}`)
   if (error) return true // баған жоқ (миграция қосылмаған) — бұрынғы тәртіп
   const priv = (data ?? []).filter(isPrivateMaterial)
   if (!priv.length) return true
-  const g = await studentBtGroupId(actor)
+  // IELTS кабинеті: мұғалім жеке оқушыға ашқан материал
+  const crmId = actor.startsWith('ielts:') ? actor.slice(6) : actor.startsWith('student:') ? actor.slice(8) : null
+  if (crmId) {
+    const { data: acc } = await sb.from('ielts_material_access').select('material_id').eq('student_id', crmId).in('material_id', priv.map((m: any) => m.id))
+    if (acc?.length) return true
+  }
+  const g = await studentBtGroupId(actor.startsWith('ielts:') ? `student:${crmId}` : actor)
   return !!g && priv.some((m: any) => (m.bt_group_ids as string[]).includes(g))
 }

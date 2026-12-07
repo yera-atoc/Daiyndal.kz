@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { fileSrc } from '@/lib/fileUrl'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import Watermark from '@/components/Watermark'
@@ -39,7 +40,8 @@ type MyTest = {
   attempts: Attempt[]
   combos?: [string, string][] | null // ҰБТ: мұғалім рұқсат еткен комбинациялар (бос — бәрі)
 }
-type Me = { student: { id: string; full_name: string }; tests: MyTest[] }
+type Mat = { id: string; title: string; description: string | null; url: string | null }
+type Me = { student: { id: string; full_name: string }; tests: MyTest[]; materials?: Mat[] }
 
 const band = (b: number | null | undefined) => (typeof b === 'number' ? b.toFixed(1) : '—')
 const MON = ['қаң', 'ақп', 'нау', 'сәу', 'мам', 'мау', 'шіл', 'там', 'қыр', 'қаз', 'қар', 'жел']
@@ -204,6 +206,24 @@ export default function Portal({ exam }: { exam: Exam }) {
         )
       })()}
 
+      {exam !== 'ubt' && (me.materials?.length ?? 0) > 0 && (
+        <section className="mt-5">
+          <h2 className="font-display mb-3 text-lg font-semibold">Материалдар · мұғалімнен</h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {me.materials!.map((m) => (
+              <a key={m.id} href={fileSrc(m.url) ?? '#'} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-2xl border bg-white p-4 hover:shadow-sm" style={{ borderColor: LINE }}>
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-xs font-bold text-white" style={{ background: E.accent === INK ? '#2B6BF3' : E.accent }}>PDF</span>
+                <span className="min-w-0">
+                  <span className="block truncate font-semibold">{m.title}</span>
+                  {m.description && <span className="block truncate text-xs" style={{ color: MUTED }}>{m.description}</span>}
+                </span>
+                <span className="ml-auto text-sm font-semibold" style={{ color: '#2B6BF3' }}>Ашу →</span>
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
+
       <LessonQuizzes accent={E.accent === INK ? '#2B6BF3' : E.accent} />
 
       {subjects.length > 0 && (
@@ -221,7 +241,7 @@ export default function Portal({ exam }: { exam: Exam }) {
         ))}
       </div>
 
-      {!tests.length && !subjects.length && (
+      {!tests.length && !subjects.length && !(me.materials?.length) && (
         <div className="mt-5 rounded-3xl border bg-white p-8 text-center" style={{ borderColor: LINE }}>
           <p className="text-lg font-semibold">{E.name} бойынша сізге әлі тест ашылмаған</p>
           <p className="mt-1 text-sm" style={{ color: MUTED }}>Мұғалім тест ашқанда ол осы жерде пайда болады.</p>

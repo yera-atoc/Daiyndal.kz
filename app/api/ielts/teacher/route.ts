@@ -60,8 +60,14 @@ export async function GET(req: NextRequest) {
       ? sb.from('ielts_attempts').select('id, test_id, student_id, status, scores, published, started_at, submitted_at, graded_at').in('test_id', ids).order('started_at', { ascending: false })
       : Promise.resolve({ data: [] }),
   ])
+  // IELTS материалдары: мұғалімнің ағылшын материалдары (әкімшіге — барлық ағылшын) және кімге ашылғаны
+  let mq = sb.from('materials').select('id, title, url, created_at, teacher_id').eq('subject', 'english').order('title')
+  if (!who.admin && who.teacherId) mq = mq.eq('teacher_id', who.teacherId)
+  const [{ data: mats }, macc] = await Promise.all([mq, sb.from('ielts_material_access').select('material_id, student_id')])
   return NextResponse.json({
     me: { admin: who.admin, teacher: teacher.data },
+    materials: mats ?? [],
+    materialAccess: macc.error ? null : macc.data ?? [],
     tests: tests ?? [],
     students: students.data ?? [],
     groups: groups.data ?? [],
@@ -199,6 +205,23 @@ export async function POST(req: NextRequest) {
         )
         if (e2) return bad(e2.message, 500)
         // PIN-і жоқтарға код беру
+        const { data: noPin } = await sb.from('students').select('id').in('id', ids).is('ielts_pin', null)
+        for (const s of noPin ?? []) await sb.from('students').update({ ielts_pin: randomPin() }).eq('id', s.id)
+      }
+      return NextResponse.json({ ok: true })
+    }
+
+    // Материалды оқушыларға ашу (ielts_material_access): тізім толық ауыстырылады
+    if (action === 'set-material-access') {
+      const mid = String(b.materialId ?? '')
+      const { data: m } = await sb.from('materials').select('id, teacher_id').eq('id', mid).maybeSingle()
+      if (!m || (!who.admin && m.teacher_id !== who.teacherId)) return bad('Материал табылмады', 404)
+      const ids: string[] = (Array.isArray(b.studentIds) ? b.studentIds : []).map(String).filter((x: string) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 500)
+      const { error: e1 } = await sb.from('ielts_material_access').delete().eq('material_id', mid)
+      if (e1) return bad(/ielts_material_access/.test(e1.message) ? 'Алдымен Supabase-те 20261207_01_ielts_materials.sql миграциясын іске қосыңыз' : e1.message, 500)
+      if (ids.length) {
+        const { error: e2 } = await sb.from('ielts_material_access').insert(ids.map((id) => ({ material_id: mid, student_id: id })))
+        if (e2) return bad(e2.message, 500)
         const { data: noPin } = await sb.from('students').select('id').in('id', ids).is('ielts_pin', null)
         for (const s of noPin ?? []) await sb.from('students').update({ ielts_pin: randomPin() }).eq('id', s.id)
       }
