@@ -36,12 +36,13 @@ export async function GET() {
       await saveExam(ex).catch(() => null)
       all.push({ ...ex, questions: {} })
     }
-    // Күнделікті сөздіктің тек соңғы 7 күні көрінеді
+    // Күнделікті сөздіктің соңғы 30 күні көрінеді (өткен сөздерді қайталау үшін); кешкі тесттер — 7 күн
     const weekAgo = almatyDay(Date.now() - 6 * 86400000)
+    const monthAgo = almatyDay(Date.now() - 29 * 86400000)
     const drills = all.filter(
       (e) =>
         e.practice &&
-        !(isDailyVocabId(e.id) && e.id.slice(-10) < weekAgo) &&
+        !(isDailyVocabId(e.id) && e.id.slice(-10) < monthAgo) &&
         // Кіші сыныптар тобында ересектердің (A1–A2) күнделікті тесті көрінбейді
         !(vk !== 'std' && /_vocab-day-\d/.test(e.id))
     )
