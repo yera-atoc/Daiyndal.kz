@@ -78,6 +78,8 @@ export type Submission = {
   subject: SubjectId
   answers: string[]
   submitted_at: string
+  // Әр сұраққа жұмсалған уақыт (секунд), негізгі рет бойынша; ескі парақтарда жоқ
+  times?: number[] | null
 }
 
 // Бір оқушының бір айдағы пән баллдары (null — тапсырмаған)

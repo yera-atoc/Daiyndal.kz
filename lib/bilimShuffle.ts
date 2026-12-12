@@ -61,6 +61,13 @@ export function toCanonical(personal: string[], v: Variant): string[] {
   return out
 }
 
+/** Оқушының жеке ретімен жазылған уақыт → негізгі рет */
+export function timesToCanonical(personal: number[], v: Variant): number[] {
+  const out = Array.from({ length: v.order.length }, () => 0)
+  v.order.forEach((orig, p) => (out[orig] = personal[p] ?? 0))
+  return out
+}
+
 /** Негізгі рет → оқушының жеке реті (көрсету үшін) */
 export function toPersonal(canonical: string[], v: Variant): string[] {
   return v.order.map((orig, p) => {
@@ -89,7 +96,7 @@ export function personalizeFor(exam: Exam, subs: Submission[], student: string):
   }
   const out = subs.map((x) => {
     const v = x.student_name === student ? examVariant(exam, x.subject, student) : null
-    return v ? { ...x, answers: toPersonal(x.answers, v) } : x
+    return v ? { ...x, answers: toPersonal(x.answers, v), times: x.times ? v.order.map((orig) => x.times![orig] ?? 0) : x.times } : x
   })
   return { exam: e, subs: out }
 }

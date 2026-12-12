@@ -230,7 +230,13 @@ export async function addSubmission(s: Omit<Submission, 'id' | 'submitted_at'>):
     m.subs.push({ ...s, id: crypto.randomUUID(), submitted_at: new Date().toISOString() })
     return 'ok'
   }
-  const { error } = await (await db()).from('bt_submissions').insert(s)
+  const sb = await db()
+  let { error } = await sb.from('bt_submissions').insert(s)
+  // times бағаны әлі қосылмаса — уақытсыз сақтаймыз (жауап жоғалмасын)
+  if (error && s.times !== undefined && /times/.test(error.message)) {
+    const { times: _t, ...rest } = s
+    ;({ error } = await sb.from('bt_submissions').insert(rest))
+  }
   if (error) {
     if (error.code === '23505') return 'duplicate'
     throw new Error(error.message)

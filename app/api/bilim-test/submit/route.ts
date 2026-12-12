@@ -4,7 +4,7 @@ import { liveSubjects, normAnswer } from '@/lib/bilimTest'
 import { addSubmission, getExam, replaceSubmission, timerPeek } from '@/lib/bilimTestStore'
 import { currentStudent } from '@/lib/bilimTestAuth'
 import { timeExpired } from '@/lib/bilimTimer'
-import { examVariant, toCanonical } from '@/lib/bilimShuffle'
+import { examVariant, timesToCanonical, toCanonical } from '@/lib/bilimShuffle'
 
 export async function POST(req: NextRequest) {
   try {
@@ -40,7 +40,19 @@ export async function POST(req: NextRequest) {
     }
     // Жеке нұсқа: оқушы өз парағының ретімен белгілейді → негізгі ретпен сақталады
     const v = examVariant(exam, cfg.id, me.full_name)
-    const res = await addSubmission({ exam_id: exam.id, student_name: me.full_name, subject: cfg.id, answers: v ? toCanonical(answers, v) : answers })
+    // Әр сұраққа жұмсалған уақыт (секунд): міндетті емес, тексеріп, шектейміз
+    const tr = body?.times
+    const times =
+      Array.isArray(tr) && tr.length === cfg.questions && tr.every((x: unknown) => typeof x === 'number' && Number.isFinite(x))
+        ? (tr as number[]).map((x) => Math.max(0, Math.min(7200, Math.round(x))))
+        : undefined
+    const res = await addSubmission({
+      exam_id: exam.id,
+      student_name: me.full_name,
+      subject: cfg.id,
+      answers: v ? toCanonical(answers, v) : answers,
+      ...(times ? { times: v ? timesToCanonical(times, v) : times } : {}),
+    })
     if (res === 'duplicate') return NextResponse.json({ error: 'Бұл пәнді бұрын тапсырдың' }, { status: 409 })
     return NextResponse.json({ ok: true })
   } catch (e: any) {

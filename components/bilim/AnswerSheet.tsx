@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { LETTERS, isMultiQ, optionsFor } from '@/lib/bilimTest'
 import { fileSrc } from '@/lib/fileUrl'
 import { useProctor } from '@/components/useProctor'
@@ -51,6 +51,12 @@ export default function AnswerSheet({
 
   useEffect(() => store(key, answers), [key, answers])
 
+  // Әр сұраққа жұмсалған уақыт (секунд): экран ортасындағы сұраққа (сұрақтармен режимі)
+  // не соңғы белгіленген сұраққа (жауап парағы режимі) бет ашық тұрғанда әр секунд қосылады
+  const tkey = key + ':t'
+  const times = useRef<number[]>(Array.from({ length: subject.questions }, (_, i) => load<number[]>(tkey, [])[i] ?? 0))
+  const active = useRef(0)
+
   // Сұрақтар сайтта болса — мәтінімен көрсетеміз (жеке нұсқада оқушының өз ретімен)
   type Q = { text: string; image: string; passage: string; options: string[] }
   const [qs, setQs] = useState<Q[] | null>(null)
@@ -80,6 +86,25 @@ export default function AnswerSheet({
   const left = endAt === null ? null : Math.max(0, Math.ceil((endAt - now) / 1000))
   const timeUp = left === 0
 
+  useEffect(() => {
+    const t = setInterval(() => {
+      if (document.visibilityState !== 'visible' || timeUp) return
+      const i = active.current
+      if (i >= 0 && i < times.current.length) times.current[i] += 1
+      if (Math.round(Date.now() / 1000) % 5 === 0) store(tkey, times.current)
+    }, 1000)
+    return () => clearInterval(t)
+  }, [tkey, timeUp])
+  useEffect(() => {
+    if (!withText) return
+    const io = new IntersectionObserver(
+      (es) => es.forEach((e) => e.isIntersecting && (active.current = Number((e.target as HTMLElement).dataset.q))),
+      { rootMargin: '-45% 0px -45% 0px' }
+    )
+    document.querySelectorAll('[data-q]').forEach((el) => io.observe(el))
+    return () => io.disconnect()
+  }, [withText, qs])
+
   const lettersFor = (i: number) => LETTERS.slice(0, optionsFor(subject, i))
   const isOn = (a: string, l: string) => a.includes(l) // бір жауапта a === l, көп жауапта әріп жиынында бар
   const filled = answers.filter(Boolean).length
@@ -87,6 +112,7 @@ export default function AnswerSheet({
 
   const pick = (i: number, l: string) => {
     if (timeUp) return
+    active.current = i
     pr.mark(i)
     setAnswers((prev) =>
       prev.map((a, j) => {
@@ -109,11 +135,12 @@ export default function AnswerSheet({
       const r = await fetch('/api/bilim-test/submit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ examId: exam.id, subject: subject.id, answers }),
+        body: JSON.stringify({ examId: exam.id, subject: subject.id, answers, times: times.current }),
       })
       const j = await r.json()
       if (!r.ok) throw new Error(j.error)
       store(key, null)
+      store(tkey, null)
       pr.report()
       onSubmitted()
     } catch (e: any) {
@@ -179,7 +206,7 @@ export default function AnswerSheet({
           {answers.map((a, i) => {
             const q = qs![i]
             return (
-              <li key={i} className="rounded-2xl border border-slate-200 bg-white p-4">
+              <li key={i} data-q={i} className="rounded-2xl border border-slate-200 bg-white p-4">
                 {q?.passage && <div className="mb-3 whitespace-pre-line rounded-xl bg-slate-50 p-3 text-sm leading-relaxed text-slate-700">{q.passage}</div>}
                 <div className="flex gap-2.5">
                   <span className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-bold ${a ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-500'}`}>{i + 1}</span>

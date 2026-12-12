@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import ReportPages, { type ReportNote } from '@/components/bilim/ReportPages'
+import NisReport from '@/components/bilim/NisReport'
 import type { HistPoint } from '@/lib/bilimTestForecast'
 import PdfBar from '@/components/bilim/PdfBar'
 import PrintStyles from '@/components/bilim/PrintStyles'
@@ -54,6 +55,13 @@ function Reports() {
   const subs = data.submissions.filter((s) => roster.includes(s.student_name))
   const rk = ranking(exam, subs)
   const names = only ? [only] : roster.filter((n) => subs.some((s) => s.student_name === n))
+  // НЗМ (NIS форматындағы 6 пән): NIS «жеке есебі» сияқты талдау; ?format=old — бұрынғы есеп
+  const nis = sp.get('format') !== 'old' && ['math', 'quant', 'science'].every((id) => exam.subjects.some((s) => s.id === id))
+  const totals = Object.values(rk.scores ?? {})
+    .map((row) => Object.values(row).reduce<number | null>((a, v) => (typeof v === 'number' ? (a ?? 0) + v : a), null))
+    .filter((x): x is number => x !== null)
+  const cohortMin = totals.length ? Math.min(...totals) : 0
+  const cohortMax = totals.length ? Math.max(...totals) : 0
 
   return (
     <>
@@ -69,6 +77,18 @@ function Reports() {
         {names.map((n) => {
           // Жеке нұсқа болса — оқушының өз парағындағы нөмірлермен
           const mine = personalizeFor(exam, subs.filter((s) => s.student_name === n), n)
+          if (nis)
+            return (
+              <NisReport
+                key={n}
+                exam={mine.exam}
+                student={n}
+                groupName={data.group?.name ?? ''}
+                subs={mine.subs.filter((s) => s.student_name === n)}
+                cohort={{ min: cohortMin, max: cohortMax, place: rk.place[n] ?? null, of: rk.of }}
+                notes={notes.filter((x) => x.student_id === data.students.find((s) => s.full_name === n)?.id)}
+              />
+            )
           return (
           <ReportPages
             key={n}
