@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { LETTERS, isMultiQ, optionsFor } from '@/lib/bilimTest'
 import { fileSrc } from '@/lib/fileUrl'
 import { useProctor } from '@/components/useProctor'
+import QuestionText from '@/components/bilim/QuestionText'
 
 export type SheetSubject = { id: string; name: string; questions: number; options: number; minutes?: number; penalty?: number; per?: number; multiFrom?: number }
 
@@ -211,7 +212,7 @@ export default function AnswerSheet({
                 <div className="flex gap-2.5">
                   <span className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-bold ${a ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-500'}`}>{i + 1}</span>
                   <div className="min-w-0 flex-1">
-                    {q?.text && <p className="whitespace-pre-line font-semibold leading-snug">{q.text}</p>}
+                    {q?.text && <QuestionText text={q.text} />}
                     {q?.image && <img src={fileSrc(q.image)} alt="" onClick={() => setZoom(fileSrc(q.image!))} className="mt-2 h-auto max-w-full cursor-zoom-in rounded-lg border border-slate-200" />}
                   </div>
                 </div>
