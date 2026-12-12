@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 // NIS байқау тестілеуінің «Жеке есебі» форматындағы талдау (НЗМ топтары).
 // Беттер: мұқаба → бөлімдер бойынша нәтиже → тест құрылымы → әр пән (балл, қайталау тақырыптары,
 // әр тапсырмаға жұмсалған уақыт) → қорытынды.
@@ -22,6 +23,12 @@ export type NisReportInput = {
   subs: Submission[]
   cohort: { min: number; max: number; place: number | null; of: number }
   notes?: { teacher_name: string; subject: string | null; text: string }[]
+}
+
+function chunks(n: number, per: number): [number, number][] {
+  const k = Math.max(1, Math.ceil(n / per))
+  const size = Math.ceil(n / k)
+  return Array.from({ length: k }, (_, i) => [i * size, Math.min(n, (i + 1) * size)] as [number, number])
 }
 
 export function level(p: number) {
@@ -245,7 +252,8 @@ export default function NisReport({ exam, student, groupName, subs, cohort, note
         const rowH = Math.min(4.6, 170 / s.questions)
         const lv = level(pct)
         return (
-          <Page key={s.id} student={student} title={exam.title}>
+          <Fragment key={s.id}>
+          <Page student={student} title={exam.title}>
             <H sub={`${s.questions} тапсырма · максималды балл — ${s.max}`}>{nm(s)}</H>
             <div className="mt-[4mm] flex items-center gap-[5mm] rounded-[3mm] border border-slate-200 p-[4mm]">
               <div className="w-[24mm] text-center">
@@ -327,6 +335,42 @@ export default function NisReport({ exam, student, groupName, subs, cohort, note
               </div>
             )}
           </Page>
+          {sub && chunks(s.questions, 34).map(([from, to], pi) => (
+            <Page key={`${s.id}-t${pi}`} student={student} title={exam.title}>
+              <H sub={pi ? `жалғасы · ${from + 1}–${to} тапсырмалар` : 'әр тапсырманың тақырыбы, жауабы және уақыты'}>{nm(s)} · тапсырмалар талдауы</H>
+              <table className="mt-[4mm] w-full border-collapse text-[8pt]">
+                <thead>
+                  <tr className="text-left text-[7pt] uppercase tracking-wide text-white" style={{ background: BLUE }}>
+                    <th className="w-[9mm] px-[1.5mm] py-[1.5mm]">№</th>
+                    <th className="px-[1.5mm]">Тақырып</th>
+                    <th className="w-[15mm] px-[1.5mm] text-center">Жауабы</th>
+                    <th className="w-[15mm] px-[1.5mm] text-center">Дұрысы</th>
+                    <th className="w-[17mm] px-[1.5mm] text-center">Нәтиже</th>
+                    <th className="w-[13mm] px-[1.5mm] text-right">Уақыт</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Array.from({ length: to - from }, (_, j) => {
+                    const i = from + j
+                    const a = sub.answers[i]
+                    const ok = !!a && a === key[i]
+                    const c = !a ? '#94A3B8' : ok ? '#16A34A' : '#DC2626'
+                    return (
+                      <tr key={i} className="border-b border-slate-100 even:bg-slate-50">
+                        <td className="px-[1.5mm] py-[1.1mm] font-semibold text-slate-500">{i + 1}</td>
+                        <td className="px-[1.5mm]">{exam.questions[s.id]?.[i]?.topic || '—'}</td>
+                        <td className="px-[1.5mm] text-center font-bold">{a || '—'}</td>
+                        <td className="px-[1.5mm] text-center font-bold text-slate-500">{key[i] ?? '—'}</td>
+                        <td className="px-[1.5mm] text-center font-bold" style={{ color: c }}>{!a ? 'бос' : ok ? 'дұрыс' : 'қате'}</td>
+                        <td className="px-[1.5mm] text-right tabular-nums text-slate-600">{times ? mmss(times[i] ?? 0) : '—'}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </Page>
+          ))}
+          </Fragment>
         )
       })}
 
