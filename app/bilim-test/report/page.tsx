@@ -4,9 +4,21 @@ import { Suspense, useEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import PdfBar from '@/components/bilim/PdfBar'
 import ReportPages from '@/components/bilim/ReportPages'
+import NisReport from '@/components/bilim/NisReport'
 import PrintStyles from '@/components/bilim/PrintStyles'
 import type { StudentResult } from '@/lib/bilimTestResults'
 import type { ReportNote } from '@/components/bilim/ReportPages'
+
+// НЗМ (NIS форматындағы 6 пән) — админдегідей NIS «жеке есебі»; ?format=old — бұрынғы есеп
+function isNis(d: StudentResult) {
+  if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('format') === 'old') return false
+  return ['math', 'quant', 'science'].every((id) => d.exam.subjects.some((s) => s.id === id))
+}
+
+function cohortOf(d: StudentResult) {
+  const totals = d.table.map((r) => r.total).filter((x): x is number => typeof x === 'number')
+  return { min: totals.length ? Math.min(...totals) : 0, max: totals.length ? Math.max(...totals) : 0, place: d.rank?.place ?? null, of: d.rank?.of ?? totals.length }
+}
 
 function Report() {
   const examId = useSearchParams().get('exam') ?? ''
@@ -34,7 +46,18 @@ function Report() {
       {!data && !err && <p className="p-10 text-center text-slate-400">Жүктелуде…</p>}
       {data && (
         <div className="bt-pages space-y-8 py-6">
-          <ReportPages history={data.history} exam={data.exam} student={data.student} subs={data.subs} prev={data.prev} rank={data.rank} groupName={data.groupName} notes={data.notes} />
+          {isNis(data) ? (
+            <NisReport
+              exam={data.exam}
+              student={data.student}
+              groupName={data.groupName}
+              subs={data.subs.filter((x) => x.student_name === data.student)}
+              cohort={cohortOf(data)}
+              notes={data.notes}
+            />
+          ) : (
+            <ReportPages history={data.history} exam={data.exam} student={data.student} subs={data.subs} prev={data.prev} rank={data.rank} groupName={data.groupName} notes={data.notes} />
+          )}
         </div>
       )}
     </>
