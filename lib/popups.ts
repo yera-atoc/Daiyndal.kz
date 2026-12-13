@@ -8,6 +8,8 @@ export const POPUPS: Popup[] = [
   { student: 'Аманжол Мұхаммад Иса', exam: 'nzm_w-2026-12-13', before: 'science', text: 'Adminka?' },
   { student: 'Мұрат Бекназар', exam: 'nzm_w-2026-12-13', after: 'quant', text: 'Adminka?' },
   { student: 'Мұрат Бекназар', exam: 'nzm_w-2026-12-13', before: 'science', text: 'Adminka?' },
+  { student: 'Боранқұл Нұрперзент', exam: 'nzm_w-2026-12-13', after: 'quant', text: 'Adminka?' },
+  { student: 'Боранқұл Нұрперзент', exam: 'nzm_w-2026-12-13', before: 'science', text: 'Adminka?' },
 ]
 
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ')
