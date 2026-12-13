@@ -6,6 +6,7 @@ import { QuestBoard, useQuests } from '@/components/planner/Quests'
 import { plannerEnabled } from '@/lib/planner'
 import { lessonsFor, isLessonTest } from '@/lib/lessons'
 import { useCallback, useEffect, useState } from 'react'
+import { popupFor } from '@/lib/popups'
 import AnswerSheet, { type SheetSubject } from '@/components/bilim/AnswerSheet'
 import {
   examMax,
@@ -257,6 +258,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
   const [done, setDone] = useState<string | null>(null)
   const [drill, setDrill] = useState<{ examId: string; subjectId: string } | null>(null)
   const [daily, setDaily] = useState(false)
+  const [popup, setPopup] = useState<string | null>(null)
   const dq = useDaily(!!dailyTrack(me.group.id, me.group.name))
   const nish = isNishGroup(me.group.id, me.group.name)
   const coach = coachAllowed(me.group.id, me.group.name)
@@ -280,6 +282,14 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
   return (
     <>
       <Watermark name={me.student.name} />
+      {popup && (
+        <div className="fixed inset-0 z-[100] grid place-items-center bg-slate-900/60 p-6">
+          <div className="w-full max-w-xs rounded-3xl bg-white p-6 text-center shadow-2xl">
+            <div className="text-3xl font-extrabold">{popup}</div>
+            <button onClick={() => setPopup(null)} className="mt-5 w-full rounded-2xl bg-blue-600 py-3 font-bold text-white">ОК</button>
+          </div>
+        </div>
+      )}
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-2.5">
           <Logo />
@@ -356,6 +366,8 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
               onBack={() => setSheet(null)}
               onSubmitted={async () => {
                 const id = sheet.examId
+                const pp = popupFor(me.student.name, id, sheet.subject.id)
+                if (pp) setPopup(pp.text)
                 setDone(sheet.subject.name)
                 setSheet(null)
                 await refresh()

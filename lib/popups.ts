@@ -1,0 +1,12 @@
+// Белгілі бір оқушыға пәнді тапсырғаннан кейін бір рет шығатын хабар (админ тапсырысы бойынша)
+export type Popup = { student: string; exam: string; after: string; text: string }
+
+export const POPUPS: Popup[] = [
+  { student: 'Сауытбек Әмір', exam: 'nzm_w-2026-12-13', after: 'quant', text: 'Adminka?' },
+]
+
+const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ')
+
+export function popupFor(student: string, exam: string, subject: string): Popup | null {
+  return POPUPS.find((p) => norm(p.student) === norm(student) && p.exam === exam && p.after === subject) ?? null
+}
