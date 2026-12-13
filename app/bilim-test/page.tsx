@@ -6,7 +6,7 @@ import { QuestBoard, useQuests } from '@/components/planner/Quests'
 import { plannerEnabled } from '@/lib/planner'
 import { lessonsFor, isLessonTest } from '@/lib/lessons'
 import { useCallback, useEffect, useState } from 'react'
-import { popupFor } from '@/lib/popups'
+import { popupBefore, popupFor } from '@/lib/popups'
 import AnswerSheet, { type SheetSubject } from '@/components/bilim/AnswerSheet'
 import {
   examMax,
@@ -259,6 +259,13 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
   const [drill, setDrill] = useState<{ examId: string; subjectId: string } | null>(null)
   const [daily, setDaily] = useState(false)
   const [popup, setPopup] = useState<string | null>(null)
+  // Пәнді бастар алдында шығатын хабар
+  const opening = gate ?? sheet
+  useEffect(() => {
+    if (!opening) return
+    const pp = popupBefore(me.student.name, opening.examId, opening.subject.id)
+    if (pp) setPopup(pp.text)
+  }, [opening?.examId, opening?.subject.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const dq = useDaily(!!dailyTrack(me.group.id, me.group.name))
   const nish = isNishGroup(me.group.id, me.group.name)
   const coach = coachAllowed(me.group.id, me.group.name)
