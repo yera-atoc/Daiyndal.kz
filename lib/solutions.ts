@@ -1,14 +1,16 @@
-// Сұрақтың видео-түсіндірмесі (Reels сияқты қысқа анимация): сценарий пішімі, ИИ-ге сұрау және тексеру.
-// Сценарий бір рет жасалып, bt_solutions кестесінде сақталады — барлық оқушыға бірдей.
+// Сұрақтың Сократ әдісімен мәтіндік түсіндірмесі: оқушыға жетелеуші сұрақтар қойып, жауапқа өзі жеткіземіз.
+// Бір рет жасалып, bt_solutions кестесінде сақталады — барлық оқушыға бірдей.
 
-export type SolStep = { line: string; say: string }
+export const SOL_VERSION = 2
+export type SolStep = { line: string; say: string } // line — жетелеуші сұрақ, say — оның жауабы
 export type Solution = {
+  v?: number
   topic: string
-  key: string[] // шарттағы маңызды сөздер (астын сызамыз)
-  steps: SolStep[] // 2–6 қадам; жолда [[...]] — түрлі түспен ерекшеленетін сан/сөз
-  answer: string // дұрыс жауаптың мәні
+  key: string[]
+  steps: SolStep[] // 2–6 сұрақ-жауап
+  answer: string // қорытынды: дұрыс жауапқа қалай жеттік
   traps: Record<string, string> // қате нұсқа → неге қате (қысқа)
-  tip?: string // лайфхак / есте сақта
+  tip?: string // есте сақта
 }
 
 export type SolInput = {
@@ -29,11 +31,11 @@ export function solutionPrompt(q: SolInput): string {
   const lang = LANG[q.kind] ?? 'қазақ'
   const kindHint =
     q.kind === 'quant'
-      ? 'Бұл «Сандық сипаттама»: A бағанындағы шама мен B бағанындағы шаманы салыстыру. Нұсқалар: A үлкен / B үлкен / тең / анықтау мүмкін емес. Екі шаманы есептеп, салыстыр.'
+      ? 'Бұл «Сандық сипаттама»: A бағанындағы шама мен B бағанындағы шаманы салыстыру (A үлкен / B үлкен / тең / анықтау мүмкін емес).'
       : ['kazakh', 'russian', 'english'].includes(q.kind)
-        ? 'Бұл мәтінмен жұмыс. Қадамдарда мәтіннен дәлел сөйлемді қысқа келтір (тырнақшада, 12 сөзден аспасын), сосын неге сол нұсқа дұрыс екенін көрсет.'
-        : 'Есептің шешімін қысқа, түсінікті қадамдармен көрсет.'
-  return `НЗМ 6-сынып дайындық тестінің ${q.n}-сұрағына қысқа видео-түсіндірменің сценарийін жаз (Reels сияқты, әр қадам — экранда бір жол).
+        ? 'Бұл мәтінмен жұмыс. Сұрақтарың оқушыны мәтіннен дәлел сөйлемді табуға жетелесін (дәйексөз 12 сөзден аспасын).'
+        : 'Бұл есеп.'
+  return `НЗМ 6-сынып дайындық тестінің ${q.n}-сұрағын СОКРАТ ӘДІСІМЕН түсіндір: дайын шешімді бірден айтпа, оқушыға ретімен жетелеуші сұрақтар қой, әр сұрақтың астында қысқа жауабы болсын. Соңғы сұрақ дұрыс жауапқа алып келсін.
 ${kindHint}
 ${q.passage ? `\nМӘТІН:\n${q.passage.slice(0, 3500)}\n` : ''}
 СҰРАҚ: ${q.text}
@@ -42,16 +44,16 @@ ${opts}
 ДҰРЫС ЖАУАП: ${q.correct}${q.topic ? `\nТАҚЫРЫП: ${q.topic}` : ''}
 
 Талаптар:
-- Түсіндірме тілі: ${lang} тілі (6-сынып оқушысына түсінікті, қысқа). ${q.kind === 'english' ? 'Мәтіннен алынған дәйексөз ағылшынша қалсын.' : ''}
-- "steps": 2–6 қадам. "line" — экрандағы формула не қысқа жол (40 таңбаға дейін), маңызды сан/сөзді [[...]] ішіне ал. "say" — дауыстап айтатын түсіндірме (90 таңбаға дейін).
+- Тілі: ${lang} тілі, 6-сынып оқушысына түсінікті, қысқа. ${q.kind === 'english' ? 'Мәтіннен дәйексөз ағылшынша қалсын.' : ''}
+- "steps": 3–5 қадам. "line" — оқушыға қойылатын жетелеуші сұрақ (90 таңбаға дейін). "say" — сол сұрақтың жауабы, есептеуімен (140 таңбаға дейін).
 - Соңғы қадам дұрыс жауапқа (${q.correct}) әкелуі МІНДЕТТІ. Жауапты өзгертпе.
-- "key": шарттағы 2–4 маңызды сөз/сан, сұрақ мәтінінде дәл солай кездесетін.
-- "traps": әр қате нұсқа үшін (${letters.filter((l) => l !== q.correct).join(', ')}) — оқушы оны неге таңдауы мүмкін және неге қате (70 таңбаға дейін).
-- "tip": бір сөйлем лайфхак.
-- Математикада × орнына ·, бөлшек a/b, дәреже ², ³ қолдан.
+- "answer": бір сөйлем қорытынды — неге ${q.correct} дұрыс.
+- "traps": әр қате нұсқа үшін (${letters.filter((l) => l !== q.correct).join(', ')}) — оқушы оны неге таңдауы мүмкін және неге қате (90 таңбаға дейін).
+- "tip": есте сақтайтын бір ереже.
+- Математикада × орнына ·, бөлшек a/b, дәреже ², ³.
 
-Тек JSON қайтар, басқа мәтінсіз:
-{"topic":"...","key":["..."],"steps":[{"line":"...","say":"..."}],"answer":"...","traps":{"B":"..."},"tip":"..."}`
+Тек JSON қайтар:
+{"topic":"...","steps":[{"line":"...?","say":"..."}],"answer":"...","traps":{"B":"..."},"tip":"..."}`
 }
 
 const clip = (v: unknown, n: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n)
@@ -67,36 +69,22 @@ export function parseSolution(raw: string, q: Pick<SolInput, 'options' | 'correc
     return null
   }
   const steps: SolStep[] = (Array.isArray(j.steps) ? j.steps : [])
-    .map((s: any) => ({ line: clip(s?.line, 80), say: clip(s?.say, 160) }))
+    .map((s: any) => ({ line: clip(s?.line, 140), say: clip(s?.say, 260) }))
     .filter((s: SolStep) => s.line || s.say)
     .slice(0, 7)
   if (steps.length < 1) return null
   const letters = 'ABCDE'.slice(0, q.options.length).split('')
   const traps: Record<string, string> = {}
-  for (const l of letters) if (l !== q.correct && j.traps?.[l]) traps[l] = clip(j.traps[l], 140)
+  for (const l of letters) if (l !== q.correct && j.traps?.[l]) traps[l] = clip(j.traps[l], 180)
   const key = (Array.isArray(j.key) ? j.key : []).map((k: any) => clip(k, 40)).filter((k: string) => k && q.text.includes(k)).slice(0, 4)
   const idx = letters.indexOf(q.correct)
   return {
+    v: SOL_VERSION,
     topic: clip(j.topic, 50),
     key,
     steps,
-    answer: clip(j.answer, 60) || (idx >= 0 ? q.options[idx] : ''),
+    answer: clip(j.answer, 240) || (idx >= 0 ? q.options[idx] : ''),
     traps,
     tip: clip(j.tip, 140) || undefined,
   }
-}
-
-/** «[[38]] = 2 · 19» → бөліктер: ерекшеленген / қалыпты */
-export function splitMarks(s: string): { t: string; hot: boolean }[] {
-  const out: { t: string; hot: boolean }[] = []
-  const re = /\[\[(.+?)\]\]/g
-  let last = 0
-  let m: RegExpExecArray | null
-  while ((m = re.exec(s))) {
-    if (m.index > last) out.push({ t: s.slice(last, m.index), hot: false })
-    out.push({ t: m[1], hot: true })
-    last = m.index + m[0].length
-  }
-  if (last < s.length) out.push({ t: s.slice(last), hot: false })
-  return out
 }

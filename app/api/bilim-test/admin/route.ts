@@ -90,7 +90,7 @@ export async function GET(req: NextRequest) {
           cells.push({ name: sub.student_name, exam: e.id, score: g.score, max: cfg.max, correct: g.correct, questions: cfg.questions, at: sub.submitted_at ?? null })
         }
       }
-      const sol = await supabaseAdmin.from('bt_solutions').select('exam_id').in('exam_id', prep.map((e) => e.id))
+      const sol = await supabaseAdmin.from('bt_solutions').select('exam_id').in('exam_id', prep.map((e) => e.id)).eq('data->>v', '2')
       const total = prep.reduce((p, e) => p + e.subjects.reduce((q, s) => q + s.questions, 0), 0)
       return NextResponse.json({ prep: { exams: prep.map((e) => ({ id: e.id, title: e.title })), students: students.map((s) => s.full_name), cells, solutions: { ready: sol.error ? null : sol.data.length, total } } })
     }
@@ -281,12 +281,12 @@ export async function POST(req: NextRequest) {
     }
     // Сынақтың барлық нәтижесін өшіру (қайтарылмайды): тек b.confirm === true болғанда
     // ── НЗМ апталық тест: кілті бар JSON-нан 6 пәнді (таймерімен) жасайды немесе кілтін жаңартады
-    // Видео-түсіндірмелерді алдын ала дайындау: бір шақыруда ~45 сек ішінде келесі дайын еместерді жасайды
+    // Сократ әдісімен түсіндірмелерді алдын ала дайындау: бір шақыруда ~45 сек ішінде келесі дайын еместерді жасайды
     if (action === 'gen-solutions') {
       const { makeSolution } = await import('@/lib/solutionServer')
       const gid = String(b.group ?? '')
       const prep = (await listExams(gid, 'only')).filter((e) => /_prep-[a-z]+-v\d+$/.test(e.id)).sort((x, y) => x.id.localeCompare(y.id))
-      const have = await supabaseAdmin.from('bt_solutions').select('exam_id, subject, n').in('exam_id', prep.map((e) => e.id))
+      const have = await supabaseAdmin.from('bt_solutions').select('exam_id, subject, n').in('exam_id', prep.map((e) => e.id)).eq('data->>v', '2')
       if (have.error) return bad('bt_solutions кестесі жоқ: алдымен SQL-ді іске қосыңыз', 400)
       const done = new Set((have.data ?? []).map((r: any) => `${r.exam_id}|${r.subject}|${r.n}`))
       const todo: [string, string, number][] = []

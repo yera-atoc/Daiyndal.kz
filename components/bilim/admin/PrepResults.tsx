@@ -135,7 +135,7 @@ export default function PrepResults({ group, onOpenExam }: { group: string; onOp
   )
 }
 
-// Видео-түсіндірмелерді алдын ала дайындау: оқушы басқанда бірден ашылсын
+// Сократ әдісімен түсіндірмелерді алдын ала дайындау: оқушыда бірден көрінсін
 function SolutionsCard({ group, init }: { group: string; init: { ready: number | null; total: number } }) {
   const [ready, setReady] = useState(init.ready)
   const [run, setRun] = useState(false)
@@ -159,14 +159,14 @@ function SolutionsCard({ group, init }: { group: string; init: { ready: number |
       setRun(false)
     }
   }
-  if (ready === null) return <p className="rounded-2xl border bg-amber-50 p-3 text-sm text-amber-800" style={{ borderColor: '#FDE68A' }}>Видео-түсіндірмелер сақталуы үшін bt_solutions кестесінің SQL-ін іске қосыңыз.</p>
+  if (ready === null) return <p className="rounded-2xl border bg-amber-50 p-3 text-sm text-amber-800" style={{ borderColor: '#FDE68A' }}>Түсіндірмелер сақталуы үшін bt_solutions кестесінің SQL-ін іске қосыңыз.</p>
   const p = init.total ? Math.round((ready / init.total) * 100) : 0
   return (
     <div className="rounded-2xl border bg-white p-4" style={{ borderColor: BRAND.line }}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="font-semibold">▶ Видео-түсіндірмелер</div>
-          <div className="text-sm" style={{ color: BRAND.muted }}>{ready} / {init.total} сұрақ дайын · оқушы басқанда бірден ашылады</div>
+          <div className="font-semibold">🤔 Сократ әдісімен түсіндірмелер</div>
+          <div className="text-sm" style={{ color: BRAND.muted }}>{ready} / {init.total} сұрақ дайын · оқушыда бірден көрінеді</div>
         </div>
         {ready < init.total && (
           <button onClick={() => (run ? (stop.current = true) : start())} className="rounded-xl px-4 py-2 text-sm font-semibold text-white" style={{ background: run ? BRAND.muted : BRAND.ink }}>

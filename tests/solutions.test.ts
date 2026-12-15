@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { parseSolution, solutionPrompt, splitMarks } from '@/lib/solutions'
+import { SOL_VERSION, parseSolution, solutionPrompt } from '@/lib/solutions'
 
 const q = { text: '|x – 2| = 5 теңдеуінің түбірлерінің көбейтіндісі неге тең?', options: ['–21', '–10', '10', '21'], correct: 'A' }
 
@@ -13,12 +13,14 @@ test('сценарийді тазалап алады, дұрыс нұсқаны�
   expect(parseSolution('{"steps":[]}', q)).toBeNull()
 })
 
-test('[[...]] белгілері бөлінеді', () => {
-  expect(splitMarks('n ≥ [[38]] ок')).toEqual([{ t: 'n ≥ ', hot: false }, { t: '38', hot: true }, { t: ' ок', hot: false }])
+test('нұсқасы белгіленеді (ескі видео пішімі қайта жасалады)', () => {
+  const s = parseSolution('{"steps":[{"line":"Модуль деген не?","say":"Қашықтық"}]}', q)!
+  expect(s.v).toBe(SOL_VERSION)
 })
 
 test('промптта дұрыс жауап пен мәтін бар', () => {
   const p = solutionPrompt({ kind: 'kazakh', n: 3, ...q, passage: 'Мәтін осында' })
   expect(p).toContain('ДҰРЫС ЖАУАП: A')
+  expect(p).toContain('СОКРАТ')
   expect(p).toContain('Мәтін осында')
 })

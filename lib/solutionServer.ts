@@ -2,13 +2,14 @@
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
 import { askLLM, provider } from '@/lib/llm'
 import { logServerError } from '@/lib/serverLog'
-import { parseSolution, solutionPrompt, type Solution } from '@/lib/solutions'
+import { SOL_VERSION, parseSolution, solutionPrompt, type Solution } from '@/lib/solutions'
 import { prepKind } from '@/lib/prepTopics'
 import type { Exam } from '@/lib/bilimTest'
 
 export async function cachedSolution(examId: string, subject: string, n: number): Promise<Solution | null> {
   const r = await supabaseAdmin.from('bt_solutions').select('data').eq('exam_id', examId).eq('subject', subject).eq('n', n).maybeSingle()
-  return !r.error && r.data?.data ? (r.data.data as Solution) : null
+  // Ескі (видео) пішімдегілер есепке алынбайды — Сократ пішімінде қайта жасалады
+  return !r.error && r.data?.data && (r.data.data as Solution).v === SOL_VERSION ? (r.data.data as Solution) : null
 }
 
 const withTimeout = <T,>(p: Promise<T>, ms: number) =>
@@ -30,7 +31,7 @@ export async function makeSolution(exam: Exam, subject: string, n: number, timeo
   try {
     const raw = await withTimeout(
       askLLM({
-        system: ['Сен — НЗМ-ге дайындайтын тәжірибелі мұғалімсің. Қысқа, нақты, қатесіз түсіндіресің. Берілген дұрыс жауапты ешқашан өзгертпейсің. Тек JSON қайтарасың.'],
+        system: ['Сен — НЗМ-ге дайындайтын тәжірибелі мұғалімсің, Сократ әдісімен сұрақ қойып түсіндіресің. Қысқа, нақты, қатесіз. Берілген дұрыс жауапты ешқашан өзгертпейсің. Тек JSON қайтарасың.'],
         messages: [{ role: 'user', content: solutionPrompt(input) }],
         maxTokens: 1200,
         json: true,

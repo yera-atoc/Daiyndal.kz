@@ -1,8 +1,7 @@
 'use client'
-import SolutionReel from '@/components/bilim/SolutionReel'
 import type { Solution } from '@/lib/solutions'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { LETTERS, gradeSubject, topicStats, weakTopics, type Question } from '@/lib/bilimTest'
 import { fileSrc } from '@/lib/fileUrl'
 import { useProctor } from '@/components/useProctor'
@@ -232,8 +231,7 @@ function Review({ data, onRetake }: { data: Data; onRetake: () => void }) {
   const kind = prepKind(exam.id)
   const { answers, key } = data.review!
   const [onlyWrong, setOnlyWrong] = useState(false)
-  const [reel, setReel] = useState<number | null>(null)
-  // Қате сұрақтардың видео-түсіндірмесін алдын ала дайындап қоямыз — басқанда бірден ашылсын
+  // Қате сұрақтардың түсіндірмесін алдын ала дайындап қоямыз
   useEffect(() => {
     if (!kind) return
     // Тек алғашқы 3 қатесі, бірінен соң бірі — ИИ шектеуіне тимейік
@@ -334,32 +332,14 @@ function Review({ data, onRetake }: { data: Data; onRetake: () => void }) {
                     )
                   })}
                 </div>
-                {kind && q.text && (q.options?.length ?? 0) > 0 && (
-                  <button
-                    onClick={() => setReel(i)}
-                    className={`mt-3 flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold transition active:scale-[.99] ${ok ? 'bg-slate-100 text-slate-700' : 'bg-slate-900 text-white shadow-sm'}`}
-                  >
-                    <span className="grid h-5 w-5 place-items-center rounded-full bg-white/90 text-[10px] text-slate-900">▶</span>
-                    {ok ? 'Шешімін көру' : 'Видео-түсіндірме · қатені талдау'}
-                  </button>
-                )}
-                {kind ? <TopicHint kind={kind} topic={q.topic} open={!ok} /> : q.topic && <div className="mt-2 text-xs text-slate-400">{q.topic}</div>}
+                {kind && q.text && (q.options?.length ?? 0) > 0 ? (
+                  <Socrates examId={exam.id} subjectId={subject.id} n={i + 1} q={q} kind={kind} options={(q.options ?? []).slice(0, subject.options)} correct={k} mine={a} defaultOpen={!ok} />
+                ) : kind ? <TopicHint kind={kind} topic={q.topic} open={!ok} /> : q.topic && <div className="mt-2 text-xs text-slate-400">{q.topic}</div>}
               </div>
             </div>
           )
         })}
       </div>
-      {reel !== null && (
-        <SolutionReel
-          n={reel + 1}
-          question={questions[reel]?.text ?? ''}
-          options={(questions[reel]?.options ?? []).slice(0, subject.options)}
-          correct={key[reel] ?? ''}
-          mine={answers[reel] ?? ''}
-          load={() => loadSolution(exam.id, subject.id, reel + 1).catch(() => basicSolution(kind, questions[reel] ?? {}))}
-          onClose={() => setReel(null)}
-        />
-      )}
     </>
   )
 }
@@ -379,7 +359,7 @@ function TopicHint({ kind, topic, open = false }: { kind: PrepKind; topic?: stri
   )
 }
 
-// Видео-түсіндірме сценарийі: бір сұраққа бір рет сұраймыз (бет ашық тұрғанда есте сақталады)
+// Сократ түсіндірмесі: бір сұраққа бір рет сұраймыз (бет ашық тұрғанда есте сақталады)
 const solCache = new Map<string, Promise<Solution>>()
 function loadSolution(exam: string, subject: string, n: number): Promise<Solution> {
   const k = `${exam}|${subject}|${n}`
@@ -396,14 +376,85 @@ function loadSolution(exam: string, subject: string, n: number): Promise<Solutio
   return p
 }
 
-// ИИ шешімі әзірге дайын болмаса — тақырып ережесі мен мысалынан қысқа түсіндірме (бірден ашылады)
+// ИИ түсіндірмесі әзірге дайын болмаса — тақырып ережесі мен мысалы
 function basicSolution(kind: PrepKind | null, q: Question): Solution {
   const n = kind ? noteFor(kind, q.topic) : null
   const steps = n
     ? [
-        { line: n.rule, say: n.about },
-        { line: n.ex.replace(/^Мысал:\s*/, ''), say: 'Мысалға қара: осы ереже есепте дәл осылай қолданылады' },
+        { line: `«${q.topic}» тақырыбында не есте сақтау керек?`, say: `${n.about} ${n.rule}` },
+        { line: 'Осы ереже мысалда қалай қолданылады?', say: n.ex.replace(/^Мысал:\s*/, '') },
       ]
-    : [{ line: q.topic ?? 'Шешімі', say: 'Дұрыс жауапты қарап, есепті өзің қайта шығарып көр' }]
-  return { topic: q.topic ?? '', key: [], steps, answer: '', traps: {}, tip: 'Толық видео-шешім кейінірек осы жерде шығады' }
+    : []
+  return { topic: q.topic ?? '', key: [], steps, answer: '', traps: {}, tip: undefined }
+}
+
+// Сократ әдісімен түсіндірме: жетелеуші сұрақтар, жауабы басқанда ашылады (оқушы алдымен өзі ойлансын)
+function Socrates({ examId, subjectId, n, q, kind, options, correct, mine, defaultOpen }: { examId: string; subjectId: string; n: number; q: Question; kind: PrepKind; options: string[]; correct: string; mine: string; defaultOpen: boolean }) {
+  const [open, setOpen] = useState(defaultOpen)
+  const [sol, setSol] = useState<Solution | null>(null)
+  const [basic, setBasic] = useState(false)
+  const [shown, setShown] = useState<Set<number>>(new Set())
+  const ref = useRef<HTMLDivElement>(null)
+  const [seen, setSeen] = useState(false)
+  useEffect(() => {
+    if (!open || seen || !ref.current) return
+    const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && setSeen(true), { rootMargin: '200px' })
+    io.observe(ref.current)
+    return () => io.disconnect()
+  }, [open, seen])
+  useEffect(() => {
+    if (!open || !seen || sol) return
+    let alive = true
+    loadSolution(examId, subjectId, n)
+      .then((s) => alive && setSol(s))
+      .catch(() => { if (alive) { setSol(basicSolution(kind, q)); setBasic(true) } })
+    return () => { alive = false }
+  }, [open, seen]) // eslint-disable-line react-hooks/exhaustive-deps
+  const letters = 'ABCDE'.slice(0, options.length).split('')
+  const wrong = mine && mine !== correct ? mine : ''
+  const all = !!sol && shown.size >= sol.steps.length
+  return (
+    <div ref={ref} className="mt-3 overflow-hidden rounded-xl border border-indigo-100 bg-indigo-50/50">
+      <button onClick={() => setOpen(!open)} className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-sm font-semibold text-indigo-800">
+        <span>🤔 Ойланып көр · талдау</span>
+        <span className="text-xs text-indigo-500">{open ? 'жасыру' : 'ашу'}</span>
+      </button>
+      {open && (
+        <div className="space-y-2.5 border-t border-indigo-100 px-3 pb-3 pt-2.5 text-[15px] leading-relaxed">
+          {!sol && (
+            <div className="space-y-2" aria-label="Жүктелуде">
+              <div className="h-4 w-4/5 animate-pulse rounded bg-indigo-100" />
+              <div className="h-4 w-3/5 animate-pulse rounded bg-indigo-100" />
+              <div className="h-4 w-2/3 animate-pulse rounded bg-indigo-100" />
+            </div>
+          )}
+          {sol && sol.steps.map((st, i) => (
+            <div key={i} className="rounded-lg bg-white p-2.5 ring-1 ring-indigo-100">
+              <div className="flex gap-2 font-semibold"><span className="shrink-0 text-indigo-500">{i + 1}.</span><span>{renderMath(st.line)}</span></div>
+              {shown.has(i) || basic ? (
+                <div className="mt-1.5 border-l-2 border-emerald-300 pl-2.5 text-slate-700">{renderMath(st.say)}</div>
+              ) : (
+                <button onClick={() => setShown(new Set(shown).add(i))} className="mt-1.5 text-sm font-semibold text-indigo-600">Ойландым — жауабын көру</button>
+              )}
+            </div>
+          ))}
+          {sol && !basic && !all && sol.steps.length > 1 && (
+            <button onClick={() => setShown(new Set(sol.steps.map((_, i) => i)))} className="text-xs font-semibold text-slate-500">Барлығын бірден ашу</button>
+          )}
+          {sol && (all || basic) && (
+            <>
+              {wrong && sol.traps[wrong] && (
+                <div className="rounded-lg bg-red-50 p-2.5 text-red-800 ring-1 ring-red-100"><b>Сен {wrong} таңдадың:</b> {renderMath(sol.traps[wrong])}</div>
+              )}
+              <div className="rounded-lg bg-emerald-50 p-2.5 text-emerald-900 ring-1 ring-emerald-100">
+                <b>Дұрыс жауап: {correct}) {renderMath(options[letters.indexOf(correct)] ?? '')}</b>
+                {sol.answer && <div className="mt-0.5">{renderMath(sol.answer)}</div>}
+              </div>
+              {sol.tip && <div className="text-sm text-slate-600">💡 {renderMath(sol.tip)}</div>}
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  )
 }
