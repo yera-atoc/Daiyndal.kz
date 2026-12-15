@@ -11,6 +11,7 @@ import PhysFormulas from '@/components/bilim/PhysFormulas'
 import { formulasAllowed } from '@/lib/physFormulas'
 import PrepSection from '@/components/bilim/PrepSection'
 import { PREP_KINDS, prepKind, type PrepKind } from '@/lib/prepTopics'
+import { eventsFor, type CabinetEvent } from '@/lib/events'
 import AnswerSheet, { type SheetSubject } from '@/components/bilim/AnswerSheet'
 import {
   examMax,
@@ -531,6 +532,42 @@ function StartGate({ examId, subject, onCancel, onStart }: { examId: string; sub
   )
 }
 
+function EventCountdown({ ev }: { ev: CabinetEvent }) {
+  const target = Date.parse(ev.at)
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [])
+  const left = Math.max(0, Math.floor((target - now) / 1000))
+  const d = Math.floor(left / 86400), h = Math.floor((left % 86400) / 3600), m = Math.floor((left % 3600) / 60), sec = left % 60
+  const when = new Date(target).toLocaleString('kk-KZ', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Almaty' })
+  const cell = (v: number, l: string) => (
+    <div className="flex min-w-[64px] flex-col items-center rounded-xl bg-white/15 px-2 py-2">
+      <span className="text-3xl font-bold tabular-nums">{String(v).padStart(2, '0')}</span>
+      <span className="text-xs opacity-80">{l}</span>
+    </div>
+  )
+  return (
+    <section className="mb-6 rounded-2xl bg-gradient-to-br from-rose-600 to-orange-500 p-5 text-white shadow-sm">
+      <div className="text-sm font-semibold uppercase tracking-wide opacity-90">📍 {ev.place} · кері санақ</div>
+      <h1 className="mt-1 text-2xl font-bold">{ev.title}</h1>
+      <p className="mt-1 text-sm opacity-90">{when}</p>
+      {left > 0 ? (
+        <div className="mt-3 flex gap-2">
+          {cell(d, 'күн')}
+          {cell(h, 'сағат')}
+          {cell(m, 'минут')}
+          {cell(sec, 'секунд')}
+        </div>
+      ) : (
+        <p className="mt-3 text-lg font-semibold">Сынақ басталды. Сәттілік! 🍀</p>
+      )}
+      {ev.note && <p className="mt-3 text-sm opacity-90">{ev.note}</p>}
+    </section>
+  )
+}
+
 function Countdown({ u, skew, onDue }: { u: Upcoming; skew: number; onDue: () => void }) {
   const target = Date.parse(u.opens_at)
   const [now, setNow] = useState(() => Date.now() + skew)
@@ -605,6 +642,7 @@ function Tests({
           <b>{done}</b> жауаптары қабылданды. Жарайсың!
         </div>
       )}
+      {!weekly && eventsFor(me.group.id, me.group.name).map((ev) => <EventCountdown key={ev.id} ev={ev} />)}
       {upcomingList.map((u) => (
         <Countdown key={u.id} u={u} skew={me.now ? me.now - Date.now() : 0} onDue={() => onRefresh?.()} />
       ))}
