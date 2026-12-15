@@ -26,6 +26,7 @@ import { GrantTable } from '@/components/bilim/Grant'
 import VocabResults from '@/components/bilim/admin/Vocab'
 import StaffPlanner from '@/components/planner/StaffPlanner'
 import { grantGroup } from '@/lib/nisGrant'
+import { ExamPicker, GroupPicker } from '@/components/bilim/admin/Pickers'
 
 type View = 'overview' | 'rating' | 'vocab' | 'plans' | 'results' | 'key' | 'questions' | 'settings' | 'students' | 'groups'
 
@@ -159,7 +160,7 @@ function Admin() {
           </a>
           <div className="text-xs md:mt-3" style={{ color: BRAND.muted }}>Білім тексеру</div>
         </div>
-        <nav className="flex gap-1 overflow-x-auto px-3 pb-3 md:block md:space-y-0.5 md:px-3" aria-label="Бөлімдер">
+        <nav className="grid grid-cols-2 gap-1 px-3 pb-3 sm:grid-cols-5 md:block md:space-y-0.5 md:px-3" aria-label="Бөлімдер">
           {NAV.map(({ id, label, icon: Icon, needsExam }) => {
             const disabled = needsExam && !exam
             const active = current === id
@@ -168,7 +169,7 @@ function Admin() {
                 key={id}
                 disabled={disabled}
                 onClick={() => nav({ view: id })}
-                className="relative flex shrink-0 items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors disabled:opacity-35 md:w-full"
+                className="relative flex min-w-0 items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium transition-colors disabled:opacity-35 md:w-full md:gap-3 md:px-3 md:text-sm"
                 style={{ background: active ? BRAND.ink : 'transparent', color: active ? '#fff' : BRAND.text }}
                 aria-current={active ? 'page' : undefined}
               >
@@ -192,24 +193,9 @@ function Admin() {
         {/* Жоғарғы жолақ: топ және ай */}
         <header className="sticky top-0 z-20 border-b bg-white/90 backdrop-blur" style={{ borderColor: BRAND.line }}>
           <div className="flex flex-wrap items-center gap-2 px-5 py-3 lg:px-8">
-            <div className="flex gap-1 overflow-x-auto">
-              {data.groups.map((g) => (
-                <button
-                  key={g.id}
-                  onClick={() => nav({ group: g.id })}
-                  className="shrink-0 rounded-full px-3.5 py-1.5 text-sm font-medium"
-                  style={group?.id === g.id ? { background: BRAND.blue, color: '#fff' } : { color: BRAND.text, border: `1px solid ${BRAND.line}` }}
-                >
-                  {g.name}
-                </button>
-              ))}
-            </div>
+            <GroupPicker groups={data.groups} current={group} onPick={(id) => nav({ group: id })} />
+            <ExamPicker exams={data.exams} current={exam ? data.exams.find((e) => e.id === exam.id) ?? { id: exam.id, title: exam.title, month: exam.month } : null} onPick={(id) => nav({ exam: id })} />
             <div className="ml-auto flex flex-wrap items-center gap-2">
-              {data.exams.length > 0 && (
-                <select value={exam?.id ?? ''} onChange={(e) => nav({ exam: e.target.value })} className="rounded-lg border bg-white px-3 py-1.5 text-sm" style={{ borderColor: BRAND.line }} aria-label="Ай">
-                  {data.exams.map((e) => <option key={e.id} value={e.id}>{e.title}</option>)}
-                </select>
-              )}
               <input type="month" value={newMonth} onChange={(e) => setNewMonth(e.target.value)} className="rounded-lg border bg-white px-2 py-1.5 text-sm" style={{ borderColor: BRAND.line }} aria-label="Жаңа ай" />
               <button disabled={busy || !group} onClick={createMonth} className="flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm font-semibold text-white" style={{ background: BRAND.ink }}>
                 <Plus size={15} /> Ай ашу

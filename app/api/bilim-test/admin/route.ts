@@ -57,7 +57,7 @@ export async function GET(req: NextRequest) {
       groups,
       group,
       students,
-      exams: exams.map((e) => ({ id: e.id, title: e.standalone ? `★ ${e.title}` : e.title, month: e.month })),
+      exams: exams.map((e) => ({ id: e.id, title: e.title, month: e.month, standalone: !!e.standalone, practice: !!e.practice, created_at: (e as any).created_at ?? null })),
       exam,
       submissions: exam ? await listSubmissions(exam.id) : [],
       previous: exam ? await previousScores(exam) : null,
