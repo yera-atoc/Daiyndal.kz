@@ -4,6 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { LETTERS, gradeSubject, topicStats, weakTopics, type Question } from '@/lib/bilimTest'
 import { fileSrc } from '@/lib/fileUrl'
 import { useProctor } from '@/components/useProctor'
+import QuestionText from '@/components/bilim/QuestionText'
+import { parseCompare } from '@/lib/compareRows'
+import { noteFor, prepKind, type PrepKind } from '@/lib/prepTopics'
 
 // Дайындық сынағы: сұрақтар мәтінімен, нұсқаларымен экранда. Тапсырған соң
 // бірден тексеріліп, әр сұрақтың дұрыс жауабы көрсетіледі. Қайта тапсыруға болады.
@@ -89,6 +92,7 @@ function Passage({ text }: { text: string }) {
 
 function Runner({ data, onSubmitted }: { data: Data; onSubmitted: () => Promise<void> }) {
   const { subject, questions, exam } = data
+  const kind = prepKind(exam.id)
   const key = draftKey(exam.id, subject.id)
   const [answers, setAnswers] = useState<string[]>(() => {
     const d = load(key)
@@ -158,7 +162,7 @@ function Runner({ data, onSubmitted }: { data: Data; onSubmitted: () => Promise<
               <div className="rounded-2xl border border-slate-200 bg-white p-4">
                 <div className="flex gap-2">
                   <span className="shrink-0 font-bold text-slate-400 tabular-nums">{i + 1}.</span>
-                  <p className={`whitespace-pre-wrap font-medium leading-relaxed ${isPic(q.text) ? 'text-6xl leading-none' : ''}`}>{q.text || `${i + 1}-сұрақ`}</p>
+                  {parseCompare(q.text) ? <div className="min-w-0 flex-1"><QuestionText text={q.text!} /></div> : <p className={`whitespace-pre-wrap font-medium leading-relaxed ${isPic(q.text) ? 'text-6xl leading-none' : ''}`}>{q.text || `${i + 1}-сұрақ`}</p>}
                 </div>
                 {q.image && <img src={fileSrc(q.image)} alt="" className="mt-3 max-h-80 w-full rounded-lg object-contain" />}
                 <div className="mt-3 space-y-2">
@@ -176,6 +180,7 @@ function Runner({ data, onSubmitted }: { data: Data; onSubmitted: () => Promise<
                     )
                   })}
                 </div>
+                {kind && <TopicHint kind={kind} topic={q.topic} />}
               </div>
             </div>
           )
@@ -221,6 +226,7 @@ function Runner({ data, onSubmitted }: { data: Data; onSubmitted: () => Promise<
 
 function Review({ data, onRetake }: { data: Data; onRetake: () => void }) {
   const { subject, questions, exam } = data
+  const kind = prepKind(exam.id)
   const { answers, key } = data.review!
   const [onlyWrong, setOnlyWrong] = useState(false)
   const g = gradeSubject({ ...subject, short: subject.name }, key, answers)
@@ -293,7 +299,7 @@ function Review({ data, onRetake }: { data: Data; onRetake: () => void }) {
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex gap-2">
                     <span className="shrink-0 font-bold text-slate-400 tabular-nums">{i + 1}.</span>
-                    <p className={`whitespace-pre-wrap font-medium leading-relaxed ${isPic(q.text) ? 'text-6xl leading-none' : ''}`}>{q.text || `${i + 1}-сұрақ`}</p>
+                    {parseCompare(q.text) ? <div className="min-w-0 flex-1"><QuestionText text={q.text!} /></div> : <p className={`whitespace-pre-wrap font-medium leading-relaxed ${isPic(q.text) ? 'text-6xl leading-none' : ''}`}>{q.text || `${i + 1}-сұрақ`}</p>}
                   </div>
                   <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${ok ? 'bg-emerald-100 text-emerald-700' : a ? 'bg-red-100 text-red-600' : 'bg-amber-100 text-amber-700'}`}>{ok ? 'дұрыс' : a ? 'қате' : 'бос'}</span>
                 </div>
@@ -310,12 +316,27 @@ function Review({ data, onRetake }: { data: Data; onRetake: () => void }) {
                     )
                   })}
                 </div>
-                {q.topic && <div className="mt-2 text-xs text-slate-400">{q.topic}</div>}
+                {kind ? <TopicHint kind={kind} topic={q.topic} open={!ok} /> : q.topic && <div className="mt-2 text-xs text-slate-400">{q.topic}</div>}
               </div>
             </div>
           )
         })}
       </div>
     </>
+  )
+}
+
+// НЗМ дайындық: сұрақтың тақырыбын түсіндіру (қате/бос жауапта ашық тұрады)
+function TopicHint({ kind, topic, open = false }: { kind: PrepKind; topic?: string; open?: boolean }) {
+  const n = noteFor(kind, topic)
+  if (!topic) return null
+  if (!n) return <div className="mt-2 text-xs text-slate-400">{topic}</div>
+  return (
+    <details open={open} className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-sm">
+      <summary className="cursor-pointer font-semibold text-amber-800">💡 {topic} — түсіндіру</summary>
+      <p className="mt-1.5 leading-relaxed text-slate-700">{n.about}</p>
+      <p className="mt-1.5 font-mono text-[13px] text-slate-900">{n.rule}</p>
+      <p className="mt-1.5 text-slate-600"><b>Мысал:</b> {n.ex}</p>
+    </details>
   )
 }

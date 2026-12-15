@@ -9,6 +9,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { popupBefore, popupFor } from '@/lib/popups'
 import PhysFormulas from '@/components/bilim/PhysFormulas'
 import { formulasAllowed } from '@/lib/physFormulas'
+import PrepSection from '@/components/bilim/PrepSection'
+import { PREP_KINDS, prepKind, type PrepKind } from '@/lib/prepTopics'
 import AnswerSheet, { type SheetSubject } from '@/components/bilim/AnswerSheet'
 import {
   examMax,
@@ -79,7 +81,7 @@ type Practice = {
 type Upcoming = { id: string; weekly?: boolean; title: string; opens_at: string; subjects: string[] }
 type TMaterial = { id: string; title: string; description: string | null; url: string | null; subject: string; created_at: string }
 type Me = { student: { id: string; name: string }; group: { id: string; name: string }; open: OpenExam[]; upcoming?: Upcoming[]; now?: number; results: Summary[]; practice?: Practice[]; season?: SeasonView | null; materials?: TMaterial[] }
-type Tab = 'tests' | 'formulas' | 'weekly' | 'level' | 'coach' | 'english' | 'lessons' | 'plan' | 'shorts' | 'results' | 'rating'
+type Tab = 'tests' | 'formulas' | 'prep-math' | 'prep-quant' | 'prep-science' | 'weekly' | 'level' | 'coach' | 'english' | 'lessons' | 'plan' | 'shorts' | 'results' | 'rating'
 // Сөздік тесттер «Ағылшын тілі» бөліміне шығады
 const isVocab = (e: { id: string; title: string }) => /сөздік/i.test(e.title) || /_sozdik-v|vocab/i.test(e.id)
 
@@ -279,6 +281,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
   const shorts = shortsFor(me.student.name, me.group.name, me.group.id)
   const hasShorts = shorts.length > 0
   const hasFormulas = formulasAllowed(me.group.id, me.group.name)
+  const prepTabs = PREP_KINDS.filter((k) => (me.practice ?? []).some((e) => prepKind(e.id) === k.kind))
   const go = (t: Tab) => {
     setTab(t)
     setSheet(null)
@@ -327,6 +330,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
               ...(nish ? [['level', 'Деңгей']] : []),
               ...(coach ? [['coach', 'Көмекші']] : []),
               ...(hasVocab ? [['english', 'Ағылшын тілі']] : []),
+              ...prepTabs.map((k) => [`prep-${k.kind}`, k.label]),
               ...(hasLessons ? [['lessons', 'Сабақтар']] : []),
               ['results', 'Нәтижелерім'],
               ['rating', 'Рейтинг'],
@@ -434,6 +438,12 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
             done={done}
             english
             onOpen={(examId, subject) => { setDone(null); if (subject.minutes) setGate({ examId, subject }); else setSheet({ examId, subject }) }}
+            onPractice={(examId, subjectId) => { setDone(null); setDrill({ examId, subjectId }); window.scrollTo({ top: 0 }) }}
+          />
+        ) : tab.startsWith('prep-') ? (
+          <PrepSection
+            kind={tab.slice(5) as PrepKind}
+            practice={(me.practice ?? []).filter((e) => prepKind(e.id) === tab.slice(5))}
             onPractice={(examId, subjectId) => { setDone(null); setDrill({ examId, subjectId }); window.scrollTo({ top: 0 }) }}
           />
         ) : tab === 'formulas' && hasFormulas ? (
@@ -584,7 +594,7 @@ function Tests({
   onPractice: (examId: string, subjectId: string) => void
 }) {
   // Сынақ бөлімі — сөздік тесттерсіз; «Ағылшын тілі» бөлімі — тек сөздік тесттер
-  const practice = weekly ? [] : (me.practice ?? []).filter((e) => isVocab(e) === english)
+  const practice = weekly ? [] : (me.practice ?? []).filter((e) => isVocab(e) === english && !prepKind(e.id))
   const openList = me.open.filter((e) => isVocab(e) === english && !!e.weekly === weekly && !isLessonTest(e.id, me.group.name))
   const upcomingList = (me.upcoming ?? []).filter((u) => !!u.weekly === weekly)
   if (english) return <Vocab open={openList} practice={practice} done={done} onOpen={onOpen} onPractice={onPractice} />
