@@ -1,4 +1,6 @@
 'use client'
+import SolutionReel from '@/components/bilim/SolutionReel'
+import type { Solution } from '@/lib/solutions'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { LETTERS, gradeSubject, topicStats, weakTopics, type Question } from '@/lib/bilimTest'
@@ -230,6 +232,17 @@ function Review({ data, onRetake }: { data: Data; onRetake: () => void }) {
   const kind = prepKind(exam.id)
   const { answers, key } = data.review!
   const [onlyWrong, setOnlyWrong] = useState(false)
+  const [reel, setReel] = useState<number | null>(null)
+  // Қате сұрақтардың видео-түсіндірмесін алдын ала дайындап қоямыз — басқанда бірден ашылсын
+  useEffect(() => {
+    if (!kind) return
+    const wrong = Array.from({ length: subject.questions }, (_, i) => i).filter((i) => key[i] && answers[i] !== key[i] && questions[i]?.text)
+    let alive = true
+    ;(async () => {
+      for (let i = 0; i < wrong.length && alive; i += 2) await Promise.allSettled(wrong.slice(i, i + 2).map((j) => loadSolution(exam.id, subject.id, j + 1)))
+    })()
+    return () => { alive = false }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const g = gradeSubject({ ...subject, short: subject.name }, key, answers)
   const stats = topicStats({ ...subject, short: subject.name }, key, answers, questions)
   const weak = weakTopics(stats)
@@ -317,12 +330,32 @@ function Review({ data, onRetake }: { data: Data; onRetake: () => void }) {
                     )
                   })}
                 </div>
+                {kind && q.text && (q.options?.length ?? 0) > 0 && (
+                  <button
+                    onClick={() => setReel(i)}
+                    className={`mt-3 flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold transition active:scale-[.99] ${ok ? 'bg-slate-100 text-slate-700' : 'bg-slate-900 text-white shadow-sm'}`}
+                  >
+                    <span className="grid h-5 w-5 place-items-center rounded-full bg-white/90 text-[10px] text-slate-900">▶</span>
+                    {ok ? 'Шешімін көру' : 'Видео-түсіндірме · қатені талдау'}
+                  </button>
+                )}
                 {kind ? <TopicHint kind={kind} topic={q.topic} open={!ok} /> : q.topic && <div className="mt-2 text-xs text-slate-400">{q.topic}</div>}
               </div>
             </div>
           )
         })}
       </div>
+      {reel !== null && (
+        <SolutionReel
+          n={reel + 1}
+          question={questions[reel]?.text ?? ''}
+          options={(questions[reel]?.options ?? []).slice(0, subject.options)}
+          correct={key[reel] ?? ''}
+          mine={answers[reel] ?? ''}
+          load={() => loadSolution(exam.id, subject.id, reel + 1)}
+          onClose={() => setReel(null)}
+        />
+      )}
     </>
   )
 }
@@ -340,4 +373,21 @@ function TopicHint({ kind, topic, open = false }: { kind: PrepKind; topic?: stri
       <p className="mt-1.5 text-slate-600"><b>Мысал:</b> {renderMath(n.ex)}</p>
     </details>
   )
+}
+
+// Видео-түсіндірме сценарийі: бір сұраққа бір рет сұраймыз (бет ашық тұрғанда есте сақталады)
+const solCache = new Map<string, Promise<Solution>>()
+function loadSolution(exam: string, subject: string, n: number): Promise<Solution> {
+  const k = `${exam}|${subject}|${n}`
+  let p = solCache.get(k)
+  if (!p) {
+    p = fetch(`/api/bilim-test/me/solution?exam=${encodeURIComponent(exam)}&subject=${encodeURIComponent(subject)}&n=${n}`, { cache: 'no-store' }).then(async (r) => {
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok || !j.solution) throw new Error(j.error || 'Жүктелмеді')
+      return j.solution as Solution
+    })
+    p.catch(() => solCache.delete(k))
+    solCache.set(k, p)
+  }
+  return p
 }
