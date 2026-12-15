@@ -15,6 +15,8 @@ it('бөлім және пән', async () => {
   const { examSection, examSubject } = await import('@/lib/examKind')
   expect(examSection({ id: '2026-11', title: 'Қараша БТС' })).toBe('month')
   expect(examSection({ id: 'nzm_w-2026-12-13', title: 'Апталық', standalone: true })).toBe('week')
+  expect(examSection({ id: 'nzm_prep-math-v3', title: '3-нұсқа', standalone: true, practice: true })).toBe('prep')
+  expect(examSection({ id: 'nzm_vocab-day-2026-12-15', title: 'Сөздік', practice: true })).toBe('subjects')
   expect(examSubject({ id: 'nzm_vocab-day-2026-12-15', title: 'Күнделікті сөздік', subjects: ['English'] })).toBe('Ағылшын тілі')
   expect(examSubject({ id: 'nzm_prep-quant-v1', title: '1-нұсқа', subjects: ['Сандық сипаттама'] })).toBe('Сандық сипаттама')
   expect(examSubject({ id: 'phys6_x', title: 'Физика · Механика', subjects: ['Физика'] })).toBe('Физика')

@@ -532,7 +532,7 @@ export function Results({ data, exam, onOpen, onRefresh, at }: { data: Resp; exa
 
   return (
     <div className="mt-5">
-      <NotSubmitted exam={exam} names={names} submittedBy={submittedBy} contacts={data.contacts} />
+      {!exam.practice && <NotSubmitted exam={exam} names={names} submittedBy={submittedBy} contacts={data.contacts} />}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2 text-sm">
           <span className="rounded-full bg-slate-100 px-3 py-1">Тапсырғандар: <b>{nSubmitted}</b> / {names.length}</span>

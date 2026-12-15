@@ -50,3 +50,23 @@ body {
 .lesson-body .tbl th { background: #0f172a; color: #fff; font-size: 12px; }
 .lesson-body .bad { color: #c62828; text-decoration: line-through; }
 .lesson-body .good { color: #1b7f3b; font-weight: 700; }
+
+/* Beles фирмалық шрифті: админка мен Білім тексеру беттері.
+   «Beles A» — тек «а» әрпі (жалғыз қабатты, Montserrat Alternates-тен), қалғаны Montserrat. */
+@font-face { font-family: 'Beles A'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonts/montserrat-alternates-cyrillic-400-normal.woff2') format('woff2'); unicode-range: U+0430; }
+@font-face { font-family: 'Beles A'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonts/montserrat-alternates-latin-400-normal.woff2') format('woff2'); unicode-range: U+0061; }
+@font-face { font-family: 'Beles A'; font-style: normal; font-weight: 500; font-display: swap; src: url('/fonts/montserrat-alternates-cyrillic-500-normal.woff2') format('woff2'); unicode-range: U+0430; }
+@font-face { font-family: 'Beles A'; font-style: normal; font-weight: 500; font-display: swap; src: url('/fonts/montserrat-alternates-latin-500-normal.woff2') format('woff2'); unicode-range: U+0061; }
+@font-face { font-family: 'Beles A'; font-style: normal; font-weight: 600; font-display: swap; src: url('/fonts/montserrat-alternates-cyrillic-600-normal.woff2') format('woff2'); unicode-range: U+0430; }
+@font-face { font-family: 'Beles A'; font-style: normal; font-weight: 600; font-display: swap; src: url('/fonts/montserrat-alternates-latin-600-normal.woff2') format('woff2'); unicode-range: U+0061; }
+@font-face { font-family: 'Beles A'; font-style: normal; font-weight: 700; font-display: swap; src: url('/fonts/montserrat-alternates-cyrillic-700-normal.woff2') format('woff2'); unicode-range: U+0430; }
+@font-face { font-family: 'Beles A'; font-style: normal; font-weight: 700; font-display: swap; src: url('/fonts/montserrat-alternates-latin-700-normal.woff2') format('woff2'); unicode-range: U+0061; }
+.beles-type { font-family: 'Beles A', 'Montserrat', var(--font-inter), system-ui, sans-serif; }
+.beles-type .font-display,
+.beles-type h1,
+.beles-type h2 { font-family: 'Oswald', 'Montserrat', system-ui, sans-serif; letter-spacing: 0.005em; font-weight: 600; }
+.beles-type table, .beles-type .tabular-nums { font-variant-numeric: tabular-nums; }
+/* iPhone: 16px-тен кіші өріске басқанда бет өзі үлкейіп, жанға жылжып кетеді — оны болдырмау */
+@media (max-width: 767px) {
+  .beles-type input, .beles-type select, .beles-type textarea { font-size: 16px !important; }
+}

@@ -74,6 +74,22 @@ export async function GET(req: NextRequest) {
       const weekly = students.map((s) => { const a = acc[s.full_name] ?? { cur: [], prev: [] }; return { name: s.full_name, tests: a.cur.length, avg: avg(a.cur), prev: avg(a.prev) } })
       return NextResponse.json({ weekly })
     }
+    // НЗМ дайындық нұсқалары (…_prep-<пән>-v<N>): оқушы × нұсқа жиынтық кестесі
+    if (req.nextUrl.searchParams.get('prep')) {
+      const prep = exams.filter((e) => /_prep-[a-z]+-v\d+$/.test(e.id))
+      const subsBy = await listSubmissionsMany(prep.map((e) => e.id))
+      const cells: { name: string; exam: string; score: number; max: number; correct: number; questions: number; at: string | null }[] = []
+      for (const e of prep) {
+        for (const sub of subsBy.get(e.id) ?? []) {
+          const cfg = e.subjects.find((x) => x.id === sub.subject)
+          if (!cfg) continue
+          const g = gradeSubject(cfg, e.answer_key[cfg.id] ?? [], sub.answers)
+          if (!g) continue
+          cells.push({ name: sub.student_name, exam: e.id, score: g.score, max: cfg.max, correct: g.correct, questions: cfg.questions, at: sub.submitted_at ?? null })
+        }
+      }
+      return NextResponse.json({ prep: { exams: prep.map((e) => ({ id: e.id, title: e.title })), students: students.map((s) => s.full_name), cells } })
+    }
     // Бір оқушының барлық сынақтағы нәтижесі (профильдегі «Барлық нәтижелер»)
     const who = req.nextUrl.searchParams.get('studentAll')
     if (who) {

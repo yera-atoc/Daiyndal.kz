@@ -22,9 +22,10 @@ export function examCat(e: E): ExamCat {
   return 'other'
 }
 
-// Админдегі үш бөлім: Пәндер · Апталық тест · БТС (айлық)
-export type ExamSection = 'subjects' | 'week' | 'month'
+// Админдегі бөлімдер: Пәндер · Апталық тест · БТС (айлық) · Дайындық (НЗМ нұсқалары)
+export type ExamSection = 'subjects' | 'week' | 'month' | 'prep'
 export function examSection(e: E): ExamSection {
+  if (/_prep-[a-z]+-v\d+$/.test(e.id)) return 'prep'
   const c = examCat(e)
   return c === 'week' ? 'week' : c === 'month' ? 'month' : 'subjects'
 }

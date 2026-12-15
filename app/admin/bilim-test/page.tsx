@@ -10,6 +10,8 @@ import {
   KeyRound,
   Layers,
   LayoutDashboard,
+  MoreHorizontal,
+  GraduationCap,
   Plus,
   Settings2,
   Trophy,
@@ -26,15 +28,20 @@ import { GrantTable } from '@/components/bilim/Grant'
 import VocabResults from '@/components/bilim/admin/Vocab'
 import StaffPlanner from '@/components/planner/StaffPlanner'
 import { grantGroup } from '@/lib/nisGrant'
-import { ExamPicker, GroupPicker } from '@/components/bilim/admin/Pickers'
+import { ExamPicker, GroupPicker, Sheet } from '@/components/bilim/admin/Pickers'
+import PrepResults from '@/components/bilim/admin/PrepResults'
 import WeekSummary from '@/components/bilim/admin/WeekSummary'
 
-type View = 'overview' | 'rating' | 'vocab' | 'plans' | 'results' | 'key' | 'questions' | 'settings' | 'students' | 'groups'
+type View = 'overview' | 'rating' | 'vocab' | 'plans' | 'prep' | 'results' | 'key' | 'questions' | 'settings' | 'students' | 'groups'
+
+// Телефонда төменгі жолақтағы негізгі 4 бөлім; қалғаны «Тағы» ішінде
+const MOBILE_MAIN: View[] = ['overview', 'results', 'rating', 'students']
 
 const NAV: { id: View; label: string; icon: typeof LayoutDashboard; needsExam?: boolean }[] = [
   { id: 'overview', label: 'Шолу', icon: LayoutDashboard, needsExam: true },
   { id: 'rating', label: 'Рейтинг', icon: Trophy },
   { id: 'vocab', label: 'Күнделікті сөздік', icon: BookOpenCheck },
+  { id: 'prep', label: 'Дайындық нұсқалары', icon: GraduationCap },
   { id: 'plans', label: 'Апталық жоспарлар', icon: ListChecks },
   { id: 'results', label: 'Нәтижелер', icon: BarChart3, needsExam: true },
   { id: 'key', label: 'Жауап кілті', icon: KeyRound, needsExam: true },
@@ -62,6 +69,8 @@ function Admin() {
   const [newMonth, setNewMonth] = useState(thisMonth())
   const [profile, setProfile] = useState<string | null>(null)
   const [groupModal, setGroupModal] = useState<Group | 'new' | null>(null)
+  const [more, setMore] = useState(false)
+  const [newOpen, setNewOpen] = useState(false)
 
   const load = useCallback(async () => {
     const q = new URLSearchParams()
@@ -137,12 +146,15 @@ function Admin() {
   const exam = data.exam
   const dirty = !!exam && !!draft && JSON.stringify(exam) !== JSON.stringify(draft)
   const current = !exam && NAV.find((n) => n.id === view)?.needsExam ? 'students' : view
+  const hasPrep = data.exams.some((e) => /_prep-[a-z]+-v\d+$/.test(e.id))
+  const navItems = NAV.filter((n) => n.id !== 'prep' || hasPrep || current === 'prep')
 
   const createMonth = async () => {
     if (!group) return
     setBusy(true)
     try {
       const j = await post({ action: 'create', group: group.id, month: newMonth })
+      setNewOpen(false)
       nav({ exam: j.id, view: 'settings' })
     } catch (err: any) {
       flash(err.message)
@@ -154,15 +166,15 @@ function Admin() {
   return (
     <div className="min-h-screen overflow-x-clip md:grid md:grid-cols-[232px_minmax(0,1fr)]" style={{ background: BRAND.paper, color: BRAND.text }}>
       {/* Бүйір мәзір */}
-      <aside className="border-b bg-white md:sticky md:top-0 md:h-screen md:border-b-0 md:border-r" style={{ borderColor: BRAND.line }}>
+      <aside className="border-b bg-white md:sticky md:top-0 md:h-screen md:overflow-y-auto md:border-b-0 md:border-r" style={{ borderColor: BRAND.line }}>
         <div className="flex items-center justify-between px-3 py-2 md:block md:px-5 md:py-4">
           <a href="/admin" aria-label="Админ панель">
             <img src="/beles-logo.png" alt="Beles education" className="h-7 w-auto md:h-9" />
           </a>
           <div className="text-xs md:mt-3" style={{ color: BRAND.muted }}>Білім тексеру</div>
         </div>
-        <nav className="flex gap-1 overflow-x-auto px-3 pb-2 [scrollbar-width:none] md:block md:space-y-0.5 md:overflow-visible md:pb-3" aria-label="Бөлімдер">
-          {NAV.map(({ id, label, icon: Icon, needsExam }) => {
+        <nav className="hidden md:block md:space-y-0.5 md:pb-3 md:px-3" aria-label="Бөлімдер">
+          {navItems.map(({ id, label, icon: Icon, needsExam }) => {
             const disabled = needsExam && !exam
             const active = current === id
             return (
@@ -170,7 +182,7 @@ function Admin() {
                 key={id}
                 disabled={disabled}
                 onClick={() => nav({ view: id })}
-                className="relative flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-left text-[13px] font-medium transition-colors disabled:opacity-35 md:w-full md:gap-3 md:px-3 md:py-2 md:text-sm"
+                className="relative flex w-full items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors disabled:opacity-35"
                 style={{ background: active ? BRAND.ink : 'transparent', color: active ? '#fff' : BRAND.text }}
                 aria-current={active ? 'page' : undefined}
               >
@@ -195,26 +207,29 @@ function Admin() {
         <header className="z-20 border-b bg-white/90 backdrop-blur md:sticky md:top-0" style={{ borderColor: BRAND.line }}>
           <div className="flex flex-wrap items-center gap-2 px-3 py-2 md:px-5 md:py-3 lg:px-8">
             <GroupPicker groups={data.groups} current={group} onPick={(id) => nav({ group: id })} />
-            <ExamPicker exams={data.exams} current={exam ? data.exams.find((e) => e.id === exam.id) ?? { id: exam.id, title: exam.title, month: exam.month } : null} onPick={(id) => nav({ exam: id })} />
-            <div className="flex items-center gap-2 md:ml-auto">
-              <input type="month" value={newMonth} onChange={(e) => setNewMonth(e.target.value)} className="w-[8.5rem] rounded-lg border bg-white px-2 py-1.5 text-sm" style={{ borderColor: BRAND.line }} aria-label="Жаңа ай" />
-              <button disabled={busy || !group} onClick={createMonth} className="flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm font-semibold text-white" style={{ background: BRAND.ink }}>
-                <Plus size={15} /> Ай ашу
-              </button>
-            </div>
+            <ExamPicker
+              exams={data.exams}
+              current={exam && current !== 'prep' ? data.exams.find((e) => e.id === exam.id) ?? { id: exam.id, title: exam.title, month: exam.month } : null}
+              onPick={(id) => nav({ exam: id, view: current === 'prep' || !NAV.find((n) => n.id === current)?.needsExam ? 'results' : current })}
+              onPrepAll={() => nav({ view: 'prep' })}
+              placeholder={current === 'prep' ? 'Дайындық · жиынтық' : undefined}
+            />
+            <button disabled={!group} onClick={() => setNewOpen(true)} className="ml-auto flex shrink-0 items-center gap-1 rounded-xl border px-3 py-2 text-sm font-semibold disabled:opacity-40" style={{ borderColor: BRAND.line }} title="Жаңа айлық БТС ашу">
+              <Plus size={16} /> <span className="hidden sm:inline">Жаңа БТС</span>
+            </button>
           </div>
         </header>
 
-        <main className="px-3 py-4 md:px-5 md:py-6 lg:px-8">
+        <main className="px-3 pb-28 pt-4 md:px-5 md:py-6 lg:px-8">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2 md:mb-5">
-            <div>
-              <h1 className="font-display text-xl font-semibold tracking-tight md:text-[28px]">
-                {current === 'groups' ? 'Топтар' : current === 'students' ? 'Оқушылар' : current === 'rating' ? 'Рейтинг' : current === 'vocab' ? 'Күнделікті сөздік · нәтижелер' : current === 'plans' ? 'НЗМ · апталық жоспарлар' : exam ? `${exam.title}` : group?.name}
+            <div className="min-w-0">
+              <h1 className="text-2xl leading-tight md:text-[32px]">
+                {current === 'groups' ? 'Топтар' : current === 'students' ? 'Оқушылар' : current === 'rating' ? 'Рейтинг' : current === 'vocab' ? 'Күнделікті сөздік · нәтижелер' : current === 'plans' ? 'НЗМ · апталық жоспарлар' : current === 'prep' ? 'Дайындық нұсқалары' : exam ? `${exam.title}` : group?.name}
               </h1>
               <p className="mt-1 text-sm" style={{ color: BRAND.muted }}>
                 {current === 'groups'
                   ? `${data.groups.length} топ`
-                  : `${group?.name ?? ''} · ${data.students.length} оқушы${exam ? ` · ${NAV.find((n) => n.id === current)?.label}` : ''}`}
+                  : `${group?.name ?? ''} · ${data.students.length} оқушы${exam && NAV.find((n) => n.id === current)?.needsExam ? ` · ${NAV.find((n) => n.id === current)?.label}` : ''}`}
               </p>
             </div>
             {exam && (current === 'overview' || current === 'results') && (
@@ -268,13 +283,14 @@ function Admin() {
           )}
 
           {current === 'plans' && <StaffPlanner />}
+          {group && current === 'prep' && <PrepResults group={group.id} onOpenExam={(id) => nav({ exam: id, view: 'results' })} />}
           {current === 'vocab' && <VocabResults groupId={group?.id} onGroup={(id) => nav({ group: id, view: 'vocab' })} />}
 
-          {group && !exam && current !== 'students' && current !== 'groups' && current !== 'rating' && current !== 'vocab' && current !== 'plans' && (
+          {group && !exam && current !== 'students' && current !== 'groups' && current !== 'rating' && current !== 'vocab' && current !== 'plans' && current !== 'prep' && (
             <Empty text="Бұл топта әзірге сынақ жоқ. Жоғарыдан айды таңдап, «Ай ашу» басыңыз." />
           )}
 
-          {group && exam && draft && rk && current !== 'vocab' && current !== 'plans' && (
+          {group && exam && draft && rk && current !== 'vocab' && current !== 'plans' && current !== 'prep' && (
             <>
               {current === 'overview' && seasonFor(group.id, group.name) && <div className="mb-5"><ExamCountdown cfg={seasonFor(group.id, group.name)!} compact /></div>}
               {current === 'overview' && <WeekSummary group={group.id} />}
@@ -334,7 +350,7 @@ function Admin() {
           )}
 
           {dirty && (current === 'key' || current === 'questions' || current === 'settings') && exam && (
-            <div className="sticky bottom-4 z-30 mt-6 flex items-center justify-end gap-3 rounded-xl border bg-white p-3 shadow-lg" style={{ borderColor: BRAND.line }}>
+            <div className="sticky bottom-20 z-30 mt-6 flex md:bottom-4 items-center justify-end gap-3 rounded-xl border bg-white p-3 shadow-lg" style={{ borderColor: BRAND.line }}>
               <span className="text-sm" style={{ color: BRAND.muted }}>Сақталмаған өзгерістер бар</span>
               <button onClick={() => setDraft(structuredClone(exam))} className="rounded-lg px-3 py-2 text-sm">Болдырмау</button>
               <button disabled={busy} onClick={() => save(draft!)} className="rounded-lg px-4 py-2 text-sm font-semibold text-white" style={{ background: BRAND.blue }}>
@@ -367,6 +383,56 @@ function Admin() {
         />
       )}
 
+      {/* Телефон: төменгі навигация */}
+      <nav className="fixed inset-x-0 bottom-0 z-40 border-t bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden" style={{ borderColor: BRAND.line }} aria-label="Бөлімдер">
+        <div className="grid grid-cols-5">
+          {MOBILE_MAIN.map((id) => {
+            const n = NAV.find((x) => x.id === id)!
+            const Icon = n.icon
+            const disabled = n.needsExam && !exam
+            const on = current === id
+            return (
+              <button key={id} disabled={disabled} onClick={() => nav({ view: id })} className="flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold disabled:opacity-35" style={{ color: on ? BRAND.blue : BRAND.muted }} aria-current={on ? 'page' : undefined}>
+                <Icon size={21} strokeWidth={on ? 2.4 : 2} />
+                {n.id === 'overview' ? 'Шолу' : n.id === 'results' ? 'Нәтиже' : n.label}
+              </button>
+            )
+          })}
+          <button onClick={() => setMore(true)} className="flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold" style={{ color: !MOBILE_MAIN.includes(current) ? BRAND.blue : BRAND.muted }}>
+            <MoreHorizontal size={21} />
+            Тағы
+          </button>
+        </div>
+      </nav>
+
+      {more && (
+        <Sheet title="Бөлімдер" onClose={() => setMore(false)}>
+          <div className="grid min-h-0 grid-cols-2 gap-2 overflow-y-auto p-4">
+            {navItems.filter((n) => !MOBILE_MAIN.includes(n.id)).map(({ id, label, icon: Icon, needsExam }) => {
+              const on = current === id
+              return (
+                <button key={id} disabled={needsExam && !exam} onClick={() => { setMore(false); nav({ view: id }) }}
+                  className="flex min-h-[64px] items-center gap-2.5 rounded-2xl border px-3 py-3 text-left text-sm font-semibold disabled:opacity-35"
+                  style={on ? { background: BRAND.ink, color: '#fff', borderColor: BRAND.ink } : { borderColor: BRAND.line }}>
+                  <Icon size={20} className="shrink-0" /> {label}
+                </button>
+              )
+            })}
+            <a href="/admin" className="col-span-2 mt-1 rounded-2xl px-3 py-3 text-center text-sm" style={{ color: BRAND.muted }}>← Негізгі админ</a>
+          </div>
+        </Sheet>
+      )}
+
+      {newOpen && group && (
+        <Sheet title="Жаңа айлық БТС" onClose={() => setNewOpen(false)}>
+          <div className="space-y-3 p-5">
+            <p className="text-sm" style={{ color: BRAND.muted }}>«{group.name}» тобына жаңа ай ашылады. Сұрақтар мен кілтті кейін «Сынақты басқару» бөлімінде енгізесіз.</p>
+            <input type="month" value={newMonth} onChange={(e) => setNewMonth(e.target.value)} className="w-full rounded-xl border bg-white px-3 py-2.5" style={{ borderColor: BRAND.line }} aria-label="Ай" />
+            <button disabled={busy} onClick={createMonth} className="w-full rounded-xl py-3 font-semibold text-white disabled:opacity-50" style={{ background: BRAND.ink }}>Ай ашу</button>
+          </div>
+        </Sheet>
+      )}
+
       {groupModal && (
         <GroupModal
           group={groupModal === 'new' ? null : groupModal}
@@ -380,7 +446,7 @@ function Admin() {
         />
       )}
 
-      {msg && <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-lg px-4 py-2 text-sm text-white" style={{ background: BRAND.ink }} role="status">{msg}</div>}
+      {msg && <div className="fixed bottom-24 left-1/2 md:bottom-6 z-50 -translate-x-1/2 rounded-lg px-4 py-2 text-sm text-white" style={{ background: BRAND.ink }} role="status">{msg}</div>}
     </div>
   )
 }
