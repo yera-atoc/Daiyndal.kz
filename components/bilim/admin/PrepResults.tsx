@@ -1,11 +1,11 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
-import { BRAND } from '@/components/bilim/admin/shared'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { BRAND, post } from '@/components/bilim/admin/shared'
 import { PREP_KINDS, prepKind, type PrepKind } from '@/lib/prepTopics'
 
 type Cell = { name: string; exam: string; score: number; max: number; correct: number; questions: number; at: string | null }
-type Data = { exams: { id: string; title: string }[]; students: string[]; cells: Cell[] }
+type Data = { exams: { id: string; title: string }[]; students: string[]; cells: Cell[]; solutions?: { ready: number | null; total: number } }
 
 const vNo = (id: string) => Number(/-v(\d+)$/.exec(id)?.[1] ?? 0)
 const tone = (p: number) => (p >= 80 ? { bg: '#DCFCE7', fg: '#15803D' } : p >= 60 ? { bg: '#E0EAFF', fg: '#1D4ED8' } : p >= 40 ? { bg: '#FEF3C7', fg: '#B45309' } : { bg: '#FEE2E2', fg: '#B91C1C' })
@@ -129,7 +129,54 @@ export default function PrepResults({ group, onOpenExam }: { group: string; onOp
           </table>
         </div>
       </div>
+      {data.solutions && <SolutionsCard group={group} init={data.solutions} />}
       <p className="text-xs" style={{ color: BRAND.muted }}>Ұяшықта — дұрыс жауап саны; нұсқа астында — орташа % · тапсырған оқушы саны. Оқушы бір нұсқаны қайта тапсырса, соңғысы саналады. Нұсқаны басса, оның толық нәтижесі ашылады.</p>
+    </div>
+  )
+}
+
+// Видео-түсіндірмелерді алдын ала дайындау: оқушы басқанда бірден ашылсын
+function SolutionsCard({ group, init }: { group: string; init: { ready: number | null; total: number } }) {
+  const [ready, setReady] = useState(init.ready)
+  const [run, setRun] = useState(false)
+  const [msg, setMsg] = useState('')
+  const stop = useRef(false)
+  const start = async () => {
+    setRun(true)
+    setMsg('')
+    stop.current = false
+    try {
+      for (;;) {
+        const j = await post<{ made: number; failed: number; left: number; ready: number }>({ action: 'gen-solutions', group })
+        setReady(j.ready)
+        if (!j.left) { setMsg('Барлығы дайын ✓'); break }
+        if (!j.made && j.failed) { setMsg('ИИ қазір жауап бермей тұр. Бірнеше минуттан кейін қайта басыңыз — дайындалғандары сақталды.'); break }
+        if (stop.current) break
+      }
+    } catch (e: any) {
+      setMsg(e.message)
+    } finally {
+      setRun(false)
+    }
+  }
+  if (ready === null) return <p className="rounded-2xl border bg-amber-50 p-3 text-sm text-amber-800" style={{ borderColor: '#FDE68A' }}>Видео-түсіндірмелер сақталуы үшін bt_solutions кестесінің SQL-ін іске қосыңыз.</p>
+  const p = init.total ? Math.round((ready / init.total) * 100) : 0
+  return (
+    <div className="rounded-2xl border bg-white p-4" style={{ borderColor: BRAND.line }}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="font-semibold">▶ Видео-түсіндірмелер</div>
+          <div className="text-sm" style={{ color: BRAND.muted }}>{ready} / {init.total} сұрақ дайын · оқушы басқанда бірден ашылады</div>
+        </div>
+        {ready < init.total && (
+          <button onClick={() => (run ? (stop.current = true) : start())} className="rounded-xl px-4 py-2 text-sm font-semibold text-white" style={{ background: run ? BRAND.muted : BRAND.ink }}>
+            {run ? 'Тоқтату' : 'Барлығын дайындау'}
+          </button>
+        )}
+      </div>
+      <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full transition-all" style={{ width: `${p}%`, background: BRAND.green }} /></div>
+      {run && <p className="mt-2 text-xs" style={{ color: BRAND.muted }}>Дайындалуда… Бетті жаппаңыз (бір сұраққа бірнеше секунд).</p>}
+      {msg && <p className="mt-2 text-xs" style={{ color: BRAND.muted }}>{msg}</p>}
     </div>
   )
 }

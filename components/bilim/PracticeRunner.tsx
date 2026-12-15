@@ -236,10 +236,14 @@ function Review({ data, onRetake }: { data: Data; onRetake: () => void }) {
   // Қате сұрақтардың видео-түсіндірмесін алдын ала дайындап қоямыз — басқанда бірден ашылсын
   useEffect(() => {
     if (!kind) return
-    const wrong = Array.from({ length: subject.questions }, (_, i) => i).filter((i) => key[i] && answers[i] !== key[i] && questions[i]?.text)
+    // Тек алғашқы 3 қатесі, бірінен соң бірі — ИИ шектеуіне тимейік
+    const wrong = Array.from({ length: subject.questions }, (_, i) => i).filter((i) => key[i] && answers[i] !== key[i] && questions[i]?.text).slice(0, 3)
     let alive = true
     ;(async () => {
-      for (let i = 0; i < wrong.length && alive; i += 2) await Promise.allSettled(wrong.slice(i, i + 2).map((j) => loadSolution(exam.id, subject.id, j + 1)))
+      for (const j of wrong) {
+        if (!alive) break
+        await loadSolution(exam.id, subject.id, j + 1).catch(() => null)
+      }
     })()
     return () => { alive = false }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -352,7 +356,7 @@ function Review({ data, onRetake }: { data: Data; onRetake: () => void }) {
           options={(questions[reel]?.options ?? []).slice(0, subject.options)}
           correct={key[reel] ?? ''}
           mine={answers[reel] ?? ''}
-          load={() => loadSolution(exam.id, subject.id, reel + 1)}
+          load={() => loadSolution(exam.id, subject.id, reel + 1).catch(() => basicSolution(kind, questions[reel] ?? {}))}
           onClose={() => setReel(null)}
         />
       )}
@@ -390,4 +394,16 @@ function loadSolution(exam: string, subject: string, n: number): Promise<Solutio
     solCache.set(k, p)
   }
   return p
+}
+
+// ИИ шешімі әзірге дайын болмаса — тақырып ережесі мен мысалынан қысқа түсіндірме (бірден ашылады)
+function basicSolution(kind: PrepKind | null, q: Question): Solution {
+  const n = kind ? noteFor(kind, q.topic) : null
+  const steps = n
+    ? [
+        { line: n.rule, say: n.about },
+        { line: n.ex.replace(/^Мысал:\s*/, ''), say: 'Мысалға қара: осы ереже есепте дәл осылай қолданылады' },
+      ]
+    : [{ line: q.topic ?? 'Шешімі', say: 'Дұрыс жауапты қарап, есепті өзің қайта шығарып көр' }]
+  return { topic: q.topic ?? '', key: [], steps, answer: '', traps: {}, tip: 'Толық видео-шешім кейінірек осы жерде шығады' }
 }

@@ -19,7 +19,7 @@ export class LlmError extends Error {
   }
 }
 
-type Opts = { system: string[]; messages: ChatMsg[]; maxTokens: number; webSearch?: boolean; model?: { anthropic?: string; gemini?: string } }
+type Opts = { system: string[]; messages: ChatMsg[]; maxTokens: number; webSearch?: boolean; json?: boolean; model?: { anthropic?: string; gemini?: string } }
 
 async function anthropic(o: Opts): Promise<string> {
   const key = process.env.ANTHROPIC_API_KEY!
@@ -75,7 +75,7 @@ async function gemini(o: Opts): Promise<string> {
   const body: Record<string, unknown> = {
     systemInstruction: { parts: o.system.map((text) => ({ text })) },
     contents: o.messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
-    generationConfig: { maxOutputTokens: Math.max(o.maxTokens, 1024) * 4 }, // «ойлау» токендеріне де орын
+    generationConfig: { maxOutputTokens: Math.max(o.maxTokens, 1024) * 4, ...(o.json && !o.webSearch ? { responseMimeType: 'application/json' } : {}) }, // «ойлау» токендеріне де орын
   }
   const call = (b: Record<string, unknown>) =>
     fetch(`${GEMINI}/models/${encodeURIComponent(model)}:generateContent`, {

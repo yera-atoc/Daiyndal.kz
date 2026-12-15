@@ -190,7 +190,7 @@ export default function SolutionReel({
                     {sol.steps.slice(0, stepsShown).map((st, i) => {
                       const now = scene.kind === 'step' && i === scene.i
                       return (
-                        <div key={i} className={`max-w-full text-center text-[22px] font-bold leading-snug tabular-nums transition-opacity duration-500 ${now ? 'reel-in' : ''}`} style={{ opacity: now || scene.kind !== 'step' ? 1 : 0.55 }}>
+                        <div key={i} className={`max-w-full text-center leading-snug tabular-nums transition-opacity duration-500 ${st.line.length > 48 ? 'text-[16px] font-semibold' : 'text-[22px] font-bold'} ${now ? 'reel-in' : ''}`} style={{ opacity: now || scene.kind !== 'step' ? 1 : 0.55 }}>
                           <Marked s={st.line} />
                         </div>
                       )
@@ -204,7 +204,7 @@ export default function SolutionReel({
                     {scene.kind === 'answer' && (
                       <div className="reel-pop mt-3 w-full rounded-2xl bg-emerald-50 p-4 text-center ring-2 ring-emerald-300">
                         <div className="text-xs font-bold uppercase tracking-wider text-emerald-700">Жауабы</div>
-                        <div className="mt-1 text-[34px] font-extrabold leading-tight text-indigo-700">{correct}) {renderMath(right)}</div>
+                        <div className={`mt-1 font-extrabold leading-tight text-indigo-700 ${right.length > 24 ? 'text-xl' : 'text-[34px]'}`}>{correct}) {renderMath(right)}</div>
                       </div>
                     )}
                   </div>

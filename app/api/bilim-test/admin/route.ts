@@ -41,6 +41,8 @@ export const fetchCache = 'force-no-store'
 const denied = () => NextResponse.json({ error: 'Рұқсат жоқ' }, { status: 401 })
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status })
 
+export const maxDuration = 60
+
 export async function GET(req: NextRequest) {
   if (!(await isAdmin())) return denied()
   try {
@@ -88,7 +90,9 @@ export async function GET(req: NextRequest) {
           cells.push({ name: sub.student_name, exam: e.id, score: g.score, max: cfg.max, correct: g.correct, questions: cfg.questions, at: sub.submitted_at ?? null })
         }
       }
-      return NextResponse.json({ prep: { exams: prep.map((e) => ({ id: e.id, title: e.title })), students: students.map((s) => s.full_name), cells } })
+      const sol = await supabaseAdmin.from('bt_solutions').select('exam_id').in('exam_id', prep.map((e) => e.id))
+      const total = prep.reduce((p, e) => p + e.subjects.reduce((q, s) => q + s.questions, 0), 0)
+      return NextResponse.json({ prep: { exams: prep.map((e) => ({ id: e.id, title: e.title })), students: students.map((s) => s.full_name), cells, solutions: { ready: sol.error ? null : sol.data.length, total } } })
     }
     // Бір оқушының барлық сынақтағы нәтижесі (профильдегі «Барлық нәтижелер»)
     const who = req.nextUrl.searchParams.get('studentAll')
@@ -277,6 +281,29 @@ export async function POST(req: NextRequest) {
     }
     // Сынақтың барлық нәтижесін өшіру (қайтарылмайды): тек b.confirm === true болғанда
     // ── НЗМ апталық тест: кілті бар JSON-нан 6 пәнді (таймерімен) жасайды немесе кілтін жаңартады
+    // Видео-түсіндірмелерді алдын ала дайындау: бір шақыруда ~45 сек ішінде келесі дайын еместерді жасайды
+    if (action === 'gen-solutions') {
+      const { makeSolution } = await import('@/lib/solutionServer')
+      const gid = String(b.group ?? '')
+      const prep = (await listExams(gid, 'only')).filter((e) => /_prep-[a-z]+-v\d+$/.test(e.id)).sort((x, y) => x.id.localeCompare(y.id))
+      const have = await supabaseAdmin.from('bt_solutions').select('exam_id, subject, n').in('exam_id', prep.map((e) => e.id))
+      if (have.error) return bad('bt_solutions кестесі жоқ: алдымен SQL-ді іске қосыңыз', 400)
+      const done = new Set((have.data ?? []).map((r: any) => `${r.exam_id}|${r.subject}|${r.n}`))
+      const todo: [string, string, number][] = []
+      for (const e of prep) for (const s of e.subjects) for (let n = 1; n <= s.questions; n++) if (!done.has(`${e.id}|${s.id}|${n}`)) todo.push([e.id, s.id, n])
+      const t0 = Date.now()
+      let made = 0, failed = 0
+      const full = new Map<string, any>()
+      while (todo.length && Date.now() - t0 < 42000) {
+        const [eid, sid, n] = todo.shift()!
+        if (!full.has(eid)) full.set(eid, await getExam(eid))
+        const ex = full.get(eid)
+        const sol = ex ? await makeSolution(ex, sid, n, Math.max(5000, 50000 - (Date.now() - t0))) : null
+        sol ? made++ : failed++
+        if (failed >= 3 && !made) break // ИИ жауап бермей тұр — тоқтаймыз
+      }
+      return NextResponse.json({ made, failed, left: todo.length, ready: done.size + made })
+    }
     if (action === 'import-weekly') {
       const group = (await listGroups()).find((g) => g.id === String(b.group ?? ''))
       if (!group) return bad('Топ табылмады', 404)
