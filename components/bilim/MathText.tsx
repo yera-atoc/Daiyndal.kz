@@ -43,6 +43,9 @@ function split(s: string): [number, string, string, number] | null {
     if (s[r] === '(') re = match(s, r)
     else while (re + 1 < s.length && TOK.test(s[re + 1])) re++
     if (ls < 0 || re < 0) continue
+    // Сөйлем соңындағы нүкте/үтір бөлшекке кірмейді: «3 1/3.» → 1/3
+    if (s[r] !== '(') while (re > r && /[,.]/.test(s[re])) re--
+    if (s[l] !== ')') while (ls < l && /[,.]/.test(s[ls])) ls++
     const left = s.slice(ls, l + 1)
     const right = s.slice(r, re + 1)
     // «a / b» бос орынмен — тек жақшалы операндта (мысалы 1 / (300 + 1/2))
@@ -66,6 +69,62 @@ export function renderMath(s: string, d = 0): ReactNode[] {
     </span>,
     ...renderMath(s.slice(b), d),
   ]
+}
+
+// ——— Есептің шарты: формула жолдың ортасынан бөлініп кетпесін
+const CYR_WORD = /[А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі]{2,}/
+const OP = /[=<>≤≥≠/:+\-–−·×|^²³]/
+/** Сөзсіз таза өрнек пе (мыс. «(2 – x)/3 – (x – 2)/4 < 0», «0,(6) : 3 = 4 : x») */
+export function isFormula(t: string) {
+  const s = t.trim()
+  return s.length >= 3 && !CYR_WORD.test(s) && /[0-9a-zA-Z]/.test(s) && OP.test(s) && !/[?]$/.test(s)
+}
+/** «Мәтін: өрнек» → [мәтін, өрнек]; өрнек жоқ болса — null */
+export function splitStatement(s: string): [string, string] | null {
+  for (let i = s.indexOf(':'); i > 0; i = s.indexOf(':', i + 1)) {
+    const head = s.slice(0, i + 1)
+    const tail = s.slice(i + 1).trim()
+    if (CYR_WORD.test(head) && !tail.includes('\n') && isFormula(tail)) return [head.trim(), tail.replace(/\.$/, '')]
+  }
+  return null
+}
+
+/** Мәтін ішіндегі өрнектерді бүтін ұстайды: сыймаса — бүтіндей келесі жолға түседі */
+export function renderInline(s: string): ReactNode[] {
+  const parts = s.split(/(\s+)/)
+  const out: ReactNode[] = []
+  let run: string[] = []
+  const flush = () => {
+    if (!run.length) return
+    const txt = run.join('').trim()
+    const lead = run.join('').match(/^\s*/)?.[0] ?? ''
+    if (isFormula(txt) && txt.includes(' ')) {
+      if (lead) out.push(lead)
+      out.push(<span key={`r${k++}`} className="inline-block max-w-full overflow-x-auto whitespace-nowrap align-middle">{renderMath(txt)}</span>)
+      const trail = run.join('').match(/\s*$/)?.[0] ?? ''
+      if (trail) out.push(trail)
+    } else out.push(...renderMath(run.join('')))
+    run = []
+  }
+  for (const p of parts) {
+    if (p.includes('\n')) { flush(); out.push(p); continue } // жол ауысуы сақталсын
+    if (/^\s+$/.test(p) || p === '') { run.push(p); continue }
+    if (CYR_WORD.test(p)) { flush(); out.push(...renderMath(p)) } else run.push(p)
+  }
+  flush()
+  return out
+}
+
+/** Есеп шарты: «…табыңыз: өрнек» болса, өрнек жеке жолда, бөлінбей тұрады */
+export function renderStatement(s: string): ReactNode {
+  const sp = splitStatement(s)
+  if (!sp) return <>{renderInline(s)}</>
+  return (
+    <>
+      {renderInline(sp[0])}
+      <span className="mt-1.5 block overflow-x-auto whitespace-nowrap py-0.5 text-[1.05em]">{renderMath(sp[1])}</span>
+    </>
+  )
 }
 
 export default function MathText({ text }: { text: string }) {
