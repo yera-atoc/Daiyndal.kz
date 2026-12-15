@@ -8,6 +8,7 @@ import { collectMistakes } from '@/lib/bilimMistakes'
 import type { StudentResult } from '@/lib/bilimTestResults'
 import { fileSrc } from '@/lib/fileUrl'
 import QuestionText from '@/components/bilim/QuestionText'
+import { renderMath } from '@/components/bilim/MathText'
 
 const storeKey = (exam: string, student: string) => `bt_mistakes:${exam}:${student}`
 function loadFixed(k: string): string[] {
@@ -122,7 +123,7 @@ export default function MistakeDrill({ data, onBack }: { data: StudentResult; on
               return (
                 <button key={l} onClick={() => choose(l)} disabled={answered} className={`flex items-center gap-3 rounded-xl border-2 px-3 py-2.5 text-left transition ${tone}`}>
                   <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-bold ${answered && l === m.key ? 'bg-emerald-500 text-white' : answered && l === pick ? 'bg-red-500 text-white' : 'bg-slate-100 text-slate-600'}`}>{l}</span>
-                  <span className="text-[15px]">{q.options?.[i] ?? ''}</span>
+                  <span className="text-[15px]">{renderMath(q.options?.[i] ?? '')}</span>
                 </button>
               )
             })}

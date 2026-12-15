@@ -5,6 +5,7 @@ import { LETTERS, isMultiQ, optionsFor } from '@/lib/bilimTest'
 import { fileSrc } from '@/lib/fileUrl'
 import { useProctor } from '@/components/useProctor'
 import QuestionText from '@/components/bilim/QuestionText'
+import { renderMath } from '@/components/bilim/MathText'
 
 export type SheetSubject = { id: string; name: string; questions: number; options: number; minutes?: number; penalty?: number; per?: number; multiFrom?: number }
 
@@ -226,7 +227,7 @@ export default function AnswerSheet({
                       className={`flex items-center gap-3 rounded-xl border-2 px-3 py-2.5 text-left transition ${isOn(a, l) ? 'border-blue-600 bg-blue-50' : 'border-slate-200 active:border-blue-300'}`}
                     >
                       <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-bold ${isOn(a, l) ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}`}>{l}</span>
-                      <span className="text-[15px]">{q?.options?.[k] ?? ''}</span>
+                      <span className="text-[15px]">{renderMath(q?.options?.[k] ?? '')}</span>
                     </button>
                   ))}
                 </div>

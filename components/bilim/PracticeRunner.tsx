@@ -7,6 +7,7 @@ import { useProctor } from '@/components/useProctor'
 import QuestionText from '@/components/bilim/QuestionText'
 import { parseCompare } from '@/lib/compareRows'
 import { noteFor, prepKind, type PrepKind } from '@/lib/prepTopics'
+import { renderMath } from '@/components/bilim/MathText'
 
 // Дайындық сынағы: сұрақтар мәтінімен, нұсқаларымен экранда. Тапсырған соң
 // бірден тексеріліп, әр сұрақтың дұрыс жауабы көрсетіледі. Қайта тапсыруға болады.
@@ -162,7 +163,7 @@ function Runner({ data, onSubmitted }: { data: Data; onSubmitted: () => Promise<
               <div className="rounded-2xl border border-slate-200 bg-white p-4">
                 <div className="flex gap-2">
                   <span className="shrink-0 font-bold text-slate-400 tabular-nums">{i + 1}.</span>
-                  {parseCompare(q.text) ? <div className="min-w-0 flex-1"><QuestionText text={q.text!} /></div> : <p className={`whitespace-pre-wrap font-medium leading-relaxed ${isPic(q.text) ? 'text-6xl leading-none' : ''}`}>{q.text || `${i + 1}-сұрақ`}</p>}
+                  {parseCompare(q.text) ? <div className="min-w-0 flex-1"><QuestionText text={q.text!} /></div> : <p className={`whitespace-pre-wrap font-medium leading-relaxed ${isPic(q.text) ? 'text-6xl leading-none' : ''}`}>{q.text ? renderMath(q.text) : `${i + 1}-сұрақ`}</p>}
                 </div>
                 {q.image && <img src={fileSrc(q.image)} alt="" className="mt-3 max-h-80 w-full rounded-lg object-contain" />}
                 <div className="mt-3 space-y-2">
@@ -175,7 +176,7 @@ function Runner({ data, onSubmitted }: { data: Data; onSubmitted: () => Promise<
                         className={`flex w-full items-start gap-3 rounded-xl border-2 px-3 py-2.5 text-left transition ${on ? 'border-blue-600 bg-blue-50' : 'border-slate-200 active:border-blue-300'}`}
                       >
                         <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-bold ${on ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-500'}`}>{l}</span>
-                        <span className="pt-0.5 leading-snug">{q.options?.[j] ?? ''}</span>
+                        <span className="pt-0.5 leading-snug">{renderMath(q.options?.[j] ?? '')}</span>
                       </button>
                     )
                   })}
@@ -299,7 +300,7 @@ function Review({ data, onRetake }: { data: Data; onRetake: () => void }) {
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex gap-2">
                     <span className="shrink-0 font-bold text-slate-400 tabular-nums">{i + 1}.</span>
-                    {parseCompare(q.text) ? <div className="min-w-0 flex-1"><QuestionText text={q.text!} /></div> : <p className={`whitespace-pre-wrap font-medium leading-relaxed ${isPic(q.text) ? 'text-6xl leading-none' : ''}`}>{q.text || `${i + 1}-сұрақ`}</p>}
+                    {parseCompare(q.text) ? <div className="min-w-0 flex-1"><QuestionText text={q.text!} /></div> : <p className={`whitespace-pre-wrap font-medium leading-relaxed ${isPic(q.text) ? 'text-6xl leading-none' : ''}`}>{q.text ? renderMath(q.text) : `${i + 1}-сұрақ`}</p>}
                   </div>
                   <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${ok ? 'bg-emerald-100 text-emerald-700' : a ? 'bg-red-100 text-red-600' : 'bg-amber-100 text-amber-700'}`}>{ok ? 'дұрыс' : a ? 'қате' : 'бос'}</span>
                 </div>
@@ -310,7 +311,7 @@ function Review({ data, onRetake }: { data: Data; onRetake: () => void }) {
                     return (
                       <div key={l} className={`flex items-start gap-3 rounded-xl px-3 py-2 ${right ? 'bg-emerald-50 ring-1 ring-emerald-300' : mine ? 'bg-red-50 ring-1 ring-red-300' : ''}`}>
                         <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold ${right ? 'bg-emerald-600 text-white' : mine ? 'bg-red-500 text-white' : 'bg-slate-100 text-slate-500'}`}>{l}</span>
-                        <span className="text-[15px] leading-snug">{q.options?.[j] ?? ''}</span>
+                        <span className="text-[15px] leading-snug">{renderMath(q.options?.[j] ?? '')}</span>
                         {mine && <span className="ml-auto shrink-0 text-xs text-slate-500">сенің жауабың</span>}
                       </div>
                     )
@@ -335,8 +336,8 @@ function TopicHint({ kind, topic, open = false }: { kind: PrepKind; topic?: stri
     <details open={open} className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-sm">
       <summary className="cursor-pointer font-semibold text-amber-800">💡 {topic} — түсіндіру</summary>
       <p className="mt-1.5 leading-relaxed text-slate-700">{n.about}</p>
-      <p className="mt-1.5 font-mono text-[13px] text-slate-900">{n.rule}</p>
-      <p className="mt-1.5 text-slate-600"><b>Мысал:</b> {n.ex}</p>
+      <p className="mt-1.5 font-mono text-[13px] text-slate-900">{renderMath(n.rule)}</p>
+      <p className="mt-1.5 text-slate-600"><b>Мысал:</b> {renderMath(n.ex)}</p>
     </details>
   )
 }

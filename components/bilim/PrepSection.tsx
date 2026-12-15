@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { renderMath } from '@/components/bilim/MathText'
 import { PREP_KINDS, QUANT_GUIDE, topicsFor, type PrepKind } from '@/lib/prepTopics'
 
 type PSubject = { id: string; name: string; questions: number; max: number; score: number | null; correct: number | null }
@@ -73,8 +74,8 @@ export default function PrepSection({ kind, practice, onPractice }: { kind: Prep
                   {on && (
                     <div className="space-y-2 border-t border-slate-100 px-4 pb-4 pt-3 text-[15px]">
                       <p className="leading-relaxed text-slate-700">{n.about}</p>
-                      <p className="rounded-lg bg-slate-50 px-3 py-2 font-mono text-sm font-semibold text-slate-900">{n.rule}</p>
-                      <p className="text-slate-600"><b>Мысал:</b> {n.ex}</p>
+                      <p className="rounded-lg bg-slate-50 px-3 py-2 font-mono text-sm font-semibold text-slate-900">{renderMath(n.rule)}</p>
+                      <p className="text-slate-600"><b>Мысал:</b> {renderMath(n.ex)}</p>
                     </div>
                   )}
                 </div>
