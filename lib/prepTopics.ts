@@ -1,18 +1,23 @@
 // НЗМ дайындық бөлімдері («Математика», «Сандық сипаттама», кейін «Жаратылыстану»):
 // нұсқалар — practice сынақтары, id: `<топ>_prep-<kind>-v<N>`; тақырыптар — қысқа түсіндірме + ереже + мысал
-export type PrepKind = 'math' | 'quant' | 'science'
+export type PrepKind = 'math' | 'quant' | 'science' | 'kazakh' | 'russian' | 'english'
 export type TopicNote = { about: string; rule: string; ex: string }
 
 export const PREP_KINDS: { kind: PrepKind; label: string }[] = [
   { kind: 'math', label: 'Математика' },
   { kind: 'quant', label: 'Сандық сипаттама' },
   { kind: 'science', label: 'Жаратылыстану' },
+  { kind: 'kazakh', label: 'Қазақ тілі' },
+  { kind: 'russian', label: 'Орыс тілі' },
+  { kind: 'english', label: 'Ағылшын тілі · тест' },
 ]
 
 export function prepKind(examId: string): PrepKind | null {
-  const m = /_prep-(math|quant|science)-v\d+$/.exec(examId)
+  const m = /_prep-(math|quant|science|kazakh|russian|english)-v\d+$/.exec(examId)
   return m ? (m[1] as PrepKind) : null
 }
+
+import { ENGLISH_NOTES, KAZAKH_NOTES, RUSSIAN_NOTES, SCIENCE_NOTES } from '@/lib/prepNotes2'
 
 export const QUANT_GUIDE = [
   'A — A қатарындағы мән үлкен; B — B қатарындағы мән үлкен; C — мәндер тең; D — ақпарат жеткіліксіз.',
@@ -95,11 +100,63 @@ export const QUANT_NOTES: Record<string, TopicNote> = {
   'Жай сандар': { about: 'Жай санның тек екі бөлгіші бар: 1 және өзі. Жалғыз жұп жай сан — 2. 1 жай сан емес.', rule: 'Жай сандар: 2, 3, 5, 7, 11, 13, …', ex: 'x > 2 жай сан: 3, 5, 7… → x ≥ 3 болғандықтан D.' },
 }
 
+const NOTES: Record<PrepKind, Record<string, TopicNote>> = { math: MATH_NOTES, quant: QUANT_NOTES, science: SCIENCE_NOTES, kazakh: KAZAKH_NOTES, russian: RUSSIAN_NOTES, english: ENGLISH_NOTES }
+
 export function noteFor(kind: PrepKind, topic?: string): TopicNote | null {
   if (!topic) return null
-  return (kind === 'math' ? MATH_NOTES : kind === 'quant' ? QUANT_NOTES : {})[topic] ?? null
+  return NOTES[kind][topic] ?? null
 }
 
 export function topicsFor(kind: PrepKind): [string, TopicNote][] {
-  return Object.entries(kind === 'math' ? MATH_NOTES : kind === 'quant' ? QUANT_NOTES : {})
+  return Object.entries(NOTES[kind])
+}
+
+// Тестте балл жинауға көмектесетін лайфхактар
+export const LIFEHACKS: Record<PrepKind, string[]> = {
+  math: [
+    'Алдымен оңай сұрақтарды шығар: 1 минутта шықпаса, белгілеп, келесіге өт — соңында қайт.',
+    'Жауапты нұсқалардан тексер: табылған санды шартқа қойып көр (теңдеу, процент, бөлшек).',
+    'Процент есебінде «неден?» деп сұра: қай сан 100% екенін анықта.',
+    'Бөлшек пен периодты бөлшекті жай бөлшекке айналдыр: 0,(3) = 1/3, 0,(6) = 2/3.',
+    'Масштабта см → км: 1 : 100 000 ⇒ 1 см = 1 км. Аудан масштабтың квадратымен өзгереді.',
+    'Логикалық есептерде сурет сал: бағана, аралық, қабат — «аралық = зат – 1».',
+    'Бос қалдырма: айыппұл жоқ болса, ең ықтимал нұсқаны белгіле.',
+  ],
+  quant: [
+    'Алдымен шартты оқы: «натурал», «оң», «теріс», «бүтін» сөздері D-ны жоққа шығаруы мүмкін.',
+    'Әріптерге 4 мән қой: 2, 1/2, –1, 0. Нәтиже өзгерсе — D.',
+    'Есептеудің қажеті жоқ болса, есептеме: 24 · 26 = 25² – 1 сияқты тәсілдерді пайдалан.',
+    'Бірліктерді теңестір: сағат ↔ минут, км/сағ ↔ м/с (÷ 3,6).',
+    'Сандық мән нақты болса (шарт біреуін анықтаса), D болмайды — A, B не C.',
+    'Бір сұраққа 30 секундтан артық кетпесін: 60 сұрақ — 30 минут.',
+  ],
+  science: [
+    'Сұрақтағы кілт сөзге назар аудар: «ең үлкен», «тек өсімдікте», «тірі емес».',
+    'Формула бар есепте бірліктерді тексер: г → кг, см → м.',
+    'Қоректік тізбекте әрқашан өсімдіктен баста: өндіруші → тұтынушы → жыртқыш.',
+    'Карта есебі: 1 : 100 000 — 1 см = 1 км, 1 : 1 000 000 — 1 см = 10 км.',
+    'Белгісіз нұсқаларды алып таста — 2 нұсқа қалса, дұрысын табу оңай.',
+  ],
+  kazakh: [
+    'Синоним/антоним сұрағында екі сөзді бір сөйлемге қойып тексер.',
+    'Үндестік заңы: жалғау түбірдің соңғы буынына қарай жуан не жіңішке болады.',
+    'Септікті сұрақ қойып анықта: мектептен → кімнен? неден? → шығыс.',
+    'Сөйлем мүшесін табу үшін алдымен баяндауышты (соңындағы етістік) тап, сосын бастауышты.',
+    'Мәтін сұрағында жауабын мәтіннен тауып, асты сызып алып белгіле.',
+  ],
+  russian: [
+    'Падеж определяй вопросом: (о) школе → о чём? → предложный.',
+    'НЕ с глаголами — раздельно; с прилагательными — слитно, если есть синоним без «не».',
+    'Запятая перед «а», «но» — всегда; при одиночном «и» между однородными — нет.',
+    'Ищи грамматическую основу: сколько основ — столько частей в сложном предложении.',
+    'В вопросах по тексту ответ всегда подтверждается словами из текста.',
+  ],
+  english: [
+    'Маркер сөздерді тап: every day → Present Simple, now / Look! → Continuous, yesterday / ago → Past Simple.',
+    'already, just, yet, ever, since, for → Present Perfect.',
+    'If-бөлігінде will жоқ: If it rains, we will stay.',
+    'a / an дыбысқа қарай: an hour, a university.',
+    'much — санауға келмейтін (water), many — көпше (apples).',
+    'Модальдан кейін to жоқ: should study (have to — ерекше).',
+  ],
 }

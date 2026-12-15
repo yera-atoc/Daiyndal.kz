@@ -15,3 +15,14 @@ describe('НЗМ дайындық бөлімдері', () => {
     expect(noteFor('math', 'жоқ')).toBeNull()
   })
 })
+
+describe('жаңа бөлімдер', () => {
+  it('тілдер мен жаратылыстану: id, түсіндірме, лайфхак', async () => {
+    const { prepKind, topicsFor, LIFEHACKS, PREP_KINDS } = await import('@/lib/prepTopics')
+    for (const k of ['science', 'kazakh', 'russian', 'english'] as const) {
+      expect(prepKind(`nzm_prep-${k}-v3`)).toBe(k)
+      expect(topicsFor(k)).toHaveLength(10)
+    }
+    for (const k of PREP_KINDS) expect(LIFEHACKS[k.kind].length).toBeGreaterThanOrEqual(5)
+  })
+})

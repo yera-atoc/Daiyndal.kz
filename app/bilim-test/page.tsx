@@ -82,7 +82,7 @@ type Practice = {
 type Upcoming = { id: string; weekly?: boolean; title: string; opens_at: string; subjects: string[] }
 type TMaterial = { id: string; title: string; description: string | null; url: string | null; subject: string; created_at: string }
 type Me = { student: { id: string; name: string }; group: { id: string; name: string }; open: OpenExam[]; upcoming?: Upcoming[]; now?: number; results: Summary[]; practice?: Practice[]; season?: SeasonView | null; materials?: TMaterial[] }
-type Tab = 'tests' | 'formulas' | 'prep-math' | 'prep-quant' | 'prep-science' | 'weekly' | 'level' | 'coach' | 'english' | 'lessons' | 'plan' | 'shorts' | 'results' | 'rating'
+type Tab = 'tests' | 'formulas' | 'prep-math' | 'prep-quant' | 'prep-science' | 'prep-kazakh' | 'prep-russian' | 'prep-english' | 'weekly' | 'level' | 'coach' | 'english' | 'lessons' | 'plan' | 'shorts' | 'results' | 'rating'
 // Сөздік тесттер «Ағылшын тілі» бөліміне шығады
 const isVocab = (e: { id: string; title: string }) => /сөздік/i.test(e.title) || /_sozdik-v|vocab/i.test(e.id)
 

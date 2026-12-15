@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { renderMath } from '@/components/bilim/MathText'
-import { PREP_KINDS, QUANT_GUIDE, topicsFor, type PrepKind } from '@/lib/prepTopics'
+import { LIFEHACKS, PREP_KINDS, QUANT_GUIDE, topicsFor, type PrepKind } from '@/lib/prepTopics'
 
 type PSubject = { id: string; name: string; questions: number; max: number; score: number | null; correct: number | null }
 type P = { id: string; title: string; subjects: PSubject[] }
@@ -58,9 +58,18 @@ export default function PrepSection({ kind, practice, onPractice }: { kind: Prep
         </div>
       </section>
 
+      {LIFEHACKS[kind]?.length > 0 && (
+        <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+          <h2 className="mb-2 font-bold text-emerald-900">⚡ Тестте балл жинау лайфхактары</h2>
+          <ul className="space-y-1.5 text-[15px] text-slate-700">
+            {LIFEHACKS[kind].map((l) => <li key={l} className="flex gap-2"><span className="text-emerald-600">✓</span><span>{renderMath(l)}</span></li>)}
+          </ul>
+        </section>
+      )}
+
       {topics.length > 0 && (
         <section>
-          <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">Тақырыптар · {topics.length}</h2>
+          <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">Тақырыптар · формулалар мен ережелер · {topics.length}</h2>
           <div className="space-y-2">
             {topics.map(([t, n], i) => {
               const on = open === t
