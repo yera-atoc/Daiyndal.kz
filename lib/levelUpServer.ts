@@ -1,5 +1,5 @@
 // «Деңгей» деректерін серверде жинау (route-тар ортақ қолданады): сынақтар, тақырыптар, XP, апталық рейтинг.
-import { listExams, listGroups, listStudents, listSubmissions } from '@/lib/bilimTestStore'
+import { getExam, listExams, listGroups, listStudents, listSubmissionsMany } from '@/lib/bilimTestStore'
 import { seasonView } from '@/lib/bilimSeasonServer'
 import { shortName, topicStats } from '@/lib/bilimTest'
 import { dayKey, streak } from '@/lib/daily'
@@ -24,10 +24,11 @@ export async function saveState(id: string, st: State) {
 }
 
 export async function computeLevelUp(me: { id: string; full_name: string; group_id: string }, state: State | null) {
+  // Жылдамдық: сұрақтарсыз жеңіл тізім, жауаптар бір сұраумен (бұрын әр сынаққа жеке сұрау — «Деңгей» ұзақ ашылатын)
   const [season, exams, drills, daily] = await Promise.all([
     seasonView(me.group_id, { id: me.id }),
-    listExams(me.group_id, 'none', true),
-    listExams(me.group_id, 'only', true),
+    listExams(me.group_id, 'none'),
+    listExams(me.group_id, 'only'),
     supabaseAdmin.from('bt_daily_answers').select('day, answers, correct').eq('student_id', me.id).order('day', { ascending: false }).limit(400),
   ])
   if (daily.error) throw new Error(daily.error.message)
@@ -38,16 +39,18 @@ export async function computeLevelUp(me: { id: string; full_name: string; group_
     .map((m) => ({ month: m.month, name: m.name, scores: row!.cells[m.month]!.scores, maxes: Object.fromEntries(m.subjects.map((s) => [s.id, s.max])) }))
 
   // Тақырыптар: менің тапсырған ең соңғы жарияланған сынағым
+  const published = [...exams].filter((x) => x.published).reverse()
+  const drillIds = drills.map((e) => e.id)
+  const [mineBy, drillSubs] = await Promise.all([listSubmissionsMany(published.map((e) => e.id), me.full_name), listSubmissionsMany(drillIds)])
   const topics: TopicRow[] = []
-  for (const e of [...exams].filter((x) => x.published).reverse()) {
-    const mine = (await listSubmissions(e.id)).filter((s) => s.student_name === me.full_name)
-    if (!mine.length) continue
-    for (const sub of mine) {
-      const cfg = e.subjects.find((s) => s.id === sub.subject)
-      if (!cfg) continue
-      for (const t of topicStats(cfg, e.answer_key[cfg.id], sub.answers, e.questions?.[cfg.id])) topics.push({ subject: cfg.id, ...t })
+  const last = published.find((e) => (mineBy.get(e.id) ?? []).length)
+  if (last) {
+    const full = await getExam(last.id)
+    for (const sub of mineBy.get(last.id) ?? []) {
+      const cfg = full?.subjects.find((s) => s.id === sub.subject)
+      if (!full || !cfg) continue
+      for (const t of topicStats(cfg, full.answer_key[cfg.id], sub.answers, full.questions?.[cfg.id])) topics.push({ subject: cfg.id, ...t })
     }
-    break
   }
 
   // Дайындық сынақтары: менің барлық тапсырғандарым (XP) және топтың осы аптадағылары (апталық рейтинг)
@@ -56,8 +59,8 @@ export async function computeLevelUp(me: { id: string; full_name: string; group_
   const practiceToday = new Set<string>()
   const myDrills: { day: string }[] = []
   const weekDrills = new Map<string, number>() // толық аты → осы аптадағы саны
-  for (const e of drills) {
-    for (const s of await listSubmissions(e.id)) {
+  for (const id of drillIds) {
+    for (const s of drillSubs.get(id) ?? []) {
       if (!s.submitted_at) continue
       const day = dayKey(new Date(s.submitted_at))
       if (s.student_name === me.full_name) {

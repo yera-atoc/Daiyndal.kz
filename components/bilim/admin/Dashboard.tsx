@@ -162,59 +162,16 @@ export default function Dashboard({ data, exam, onOpenStudent }: { data: Resp; e
         />
         <Kpi label="Ең жоғары балл" value={top ? `${top.total}` : '—'} sub={top?.name} tone={BRAND.blue} />
         <Kpi
-          label="40%-дан төмен"
-          value={a.totals.length ? `${a.totals.filter((t) => pct(t.total, a.max) < 40).length}` : '—'}
-          sub={keyed < exam.subjects.length ? `Кілт: ${keyed} / ${exam.subjects.length} пән` : a.totals.some((t) => pct(t.total, a.max) < 40) ? 'оқушыға көмек керек' : 'бәрі жақсы ✓'}
-          tone={a.totals.some((t) => pct(t.total, a.max) < 40) ? BRAND.red : BRAND.text}
+          label="Сынақ күйі"
+          small
+          value={exam.published ? 'Жарияланды' : opensLater(exam) ? `Ашылады: ${new Date(exam.opens_at!).toLocaleString('kk-KZ', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Almaty' })}` : exam.open_subjects.length ? 'Жүріп жатыр' : 'Жабық'}
+          sub={`Кілт: ${keyed} / ${exam.subjects.length} пән`}
+          tone={exam.published ? BRAND.green : exam.open_subjects.length ? BRAND.blue : BRAND.text}
         />
       </div>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:gap-5 lg:grid-cols-2 lg:[&>*:last-child:nth-child(odd)]:col-span-2">
-        {/* Пәндер */}
-        <Panel title="Пәндер бойынша орташа" note={data.previous ? `сызықша — ${data.previous.title}` : undefined}>
-          <div className="space-y-3.5">
-            {a.subjects.map(({ s, n, now, prev }) => (
-              <div key={s.id}>
-                <div className="flex items-baseline justify-between text-sm">
-                  <span className="font-medium">{s.name}</span>
-                  <span style={{ color: BRAND.muted }}>
-                    {now !== null ? <b style={{ color: BRAND.text }}>{Math.round(now)} %</b> : '—'}
-                    {now !== null && prev !== null && (
-                      <span className="ml-1.5 font-semibold" style={{ color: now >= prev ? BRAND.blue : BRAND.red }}>
-                        {sign(Math.round(now - prev))}
-                      </span>
-                    )}
-                    <span className="ml-2 text-xs">{n} оқушы</span>
-                  </span>
-                </div>
-                <div className="relative mt-1.5 h-2.5 rounded-full" style={{ background: BRAND.paper }}>
-                  {now !== null && <div className="h-full rounded-full" style={{ width: `${now}%`, background: now < 40 ? BRAND.red : BRAND.blue }} />}
-                  {prev !== null && <div className="absolute -top-1 h-4.5 w-[3px] rounded-full" style={{ left: `calc(${prev}% - 1px)`, height: 18, background: BRAND.text }} />}
-                </div>
-              </div>
-            ))}
-          </div>
-        </Panel>
-
-        {/* Алдыңғы аймен салыстыру — бар болса ғана */}
-        {data.previous && !exam.practice && (
-          <Panel title="Өзгеріс" note={`${data.previous.title}мен салыстырғанда`}>
-            <div className="mb-1 text-xs font-semibold uppercase tracking-wide" style={{ color: BRAND.blue }}>Ең көп өскендер</div>
-            <MoverList items={[...a.movers].sort((x, y) => y.d - x.d).filter((m) => m.d > 0).slice(0, 5)} empty="Әзірге өскен оқушы жоқ" onOpen={onOpenStudent} />
-            {a.movers.some((m) => m.d < 0) ? (
-              <>
-                <div className="mb-1 mt-4 text-xs font-semibold uppercase tracking-wide" style={{ color: BRAND.red }}>Назар аудару керек · балы түскендер</div>
-                <MoverList items={[...a.movers].sort((x, y) => x.d - y.d).filter((m) => m.d < 0).slice(0, 5)} empty="" onOpen={onOpenStudent} />
-              </>
-            ) : (
-              <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700">Балы түскен оқушы жоқ ✓</p>
-            )}
-          </Panel>
-        )}
-      </div>
-
       {/* Топтың штрих-коды */}
-      <Panel title="Топтың штрих-коды" note="әр сызық — бір оқушы">
+      <Panel title="Топтың штрих-коды" note="Әр сызық — бір оқушы. Сызықты басыңыз — оқушының профилі ашылады.">
         {a.totals.length === 0 ? (
           <p className="py-10 text-center text-sm" style={{ color: BRAND.muted }}>
             {keyed === 0 ? 'Жауап кілтін енгізгеннен кейін нәтижелер осында көрінеді.' : 'Әзірге тексерілген жауап парағы жоқ.'}
@@ -253,7 +210,7 @@ export default function Dashboard({ data, exam, onOpenStudent }: { data: Resp; e
                     <b>{a.rk.place[hovered.name]}. {hovered.name}</b> — {hovered.total} балл ({fmtPct(pct(hovered.total, a.max))})
                   </>
                 ) : (
-                  <span style={{ color: BRAND.muted }}>Сызықты басса — оқушының профилі</span>
+                  <span style={{ color: BRAND.muted }}>Сызықтың үстіне апарыңыз</span>
                 )}
               </span>
               <span className="flex gap-4 text-xs" style={{ color: BRAND.muted }}>
@@ -266,7 +223,50 @@ export default function Dashboard({ data, exam, onOpenStudent }: { data: Resp; e
         )}
       </Panel>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:gap-5 lg:grid-cols-2 lg:[&>*:last-child:nth-child(odd)]:col-span-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:gap-5 lg:grid-cols-2">
+        {/* Пәндер */}
+        <Panel title="Пәндер бойынша орташа" note={data.previous ? `сызықша — ${data.previous.title}` : undefined}>
+          <div className="space-y-3.5">
+            {a.subjects.map(({ s, n, now, prev }) => (
+              <div key={s.id}>
+                <div className="flex items-baseline justify-between text-sm">
+                  <span className="font-medium">{s.name}</span>
+                  <span style={{ color: BRAND.muted }}>
+                    {now !== null ? <b style={{ color: BRAND.text }}>{Math.round(now)} %</b> : '—'}
+                    {now !== null && prev !== null && (
+                      <span className="ml-1.5 font-semibold" style={{ color: now >= prev ? BRAND.blue : BRAND.red }}>
+                        {sign(Math.round(now - prev))}
+                      </span>
+                    )}
+                    <span className="ml-2 text-xs">{n} оқушы</span>
+                  </span>
+                </div>
+                <div className="relative mt-1.5 h-2.5 rounded-full" style={{ background: BRAND.paper }}>
+                  {now !== null && <div className="h-full rounded-full" style={{ width: `${now}%`, background: now < 40 ? BRAND.red : BRAND.blue }} />}
+                  {prev !== null && <div className="absolute -top-1 h-4.5 w-[3px] rounded-full" style={{ left: `calc(${prev}% - 1px)`, height: 18, background: BRAND.text }} />}
+                </div>
+              </div>
+            ))}
+          </div>
+        </Panel>
+
+        {/* Айлар бойынша */}
+        <Panel title="Топтың орташа балы айлар бойынша">
+          {a.trend.length >= 2 ? (
+            <ProgressChart points={a.trend} />
+          ) : (
+            <p className="py-10 text-center text-sm" style={{ color: BRAND.muted }}>Екі айдың нәтижесі жиналғанда динамика көрінеді.</p>
+          )}
+        </Panel>
+
+        {/* Өскендер / төмендегендер */}
+        <Panel title="Ең көп өскендер" note={data.previous ? `${data.previous.title}мен салыстырғанда` : undefined}>
+          <MoverList items={[...a.movers].sort((x, y) => y.d - x.d).filter((m) => m.d > 0).slice(0, 6)} empty="Салыстыратын алдыңғы ай жоқ" onOpen={onOpenStudent} />
+        </Panel>
+        <Panel title="Назар аудару керек" note="балы төмендегендер">
+          <MoverList items={[...a.movers].sort((x, y) => x.d - y.d).filter((m) => m.d < 0).slice(0, 6)} empty="Балы төмендеген оқушы жоқ" onOpen={onOpenStudent} />
+        </Panel>
+
         {/* Ең қиын сұрақтар */}
         <Panel title="Ең қиын сұрақтар" note="ең аз дұрыс жауап берілгендер">
           {a.hard.length === 0 ? (
@@ -276,7 +276,7 @@ export default function Dashboard({ data, exam, onOpenStudent }: { data: Resp; e
               <thead>
                 <tr className="text-left text-xs" style={{ color: BRAND.muted }}>
                   <th className="pb-2 font-medium">Сұрақ</th>
-                  {a.hard.some((h) => h.topic) && <th className="pb-2 font-medium">Тақырып</th>}
+                  <th className="pb-2 font-medium">Тақырып</th>
                   <th className="pb-2 text-right font-medium">Дұрыс</th>
                   <th className="pb-2 text-right font-medium">Жиі қате</th>
                 </tr>
@@ -285,7 +285,7 @@ export default function Dashboard({ data, exam, onOpenStudent }: { data: Resp; e
                 {a.hard.slice(0, 8).map((h) => (
                   <tr key={`${h.subject}${h.n}`} className="border-t" style={{ borderColor: BRAND.line }}>
                     <td className="py-2 font-medium">{h.subject} №{h.n}</td>
-                    {a.hard.some((h) => h.topic) && <td className="py-2" style={{ color: BRAND.muted }}>{h.topic ?? '—'}</td>}
+                    <td className="py-2" style={{ color: BRAND.muted }}>{h.topic ?? '—'}</td>
                     <td className="py-2 text-right font-semibold tabular-nums" style={{ color: h.rate < 0.4 ? BRAND.red : BRAND.text }}>{Math.round(h.rate * 100)} %</td>
                     <td className="py-2 text-right tabular-nums">{h.trap ?? '—'}</td>
                   </tr>
@@ -295,17 +295,11 @@ export default function Dashboard({ data, exam, onOpenStudent }: { data: Resp; e
           )}
         </Panel>
 
-        {/* Айлар бойынша */}
-        {a.trend.length >= 2 && (
-          <Panel title="Топтың орташа балы айлар бойынша">
-            <ProgressChart points={a.trend} />
-          </Panel>
-        )}
-
         {/* Әлсіз тақырыптар */}
-        {a.topics.length > 0 && (
         <Panel title="Топ бойынша әлсіз тақырыптар">
-          {(
+          {a.topics.length === 0 ? (
+            <p className="py-6 text-center text-sm" style={{ color: BRAND.muted }}>«Сұрақтар» бөлімінде тақырыптарды жазсаңыз, осында шығады.</p>
+          ) : (
             <div className="space-y-3">
               {a.topics.slice(0, 7).map((t) => {
                 const p = (t.c / t.t) * 100
@@ -324,9 +318,22 @@ export default function Dashboard({ data, exam, onOpenStudent }: { data: Resp; e
             </div>
           )}
         </Panel>
-        )}
       </div>
 
+      {a.missing.length > 0 && (
+        <Panel title="Тапсырмағандар" note={`${a.missing.length} оқушыда тапсырылмаған пән бар`}>
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
+            {a.missing.map((m) => (
+              <button key={m.name} onClick={() => onOpenStudent(m.name)} className="flex min-w-0 items-baseline justify-between gap-3 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-slate-50">
+                <span className="shrink-0 font-medium">{m.name}</span>
+                <span className="min-w-0 truncate text-right text-xs" style={{ color: BRAND.muted }}>
+                  {m.left.length === exam.subjects.length ? 'ешбір пән' : m.left.join(', ')}
+                </span>
+              </button>
+            ))}
+          </div>
+        </Panel>
+      )}
     </div>
   )
 }

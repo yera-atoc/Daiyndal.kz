@@ -6,6 +6,7 @@ import { QuestBoard, useQuests } from '@/components/planner/Quests'
 import { plannerEnabled } from '@/lib/planner'
 import { lessonsFor, isLessonTest } from '@/lib/lessons'
 import { useCallback, useEffect, useState } from 'react'
+import { BarChart3, CalendarCheck, ClipboardCheck, Sparkles, Trophy } from 'lucide-react'
 import { popupBefore, popupFor } from '@/lib/popups'
 import PhysFormulas from '@/components/bilim/PhysFormulas'
 import { formulasAllowed } from '@/lib/physFormulas'
@@ -473,8 +474,38 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
           </>
         )}
       </main>
+      {/* Телефон: негізгі бөлімдер төменде — бір басумен (жоғарғы толық мәзір де орнында) */}
+      {!sheet && !drill && !daily && !gate && (
+        <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden" aria-label="Негізгі бөлімдер">
+          <div className="mx-auto flex max-w-3xl">
+            {([
+              ['tests', 'Сынақ', ClipboardCheck],
+              ...(hasWeekly ? [['weekly', 'Апталық', CalendarCheck]] : []),
+              ['results', 'Нәтижелерім', BarChart3],
+              ['rating', 'Рейтинг', Trophy],
+              ...(nish ? [['level', 'Деңгей', Sparkles]] : []),
+            ] as [Tab, string, typeof Trophy][]).map(([t, l, Icon]) => {
+              const on = tab === t && !detail
+              return (
+                <button key={t} onClick={() => go(t)} className={`relative flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-semibold ${on ? 'text-blue-600' : 'text-slate-500'}`} aria-current={on ? 'page' : undefined}>
+                  <Icon size={21} strokeWidth={on ? 2.4 : 2} />
+                  {l}
+                  {t === 'results' && me.results.length > 0 && <span className="absolute right-[22%] top-1 min-w-[16px] rounded-full bg-blue-600 px-1 text-[10px] leading-4 text-white">{me.results.length}</span>}
+                </button>
+              )
+            })}
+          </div>
+        </nav>
+      )}
     </>
   )
+}
+
+// Кейбір браузерде kk-KZ айлары жоқ («M12 19» болып шығады) — өзіміз жазамыз
+const KZ_MONTHS = ['қаңтар', 'ақпан', 'наурыз', 'сәуір', 'мамыр', 'маусым', 'шілде', 'тамыз', 'қыркүйек', 'қазан', 'қараша', 'желтоқсан']
+function kzWhen(iso: string | number | Date) {
+  const d = new Date(new Date(iso).getTime() + 5 * 3600_000) // Алматы уақыты (UTC+5)
+  return `${d.getUTCDate()} ${KZ_MONTHS[d.getUTCMonth()]}, ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`
 }
 
 function Empty({ title, text }: { title: string; text: string }) {
@@ -541,7 +572,7 @@ function EventCountdown({ ev }: { ev: CabinetEvent }) {
   }, [])
   const left = Math.max(0, Math.floor((target - now) / 1000))
   const d = Math.floor(left / 86400), h = Math.floor((left % 86400) / 3600), m = Math.floor((left % 3600) / 60), sec = left % 60
-  const when = new Date(target).toLocaleString('kk-KZ', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Almaty' })
+  const when = kzWhen(target)
   const cell = (v: number, l: string) => (
     <div className="flex min-w-[64px] flex-col items-center rounded-xl bg-white/15 px-2 py-2">
       <span className="text-3xl font-bold tabular-nums">{String(v).padStart(2, '0')}</span>
@@ -583,7 +614,7 @@ function Countdown({ u, skew, onDue }: { u: Upcoming; skew: number; onDue: () =>
     return () => clearInterval(t)
   }, [left > 0]) // eslint-disable-line react-hooks/exhaustive-deps
   const d = Math.floor(left / 86400), h = Math.floor((left % 86400) / 3600), m = Math.floor((left % 3600) / 60), sec = left % 60
-  const when = new Date(target).toLocaleString('kk-KZ', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Almaty' })
+  const when = kzWhen(target)
   const cell = (v: number, l: string) => (
     <div className="flex min-w-[64px] flex-col items-center rounded-xl bg-white/15 px-2 py-2">
       <span className="text-3xl font-bold tabular-nums">{String(v).padStart(2, '0')}</span>

@@ -4,6 +4,7 @@ import ChatWidget from '@/components/site/ChatWidget'
 import ErrorReporter from '@/components/ErrorReporter'
 import RegisterSW from '@/components/pwa/RegisterSW'
 import Script from 'next/script'
+import '@/lib/belesFonts'
 import './globals.css'
 
 // Негізгі мәтін. cyrillic-ext – қазақ әріптері (Ә Ғ Қ Ң Ө Ұ Ү Һ І) үшін міндетті
@@ -35,7 +36,7 @@ export default function RootLayout({
   return (
     <html lang="kk">
       <body
-        className={`${inter.variable} ${display.variable} font-sans bg-[#F5F7FB] text-ink antialiased`}
+        className={`${inter.variable} ${display.variable} font-sans beles-type bg-[#F5F7FB] text-ink antialiased`}
       >
         {children}
         <ChatWidget />
