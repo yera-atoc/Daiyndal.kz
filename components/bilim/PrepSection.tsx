@@ -69,7 +69,7 @@ export default function PrepSection({ kind, practice, onPractice }: { kind: Prep
 
       {topics.length > 0 && (
         <section>
-          <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">Тақырыптар · формулалар мен ережелер · {topics.length}</h2>
+          <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">{['kazakh', 'russian', 'english'].includes(kind) ? 'Мәтінмен жұмыс дағдылары' : 'Тақырыптар · формулалар мен ережелер'} · {topics.length}</h2>
           <div className="space-y-2">
             {topics.map(([t, n], i) => {
               const on = open === t

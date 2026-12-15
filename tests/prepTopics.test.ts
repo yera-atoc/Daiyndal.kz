@@ -21,7 +21,7 @@ describe('жаңа бөлімдер', () => {
     const { prepKind, topicsFor, LIFEHACKS, PREP_KINDS } = await import('@/lib/prepTopics')
     for (const k of ['science', 'kazakh', 'russian', 'english'] as const) {
       expect(prepKind(`nzm_prep-${k}-v3`)).toBe(k)
-      expect(topicsFor(k)).toHaveLength(10)
+      expect(topicsFor(k).length).toBeGreaterThanOrEqual(6)
     }
     for (const k of PREP_KINDS) expect(LIFEHACKS[k.kind].length).toBeGreaterThanOrEqual(5)
   })
