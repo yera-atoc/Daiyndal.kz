@@ -146,7 +146,7 @@ export function ExamPicker({ exams, current, onPick }: { exams: ExamRow[]; curre
           <div className="space-y-3 p-4">
             <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
               {SECTIONS.map((x) => (
-                <button key={x.id} onClick={() => { setSec(x.id); setSubj(null); setQ('') }} className="rounded-lg px-2 py-2 text-sm font-semibold transition"
+                <button key={x.id} onClick={() => { setSec(x.id); setSubj(null); setQ('') }} className="whitespace-nowrap rounded-lg px-1 py-2 text-[13px] font-semibold transition sm:px-2 sm:text-sm"
                   style={sec === x.id && !query ? { background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,.12)' } : { color: BRAND.muted }}>
                   {x.label} <span className="font-normal opacity-60">{count(x.id)}</span>
                 </button>

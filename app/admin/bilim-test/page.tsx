@@ -155,13 +155,13 @@ function Admin() {
     <div className="min-h-screen md:grid md:grid-cols-[232px_1fr]" style={{ background: BRAND.paper, color: BRAND.text }}>
       {/* Бүйір мәзір */}
       <aside className="border-b bg-white md:sticky md:top-0 md:h-screen md:border-b-0 md:border-r" style={{ borderColor: BRAND.line }}>
-        <div className="flex items-center justify-between px-5 py-4 md:block">
+        <div className="flex items-center justify-between px-3 py-2 md:block md:px-5 md:py-4">
           <a href="/admin" aria-label="Админ панель">
-            <img src="/beles-logo.png" alt="Beles education" className="h-9 w-auto" />
+            <img src="/beles-logo.png" alt="Beles education" className="h-7 w-auto md:h-9" />
           </a>
           <div className="text-xs md:mt-3" style={{ color: BRAND.muted }}>Білім тексеру</div>
         </div>
-        <nav className="grid grid-cols-2 gap-1 px-3 pb-3 sm:grid-cols-5 md:block md:space-y-0.5 md:px-3" aria-label="Бөлімдер">
+        <nav className="flex gap-1 overflow-x-auto px-3 pb-2 [scrollbar-width:none] md:block md:space-y-0.5 md:overflow-visible md:pb-3" aria-label="Бөлімдер">
           {NAV.map(({ id, label, icon: Icon, needsExam }) => {
             const disabled = needsExam && !exam
             const active = current === id
@@ -170,11 +170,11 @@ function Admin() {
                 key={id}
                 disabled={disabled}
                 onClick={() => nav({ view: id })}
-                className="relative flex min-w-0 items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium transition-colors disabled:opacity-35 md:w-full md:gap-3 md:px-3 md:text-sm"
+                className="relative flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-left text-[13px] font-medium transition-colors disabled:opacity-35 md:w-full md:gap-3 md:px-3 md:py-2 md:text-sm"
                 style={{ background: active ? BRAND.ink : 'transparent', color: active ? '#fff' : BRAND.text }}
                 aria-current={active ? 'page' : undefined}
               >
-                <Icon size={17} strokeWidth={2} />
+                <Icon size={16} strokeWidth={2} />
                 {label}
                 {id === 'settings' && exam && dirty && <span className="ml-auto h-2 w-2 rounded-full" style={{ background: BRAND.red }} />}
               </button>
@@ -192,12 +192,12 @@ function Admin() {
 
       <div className="min-w-0">
         {/* Жоғарғы жолақ: топ және ай */}
-        <header className="sticky top-0 z-20 border-b bg-white/90 backdrop-blur" style={{ borderColor: BRAND.line }}>
-          <div className="flex flex-wrap items-center gap-2 px-5 py-3 lg:px-8">
+        <header className="z-20 border-b bg-white/90 backdrop-blur md:sticky md:top-0" style={{ borderColor: BRAND.line }}>
+          <div className="flex flex-wrap items-center gap-2 px-3 py-2 md:px-5 md:py-3 lg:px-8">
             <GroupPicker groups={data.groups} current={group} onPick={(id) => nav({ group: id })} />
             <ExamPicker exams={data.exams} current={exam ? data.exams.find((e) => e.id === exam.id) ?? { id: exam.id, title: exam.title, month: exam.month } : null} onPick={(id) => nav({ exam: id })} />
-            <div className="ml-auto flex flex-wrap items-center gap-2">
-              <input type="month" value={newMonth} onChange={(e) => setNewMonth(e.target.value)} className="rounded-lg border bg-white px-2 py-1.5 text-sm" style={{ borderColor: BRAND.line }} aria-label="Жаңа ай" />
+            <div className="flex items-center gap-2 md:ml-auto">
+              <input type="month" value={newMonth} onChange={(e) => setNewMonth(e.target.value)} className="w-[8.5rem] rounded-lg border bg-white px-2 py-1.5 text-sm" style={{ borderColor: BRAND.line }} aria-label="Жаңа ай" />
               <button disabled={busy || !group} onClick={createMonth} className="flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm font-semibold text-white" style={{ background: BRAND.ink }}>
                 <Plus size={15} /> Ай ашу
               </button>
@@ -205,10 +205,10 @@ function Admin() {
           </div>
         </header>
 
-        <main className="px-5 py-6 lg:px-8">
-          <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <main className="px-3 py-4 md:px-5 md:py-6 lg:px-8">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 md:mb-5">
             <div>
-              <h1 className="font-display text-2xl font-semibold tracking-tight md:text-[28px]">
+              <h1 className="font-display text-xl font-semibold tracking-tight md:text-[28px]">
                 {current === 'groups' ? 'Топтар' : current === 'students' ? 'Оқушылар' : current === 'rating' ? 'Рейтинг' : current === 'vocab' ? 'Күнделікті сөздік · нәтижелер' : current === 'plans' ? 'НЗМ · апталық жоспарлар' : exam ? `${exam.title}` : group?.name}
               </h1>
               <p className="mt-1 text-sm" style={{ color: BRAND.muted }}>
@@ -218,7 +218,7 @@ function Admin() {
               </p>
             </div>
             {exam && (current === 'overview' || current === 'results') && (
-              <div className="flex gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   disabled={busy}
                   onClick={() => {
@@ -229,20 +229,21 @@ function Admin() {
                     save({ ...exam, published: !exam.published }, exam.published ? 'Жариялау тоқтатылды' : 'Нәтиже жарияланды')
                   }}
                   title={exam.published ? 'Басып, жасыру' : 'Басып, жариялау'}
-                  className="rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-80 disabled:opacity-50"
+                  className="shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-80 disabled:opacity-50"
                   style={exam.published ? { background: '#DCFCE7', color: '#15803D' } : { background: '#16A34A', color: '#fff' }}
                 >
-                  {exam.published ? 'Жарияланған ✓ · жасыру' : 'Жарияланбаған · Жариялау →'}
+                  {exam.published ? 'Жарияланған ✓' : 'Жариялау →'}
                 </button>
-                <a href={`/admin/bilim-test/report?group=${exam.group_id}&exam=${exam.id}`} className="rounded-lg px-3 py-1.5 text-sm font-semibold text-white" style={{ background: BRAND.blue }}>
-                  Барлығының PDF есебі
-                </a>
-                <a href={`/admin/bilim-test/month?month=${exam.month}`} className="rounded-lg border px-3 py-1.5 text-sm font-semibold" style={{ borderColor: BRAND.blue, color: BRAND.blue }}>
-                  Айдың барлық топтары · PDF / Excel
-                </a>
-                <a href={`/admin/bilim-test/certificates?exam=${exam.id}`} className="rounded-lg border px-3 py-1.5 text-sm font-semibold" style={{ borderColor: BRAND.blue, color: BRAND.blue }}>
-                  Мадақтамалар
-                </a>
+                <details className="relative">
+                  <summary className="flex cursor-pointer list-none items-center gap-1 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-semibold [&::-webkit-details-marker]:hidden" style={{ borderColor: BRAND.blue, color: BRAND.blue }}>
+                    Есептер ▾
+                  </summary>
+                  <div className="absolute left-0 top-full z-30 mt-1 w-60 overflow-hidden rounded-xl border bg-white text-sm shadow-lg md:left-auto md:right-0" style={{ borderColor: BRAND.line }}>
+                    <a href={`/admin/bilim-test/report?group=${exam.group_id}&exam=${exam.id}`} className="block px-3 py-2.5 hover:bg-slate-50">Топтың PDF есебі</a>
+                    <a href={`/admin/bilim-test/month?month=${exam.month}`} className="block border-t px-3 py-2.5 hover:bg-slate-50" style={{ borderColor: BRAND.line }}>Айдың барлық топтары · PDF / Excel</a>
+                    <a href={`/admin/bilim-test/certificates?exam=${exam.id}`} className="block border-t px-3 py-2.5 hover:bg-slate-50" style={{ borderColor: BRAND.line }}>Мадақтамалар</a>
+                  </div>
+                </details>
               </div>
             )}
           </div>
