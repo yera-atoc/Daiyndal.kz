@@ -20,7 +20,7 @@ const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.le
 
 function Panel({ title, note, children, className = '' }: { title: string; note?: string; children: React.ReactNode; className?: string }) {
   return (
-    <section className={`rounded-2xl border bg-white p-5 ${className}`} style={{ borderColor: BRAND.line }}>
+    <section className={`min-w-0 rounded-2xl border bg-white p-4 md:p-5 ${className}`} style={{ borderColor: BRAND.line }}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="font-display text-[15px] font-semibold tracking-tight">{title}</h2>
         {note && <span className="text-xs" style={{ color: BRAND.muted }}>{note}</span>}
@@ -32,7 +32,7 @@ function Panel({ title, note, children, className = '' }: { title: string; note?
 
 function Kpi({ label, value, sub, tone, small }: { label: string; value: string; sub?: React.ReactNode; tone?: string; small?: boolean }) {
   return (
-    <div className="rounded-2xl border bg-white px-5 py-4" style={{ borderColor: BRAND.line }}>
+    <div className="min-w-0 rounded-2xl border bg-white px-4 py-3 md:px-5 md:py-4" style={{ borderColor: BRAND.line }}>
       <div className="text-[13px]" style={{ color: BRAND.muted }}>{label}</div>
       <div className={`font-display mt-1.5 font-semibold leading-none tracking-tight ${small ? 'text-lg leading-[28px]' : 'text-[28px]'}`} style={{ color: tone ?? BRAND.text }}>{value}</div>
       {sub && <div className="mt-2 text-[13px]" style={{ color: BRAND.muted }}>{sub}</div>}
@@ -136,9 +136,9 @@ export default function Dashboard({ data, exam, onOpenStudent }: { data: Resp; e
   const hovered = a.totals.find((t) => t.name === hover)
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-4 md:space-y-5">
       {/* Негізгі көрсеткіштер */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 md:gap-3 lg:grid-cols-4">
         <Kpi
           label="Тапсырғандар"
           value={`${a.submitted} / ${a.roster.length}`}
@@ -223,7 +223,7 @@ export default function Dashboard({ data, exam, onOpenStudent }: { data: Resp; e
         )}
       </Panel>
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:gap-5 lg:grid-cols-2">
         {/* Пәндер */}
         <Panel title="Пәндер бойынша орташа" note={data.previous ? `сызықша — ${data.previous.title}` : undefined}>
           <div className="space-y-3.5">
@@ -322,11 +322,11 @@ export default function Dashboard({ data, exam, onOpenStudent }: { data: Resp; e
 
       {a.missing.length > 0 && (
         <Panel title="Тапсырмағандар" note={`${a.missing.length} оқушыда тапсырылмаған пән бар`}>
-          <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
             {a.missing.map((m) => (
-              <button key={m.name} onClick={() => onOpenStudent(m.name)} className="flex justify-between gap-3 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-slate-50">
-                <span className="font-medium">{m.name}</span>
-                <span className="truncate" style={{ color: BRAND.muted }}>
+              <button key={m.name} onClick={() => onOpenStudent(m.name)} className="flex min-w-0 items-baseline justify-between gap-3 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-slate-50">
+                <span className="shrink-0 font-medium">{m.name}</span>
+                <span className="min-w-0 truncate text-right text-xs" style={{ color: BRAND.muted }}>
                   {m.left.length === exam.subjects.length ? 'ешбір пән' : m.left.join(', ')}
                 </span>
               </button>
@@ -345,8 +345,8 @@ function MoverList({ items, empty, onOpen }: { items: { name: string; total: num
       {items.map((m) => (
         <li key={m.name}>
           <button onClick={() => onOpen(m.name)} className="flex w-full items-center justify-between py-2 text-left text-sm hover:bg-slate-50">
-            <span className="font-medium">{m.name}</span>
-            <span className="flex items-baseline gap-3">
+            <span className="min-w-0 truncate font-medium">{m.name}</span>
+            <span className="flex shrink-0 items-baseline gap-3">
               <span className="tabular-nums" style={{ color: BRAND.muted }}>{m.total}</span>
               <b className="w-12 text-right tabular-nums" style={{ color: m.d >= 0 ? BRAND.blue : BRAND.red }}>{sign(m.d)}</b>
             </span>

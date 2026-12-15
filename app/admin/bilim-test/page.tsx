@@ -152,7 +152,7 @@ function Admin() {
   }
 
   return (
-    <div className="min-h-screen md:grid md:grid-cols-[232px_1fr]" style={{ background: BRAND.paper, color: BRAND.text }}>
+    <div className="min-h-screen overflow-x-clip md:grid md:grid-cols-[232px_minmax(0,1fr)]" style={{ background: BRAND.paper, color: BRAND.text }}>
       {/* Бүйір мәзір */}
       <aside className="border-b bg-white md:sticky md:top-0 md:h-screen md:border-b-0 md:border-r" style={{ borderColor: BRAND.line }}>
         <div className="flex items-center justify-between px-5 py-4 md:block">
