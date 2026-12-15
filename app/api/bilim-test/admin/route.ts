@@ -2,7 +2,7 @@ import { logServerError } from '@/lib/serverLog'
 import { NextRequest, NextResponse } from 'next/server'
 import { isAdmin } from '@/lib/requireAdmin'
 import { syncBtAddToCrm, syncBtDeleteToCrm, syncBtGroupToCrm, syncBtRenameToCrm } from '@/lib/crmSync'
-import { GROUP_ID_RE, MONTH_RE, cleanName, normAnswer, type Exam, type Group, type SubjectConfig } from '@/lib/bilimTest'
+import { GROUP_ID_RE, MONTH_RE, cleanName, gradeSubject, normAnswer, type Exam, type Group, type SubjectConfig } from '@/lib/bilimTest'
 import {
   addStudent,
   deleteGroup,
@@ -16,6 +16,7 @@ import {
   listStudents,
   replaceSubmission,
   listSubmissions,
+  listSubmissionsMany,
   newExam,
   previousScores,
   renameStudent,
@@ -46,8 +47,23 @@ export async function GET(req: NextRequest) {
     const gid = req.nextUrl.searchParams.get('group') || groups[0]?.id
     const group = groups.find((g) => g.id === gid) ?? null
     if (!group) return NextResponse.json({ groups, group: null, students: [], exams: [], exam: null, submissions: [], previous: null })
-    const [students, monthly, tests] = await Promise.all([listStudents(group.id), listExams(group.id), listExams(group.id, 'tests')])
-    const exams = [...monthly, ...tests]
+    const [students, monthly, tests, drills] = await Promise.all([listStudents(group.id), listExams(group.id), listExams(group.id, 'tests'), listExams(group.id, 'only')])
+    const exams = [...monthly, ...tests, ...drills]
+    // Бір оқушының барлық сынақтағы нәтижесі (профильдегі «Барлық нәтижелер»)
+    const who = req.nextUrl.searchParams.get('studentAll')
+    if (who) {
+      const subs = await listSubmissionsMany(exams.map((e) => e.id), who)
+      const rows = exams.flatMap((e) =>
+        e.subjects.flatMap((cfg) => {
+          const sub = (subs.get(e.id) ?? []).find((x) => x.subject === cfg.id)
+          if (!sub) return []
+          const g = gradeSubject(cfg, e.answer_key[cfg.id] ?? [], sub.answers)
+          if (!g) return []
+          return [{ examId: e.id, title: e.title, month: e.month, standalone: !!e.standalone, practice: !!e.practice, subject: cfg.name, score: g.score, max: cfg.max, correct: g.correct, questions: cfg.questions, at: sub.submitted_at ?? null }]
+        })
+      )
+      return NextResponse.json({ studentAll: rows })
+    }
     const eid = req.nextUrl.searchParams.get('exam')
     // Әдепкі — соңғы айлық сынақ; жеке тесттер тізімде «★» белгісімен
     const pick = exams.find((e) => e.id === eid) ?? monthly[monthly.length - 1] ?? tests[tests.length - 1] ?? null
@@ -57,7 +73,7 @@ export async function GET(req: NextRequest) {
       groups,
       group,
       students,
-      exams: exams.map((e) => ({ id: e.id, title: e.title, month: e.month, standalone: !!e.standalone, practice: !!e.practice, created_at: (e as any).created_at ?? null })),
+      exams: exams.map((e) => ({ id: e.id, title: e.title, month: e.month, standalone: !!e.standalone, practice: !!e.practice, created_at: (e as any).created_at ?? null, subjects: e.subjects.map((x) => x.name) })),
       exam,
       submissions: exam ? await listSubmissions(exam.id) : [],
       previous: exam ? await previousScores(exam) : null,

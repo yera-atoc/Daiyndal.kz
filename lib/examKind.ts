@@ -21,3 +21,36 @@ export function examCat(e: E): ExamCat {
   if (!e.standalone || /^(\w+_)?\d{4}-\d{2}$/.test(id) || /бтс|айлық|білім тексеру/.test(t)) return 'month'
   return 'other'
 }
+
+// Админдегі үш бөлім: Пәндер · Апталық тест · БТС (айлық)
+export type ExamSection = 'subjects' | 'week' | 'month'
+export function examSection(e: E): ExamSection {
+  const c = examCat(e)
+  return c === 'week' ? 'week' : c === 'month' ? 'month' : 'subjects'
+}
+
+const SUBJ: [RegExp, string][] = [
+  [/english|ағылшын|vocab|reading|grammar|definition|phrasal|irregular|logic|ielts|toefl/i, 'Ағылшын тілі'],
+  [/сандық|quant/i, 'Сандық сипаттама'],
+  [/математ|math/i, 'Математика'],
+  [/жаратылыстану|science/i, 'Жаратылыстану'],
+  [/қазақ|kazakh/i, 'Қазақ тілі'],
+  [/орыс|russian/i, 'Орыс тілі'],
+  [/физика|physics/i, 'Физика'],
+  [/химия|chem/i, 'Химия'],
+  [/биолог|bio/i, 'Биология'],
+  [/тарих|history/i, 'Тарих'],
+  [/география|geo/i, 'География'],
+]
+
+/** Сынақ қай пәнге жатады (Пәндер бөлімі үшін). Бірнеше пәнді сынақ — «Аралас». */
+export function examSubject(e: E & { subjects?: string[] }): string {
+  const hay = [e.id, e.title, ...(e.subjects ?? [])].join(' ')
+  const found = new Set(SUBJ.filter(([re]) => re.test((e.subjects ?? []).join(' ') || hay)).map(([, n]) => n))
+  if (found.size === 1) return Array.from(found)[0]
+  if (found.size > 1) {
+    const byTitle = SUBJ.find(([re]) => re.test(e.title) || re.test(e.id))
+    return byTitle ? byTitle[1] : 'Аралас'
+  }
+  return SUBJ.find(([re]) => re.test(hay))?.[1] ?? 'Басқа'
+}

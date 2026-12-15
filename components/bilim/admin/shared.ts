@@ -6,7 +6,7 @@ export type Resp = {
   groups: Group[]
   group: Group | null
   students: Student[]
-  exams: { id: string; title: string; month: string; standalone?: boolean; practice?: boolean; created_at?: string | null }[]
+  exams: { id: string; title: string; month: string; standalone?: boolean; practice?: boolean; created_at?: string | null; subjects?: string[] }[]
   exam: Exam | null
   submissions: Submission[]
   previous: { id: string; month: string; title: string; scores: Record<string, ScoreRow> } | null

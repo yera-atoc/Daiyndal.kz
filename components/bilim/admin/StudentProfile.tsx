@@ -1,6 +1,7 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { examSection, examSubject } from '@/lib/examKind'
 import ProgressChart, { type ChartPoint } from '@/components/bilim/ProgressChart'
 import { LETTERS, examMax, gradeSubject, monthName, type Exam, type SubjectConfig, type Student, type Submission } from '@/lib/bilimTest'
 import type { HistPoint } from '@/lib/bilimTestForecast'
@@ -51,6 +52,7 @@ export default function StudentProfile({
         </div>
 
         <div className="space-y-6 px-6 py-5">
+          <AllResults group={exam.group_id} name={student.full_name} />
           <div className="flex items-end justify-between">
             <div>
               <div className="text-sm" style={{ color: BRAND.muted }}>{exam.title}</div>
@@ -197,5 +199,61 @@ function SheetEditor({ s, initial, answerKey, onCancel, onSave }: { s: SubjectCo
         </div>
       </div>
     </div>
+  )
+}
+
+type AllRow = { examId: string; title: string; month: string; standalone: boolean; practice: boolean; subject: string; score: number; max: number; correct: number; questions: number; at: string | null }
+
+// Оқушының барлық сынақтағы нәтижесі бір жерде: БТС · Апталық · Пәндер
+function AllResults({ group, name }: { group: string; name: string }) {
+  const [rows, setRows] = useState<AllRow[] | null>(null)
+  const [tab, setTab] = useState<'month' | 'week' | 'subjects'>('month')
+  useEffect(() => {
+    setRows(null)
+    fetch(`/api/bilim-test/admin?group=${encodeURIComponent(group)}&studentAll=${encodeURIComponent(name)}`, { cache: 'no-store' })
+      .then((r) => r.json()).then((j) => setRows(j.studentAll ?? [])).catch(() => setRows([]))
+  }, [group, name])
+  if (!rows) return <p className="text-sm" style={{ color: BRAND.muted }}>Барлық нәтижелер жүктелуде…</p>
+  const withSec = rows.map((r) => ({ ...r, sec: examSection({ id: r.examId, title: r.title, standalone: r.standalone, practice: r.practice }), subj: examSubject({ id: r.examId, title: r.title, subjects: [r.subject] }) }))
+    .sort((a, b) => (b.at ?? b.month).localeCompare(a.at ?? a.month))
+  const list = withSec.filter((r) => r.sec === tab)
+  const bySubj = new Map<string, typeof list>()
+  for (const r of list) bySubj.set(tab === 'subjects' ? r.subj : r.title, [...(bySubj.get(tab === 'subjects' ? r.subj : r.title) ?? []), r])
+  const tabs = [['month', 'БТС'], ['week', 'Апталық тест'], ['subjects', 'Пәндер']] as const
+  return (
+    <section className="rounded-2xl border p-4" style={{ borderColor: BRAND.line }}>
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h3 className="font-semibold">Барлық нәтижелер</h3>
+        <div className="flex gap-1 rounded-lg bg-slate-100 p-0.5 text-xs font-semibold">
+          {tabs.map(([id, l]) => (
+            <button key={id} onClick={() => setTab(id)} className="rounded-md px-2 py-1" style={tab === id ? { background: '#fff' } : { color: BRAND.muted }}>
+              {l} {withSec.filter((r) => r.sec === id).length}
+            </button>
+          ))}
+        </div>
+      </div>
+      {!list.length && <p className="py-3 text-center text-sm" style={{ color: BRAND.muted }}>Бұл бөлімде тапсырған тест жоқ</p>}
+      <div className="space-y-3">
+        {Array.from(bySubj.entries()).map(([k, rs]) => (
+          <div key={k}>
+            <div className="mb-1 text-xs font-bold uppercase tracking-wide" style={{ color: BRAND.muted }}>{k}</div>
+            <div className="space-y-1">
+              {rs.map((r) => {
+                const p = r.max ? r.score / r.max : 0
+                const d = /(\d{4}-\d{2}-\d{2})$/.exec(r.examId)?.[1] ?? r.at?.slice(0, 10) ?? ''
+                return (
+                  <a key={r.examId + r.subject} href={`/admin/bilim-test?group=${group}&exam=${r.examId}&view=results`} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-slate-50">
+                    <span className="w-16 shrink-0 text-xs tabular-nums" style={{ color: BRAND.muted }}>{d ? d.split('-').reverse().slice(0, 2).join('.') : ''}</span>
+                    <span className="min-w-0 flex-1 truncate">{tab === 'subjects' ? r.title : r.subject}</span>
+                    <span className="h-1.5 w-14 shrink-0 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full" style={{ width: `${p * 100}%`, background: p >= 0.7 ? '#16A34A' : p >= 0.4 ? '#F59E0B' : '#DC2626' }} /></span>
+                    <span className="w-16 shrink-0 text-right font-semibold tabular-nums">{r.score}<span className="font-normal" style={{ color: BRAND.muted }}>/{r.max}</span></span>
+                  </a>
+                )
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
   )
 }

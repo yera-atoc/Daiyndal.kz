@@ -2,10 +2,10 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { ChevronDown, Search, X } from 'lucide-react'
-import { CATS, examCat, type ExamCat } from '@/lib/examKind'
+import { CATS, examCat, examSection, examSubject, type ExamSection } from '@/lib/examKind'
 import { BRAND } from '@/components/bilim/admin/shared'
 
-type ExamRow = { id: string; title: string; month: string; standalone?: boolean; practice?: boolean; created_at?: string | null }
+type ExamRow = { id: string; title: string; month: string; standalone?: boolean; practice?: boolean; created_at?: string | null; subjects?: string[] }
 type GroupRow = { id: string; name: string }
 
 const MONTHS = ['қаңтар', 'ақпан', 'наурыз', 'сәуір', 'мамыр', 'маусым', 'шілде', 'тамыз', 'қыркүйек', 'қазан', 'қараша', 'желтоқсан']
@@ -94,72 +94,99 @@ export function GroupPicker({ groups, current, onPick }: { groups: GroupRow[]; c
   )
 }
 
-// ——— Сынақ таңдау: түрлері (айлық, апталық, сөздік…), іздеу, айлар бойынша топтау
+// ——— Сынақ таңдау: үш бөлім — Пәндер · Апталық тест · БТС
+const SECTIONS: { id: ExamSection; label: string }[] = [
+  { id: 'subjects', label: 'Пәндер' },
+  { id: 'week', label: 'Апталық тест' },
+  { id: 'month', label: 'БТС' },
+]
+
 export function ExamPicker({ exams, current, onPick }: { exams: ExamRow[]; current: ExamRow | null; onPick: (id: string) => void }) {
+  const rows = useMemo(
+    () => exams.map((e) => ({ ...e, cat: examCat(e), sec: examSection(e), subj: examSubject(e), key: sortKey(e) })).sort((a, b) => b.key.localeCompare(a.key) || b.id.localeCompare(a.id)),
+    [exams]
+  )
+  const cur = current ? rows.find((r) => r.id === current.id) : undefined
   const [open, setOpen] = useState(false)
+  const [sec, setSec] = useState<ExamSection>(cur?.sec ?? 'month')
+  const [subj, setSubj] = useState<string | null>(cur?.sec === 'subjects' ? cur.subj : null)
   const [q, setQ] = useState('')
-  const [cat, setCat] = useState<ExamCat | 'all'>('all')
-  const rows = useMemo(() => exams.map((e) => ({ ...e, cat: examCat(e), key: sortKey(e) })).sort((a, b) => b.key.localeCompare(a.key) || b.id.localeCompare(a.id)), [exams])
-  const counts = useMemo(() => Object.fromEntries(CATS.map((c) => [c.id, rows.filter((r) => r.cat === c.id).length])), [rows])
-  const shown = rows.filter((r) => (cat === 'all' || r.cat === cat) && r.title.toLowerCase().includes(q.trim().toLowerCase()))
-  const byMonth = new Map<string, typeof shown>()
-  for (const r of shown) { const m = r.key.slice(0, 7); byMonth.set(m, [...(byMonth.get(m) ?? []), r]) }
-  // Жылдам батырмалар: соңғы айлық және апталық сынақтар
-  const quick = rows.filter((r) => (r.cat === 'month' || r.cat === 'week') && r.id !== current?.id).slice(0, 3)
-  const cc = current ? CATS.find((c) => c.id === examCat(current)) : null
+  useEffect(() => {
+    if (!open || !cur) return
+    setSec(cur.sec)
+    setSubj(cur.sec === 'subjects' ? cur.subj : null)
+  }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!exams.length) return null
+
+  const count = (s: ExamSection) => rows.filter((r) => r.sec === s).length
+  const subjects = Array.from(new Set(rows.filter((r) => r.sec === 'subjects').map((r) => r.subj)))
+  const query = q.trim().toLowerCase()
+  const list = query
+    ? rows.filter((r) => `${r.title} ${r.subj} ${dayOf(r.id).split('-').reverse().join('.')}`.toLowerCase().includes(query))
+    : sec === 'subjects'
+      ? subj ? rows.filter((r) => r.sec === 'subjects' && r.subj === subj) : []
+      : rows.filter((r) => r.sec === sec)
+  const pick = (id: string) => { setOpen(false); setQ(''); onPick(id) }
+  const label = (r: (typeof rows)[number]) => (r.sec === 'month' && !r.standalone ? `БТС · ${monthLabel(r.month)}` : r.title)
+  const sub = (r: (typeof rows)[number]) => {
+    const c = CATS.find((x) => x.id === r.cat)!
+    const d = dayOf(r.id)
+    return [r.sec === 'subjects' ? c.label : r.sec === 'month' ? r.title : '', d ? d.split('-').reverse().join('.') : ''].filter(Boolean).join(' · ')
+  }
+
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
       <button onClick={() => setOpen(true)} className="flex min-w-0 max-w-full items-center gap-2 rounded-xl border bg-white px-3.5 py-2 text-[15px] font-semibold" style={{ borderColor: BRAND.ink }}>
-        {cc && <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: cc.color }} />}
-        <span className="truncate">{current?.title ?? 'Сынақ таңдау'}</span>
-        <span className="shrink-0 rounded-full bg-slate-100 px-2 text-xs font-medium text-slate-500">{exams.length}</span>
+        {cur && <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold uppercase text-slate-500">{cur.sec === 'subjects' ? cur.subj : SECTIONS.find((x) => x.id === cur.sec)!.label}</span>}
+        <span className="truncate">{cur ? label(cur) : 'Сынақ таңдау'}</span>
         <ChevronDown size={17} className="shrink-0" />
       </button>
-      {quick.map((r) => (
-        <button key={r.id} onClick={() => onPick(r.id)} className="hidden max-w-[260px] items-center gap-1.5 truncate rounded-full border px-3 py-1.5 text-sm lg:flex" style={{ borderColor: BRAND.line }}>
-          <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: CATS.find((c) => c.id === r.cat)!.color }} />
-          <span className="truncate">{r.title}</span>
-        </button>
-      ))}
       {open && (
-        <Sheet title="Сынақ таңдау" onClose={() => setOpen(false)}>
+        <Sheet title="Нәтижелерді таңдау" onClose={() => setOpen(false)}>
           <div className="space-y-3 p-4">
-            <SearchBox value={q} onChange={setQ} placeholder="Іздеу: апталық, 13.12, vocabulary…" />
-            <div className="flex flex-wrap gap-1.5">
-              <button onClick={() => setCat('all')} className="rounded-full px-3 py-1.5 text-sm font-medium" style={cat === 'all' ? { background: BRAND.ink, color: '#fff' } : { border: `1px solid ${BRAND.line}` }}>Барлығы · {rows.length}</button>
-              {CATS.filter((c) => counts[c.id] > 0).map((c) => (
-                <button key={c.id} onClick={() => setCat(c.id)} className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium" style={cat === c.id ? { background: c.color, color: '#fff' } : { border: `1px solid ${BRAND.line}` }}>
-                  <span className="h-2 w-2 rounded-full" style={{ background: cat === c.id ? '#fff' : c.color }} />{c.label} · {counts[c.id]}
+            <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
+              {SECTIONS.map((x) => (
+                <button key={x.id} onClick={() => { setSec(x.id); setSubj(null); setQ('') }} className="rounded-lg px-2 py-2 text-sm font-semibold transition"
+                  style={sec === x.id && !query ? { background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,.12)' } : { color: BRAND.muted }}>
+                  {x.label} <span className="font-normal opacity-60">{count(x.id)}</span>
                 </button>
               ))}
             </div>
+            <SearchBox value={q} onChange={setQ} placeholder="Іздеу: 13.12, қараша, vocabulary…" />
           </div>
           <div className="overflow-y-auto px-4 pb-5">
-            {Array.from(byMonth.entries()).map(([m, list]) => (
-              <section key={m} className="mb-4">
-                <h3 className="sticky top-0 bg-white py-1.5 text-xs font-bold uppercase tracking-wider" style={{ color: BRAND.muted }}>{monthLabel(m)}</h3>
-                <div className="space-y-1.5">
-                  {list.map((r) => {
-                    const c = CATS.find((x) => x.id === r.cat)!
-                    const on = r.id === current?.id
-                    return (
-                      <button key={r.id} onClick={() => { setOpen(false); setQ(''); onPick(r.id) }}
-                        className="flex w-full items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition hover:border-blue-400"
-                        style={on ? { borderColor: BRAND.blue, background: '#EFF6FF' } : { borderColor: BRAND.line }}>
-                        <span className="h-9 w-1.5 shrink-0 rounded-full" style={{ background: c.color }} />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[15px] font-semibold">{r.title}</span>
-                          <span className="text-xs" style={{ color: c.color }}>{c.label}{dayOf(r.id) ? ` · ${dayOf(r.id).split('-').reverse().join('.')}` : ''}</span>
-                        </span>
-                        {on && <span className="text-xs font-semibold" style={{ color: BRAND.blue }}>ашық</span>}
-                      </button>
-                    )
-                  })}
-                </div>
-              </section>
-            ))}
-            {!shown.length && <p className="py-6 text-center text-sm" style={{ color: BRAND.muted }}>Ештеңе табылмады</p>}
+            {!query && sec === 'subjects' && !subj && (
+              <div className="grid grid-cols-2 gap-2">
+                {subjects.map((s) => (
+                  <button key={s} onClick={() => setSubj(s)} className="rounded-xl border px-3.5 py-3 text-left transition hover:border-blue-400" style={{ borderColor: BRAND.line }}>
+                    <div className="font-semibold">{s}</div>
+                    <div className="text-xs" style={{ color: BRAND.muted }}>{rows.filter((r) => r.sec === 'subjects' && r.subj === s).length} тест</div>
+                  </button>
+                ))}
+                {!subjects.length && <p className="col-span-2 py-6 text-center text-sm" style={{ color: BRAND.muted }}>Пән бойынша тест жоқ</p>}
+              </div>
+            )}
+            {!query && sec === 'subjects' && subj && (
+              <button onClick={() => setSubj(null)} className="mb-2 text-sm font-semibold" style={{ color: BRAND.blue }}>← Пәндер · {subj}</button>
+            )}
+            <div className="space-y-1.5">
+              {list.map((r) => {
+                const c = CATS.find((x) => x.id === r.cat)!
+                const on = r.id === current?.id
+                return (
+                  <button key={r.id} onClick={() => pick(r.id)} className="flex w-full items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left transition hover:border-blue-400"
+                    style={on ? { borderColor: BRAND.blue, background: '#EFF6FF' } : { borderColor: BRAND.line }}>
+                    <span className="h-8 w-1.5 shrink-0 rounded-full" style={{ background: c.color }} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[15px] font-semibold">{label(r)}</span>
+                      {sub(r) && <span className="block truncate text-xs" style={{ color: BRAND.muted }}>{sub(r)}</span>}
+                    </span>
+                    {on && <span className="text-xs font-semibold" style={{ color: BRAND.blue }}>ашық</span>}
+                  </button>
+                )
+              })}
+              {(query || sec !== 'subjects' || subj) && !list.length && <p className="py-6 text-center text-sm" style={{ color: BRAND.muted }}>Ештеңе табылмады</p>}
+            </div>
           </div>
         </Sheet>
       )}
