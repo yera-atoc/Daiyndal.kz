@@ -22,7 +22,10 @@ export default function NotSubmitted({ exam, names, submittedBy, contacts }: { e
   return (
     <section className="mt-4 overflow-hidden rounded-2xl border bg-white" style={{ borderColor: '#FDE68A' }}>
       <button onClick={() => setOpen(!open)} className="flex w-full items-center justify-between gap-3 bg-amber-50 px-4 py-3 text-left">
-        <span className="font-semibold text-amber-900">Тапсырмағандар · {rows.length}{exam.subjects.length > 1 && none !== rows.length ? ` (мүлде тапсырмаған ${none})` : ''}</span>
+        <span className="min-w-0">
+          <span className="block font-semibold text-amber-900">Тапсырмағандар · {rows.length}</span>
+          <span className="block text-xs text-amber-800/80">{exam.subjects.length > 1 && none !== rows.length ? `${none} оқушы мүлде тапсырмаған · ` : ''}ата-анасына WhatsApp жіберуге болады</span>
+        </span>
         <span className="text-sm font-semibold text-amber-700">{open ? 'Жасыру' : 'Көрсету'}</span>
       </button>
       {open && (

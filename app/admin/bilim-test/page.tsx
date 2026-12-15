@@ -30,6 +30,8 @@ import StaffPlanner from '@/components/planner/StaffPlanner'
 import { grantGroup } from '@/lib/nisGrant'
 import { ExamPicker, GroupPicker, Sheet } from '@/components/bilim/admin/Pickers'
 import PrepResults from '@/components/bilim/admin/PrepResults'
+import { PREP_KINDS, prepKind } from '@/lib/prepTopics'
+import { ChevronDown, FileText } from 'lucide-react'
 import WeekSummary from '@/components/bilim/admin/WeekSummary'
 
 type View = 'overview' | 'rating' | 'vocab' | 'plans' | 'prep' | 'results' | 'key' | 'questions' | 'settings' | 'students' | 'groups'
@@ -146,6 +148,10 @@ function Admin() {
   const exam = data.exam
   const dirty = !!exam && !!draft && JSON.stringify(exam) !== JSON.stringify(draft)
   const current = !exam && NAV.find((n) => n.id === view)?.needsExam ? 'students' : view
+  const examView = !!exam && (current === 'overview' || current === 'results')
+  const examTitle = exam ? (/_prep-[a-z]+-v\d+$/.test(exam.id) ? `${PREP_KINDS.find((k) => k.kind === prepKind(exam.id))?.label ?? 'Дайындық'} · ${exam.title}` : exam.title) : ''
+  const TITLES: Partial<Record<View, string>> = { groups: 'Топтар', students: 'Оқушылар', rating: 'Рейтинг', vocab: 'Күнделікті сөздік', plans: 'Апталық жоспарлар', prep: 'Дайындық нұсқалары' }
+  const title = TITLES[current] ?? (exam ? examTitle : group?.name ?? '')
   const hasPrep = data.exams.some((e) => /_prep-[a-z]+-v\d+$/.test(e.id))
   const navItems = NAV.filter((n) => n.id !== 'prep' || hasPrep || current === 'prep')
 
@@ -186,8 +192,8 @@ function Admin() {
                 style={{ background: active ? BRAND.ink : 'transparent', color: active ? '#fff' : BRAND.text }}
                 aria-current={active ? 'page' : undefined}
               >
-                <Icon size={16} strokeWidth={2} />
-                {label}
+                <Icon size={16} strokeWidth={2} className="shrink-0" />
+                <span className="truncate">{label}</span>
                 {id === 'settings' && exam && dirty && <span className="ml-auto h-2 w-2 rounded-full" style={{ background: BRAND.red }} />}
               </button>
             )
@@ -221,44 +227,37 @@ function Admin() {
         </header>
 
         <main className="px-3 pb-28 pt-4 md:px-5 md:py-6 lg:px-8">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 md:mb-5">
+          <div className="mb-4 flex flex-wrap items-start justify-between gap-3 md:mb-6">
             <div className="min-w-0">
-              <h1 className="text-2xl leading-tight md:text-[32px]">
-                {current === 'groups' ? 'Топтар' : current === 'students' ? 'Оқушылар' : current === 'rating' ? 'Рейтинг' : current === 'vocab' ? 'Күнделікті сөздік · нәтижелер' : current === 'plans' ? 'НЗМ · апталық жоспарлар' : current === 'prep' ? 'Дайындық нұсқалары' : exam ? `${exam.title}` : group?.name}
-              </h1>
-              <p className="mt-1 text-sm" style={{ color: BRAND.muted }}>
-                {current === 'groups'
-                  ? `${data.groups.length} топ`
-                  : `${group?.name ?? ''} · ${data.students.length} оқушы${exam && NAV.find((n) => n.id === current)?.needsExam ? ` · ${NAV.find((n) => n.id === current)?.label}` : ''}`}
-              </p>
+              <h1 className="text-[26px] leading-tight md:text-[34px]">{title}</h1>
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm" style={{ color: BRAND.muted }}>
+                <span>{current === 'groups' ? `${data.groups.length} топ` : `${group?.name ?? ''} · ${data.students.length} оқушы`}</span>
+                {examView && exam && (
+                  <span className="rounded-full px-2 py-0.5 text-xs font-semibold" style={exam.practice ? { background: '#ECFDF5', color: '#047857' } : exam.published ? { background: '#DCFCE7', color: '#15803D' } : { background: '#FEF3C7', color: '#B45309' }}>
+                    {exam.practice ? 'Дайындық · оқушы бірден көреді' : exam.published ? 'Оқушыларға жарияланған' : 'Оқушыларға әлі жарияланбаған'}
+                  </span>
+                )}
+              </div>
             </div>
-            {exam && (current === 'overview' || current === 'results') && (
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  disabled={busy}
-                  onClick={() => {
-                    const msg = exam.published
-                      ? 'Нәтижені оқушылардан жасырасыз ба? Олар балын, жауаптарын және рейтингті көрмейді.'
-                      : 'Нәтижені оқушыларға жариялайсыз ба? Олар балын, дұрыс/қате жауаптарын және рейтингті көреді.'
-                    if (!confirm(msg)) return
-                    save({ ...exam, published: !exam.published }, exam.published ? 'Жариялау тоқтатылды' : 'Нәтиже жарияланды')
-                  }}
-                  title={exam.published ? 'Басып, жасыру' : 'Басып, жариялау'}
-                  className="shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-80 disabled:opacity-50"
-                  style={exam.published ? { background: '#DCFCE7', color: '#15803D' } : { background: '#16A34A', color: '#fff' }}
-                >
-                  {exam.published ? 'Жарияланған ✓' : 'Жариялау →'}
-                </button>
-                <details className="relative">
-                  <summary className="flex cursor-pointer list-none items-center gap-1 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-semibold [&::-webkit-details-marker]:hidden" style={{ borderColor: BRAND.blue, color: BRAND.blue }}>
-                    Есептер ▾
-                  </summary>
-                  <div className="absolute left-0 top-full z-30 mt-1 w-60 overflow-hidden rounded-xl border bg-white text-sm shadow-lg md:left-auto md:right-0" style={{ borderColor: BRAND.line }}>
-                    <a href={`/admin/bilim-test/report?group=${exam.group_id}&exam=${exam.id}`} className="block px-3 py-2.5 hover:bg-slate-50">Топтың PDF есебі</a>
-                    <a href={`/admin/bilim-test/month?month=${exam.month}`} className="block border-t px-3 py-2.5 hover:bg-slate-50" style={{ borderColor: BRAND.line }}>Айдың барлық топтары · PDF / Excel</a>
-                    <a href={`/admin/bilim-test/certificates?exam=${exam.id}`} className="block border-t px-3 py-2.5 hover:bg-slate-50" style={{ borderColor: BRAND.line }}>Мадақтамалар</a>
-                  </div>
-                </details>
+            {examView && exam && (
+              <div className="flex shrink-0 items-center gap-2">
+                {!exam.practice && (
+                  <button
+                    disabled={busy}
+                    onClick={() => {
+                      const msg = exam.published
+                        ? 'Нәтижені оқушылардан жасырасыз ба? Олар балын, жауаптарын және рейтингті көрмейді.'
+                        : 'Нәтижені оқушыларға жариялайсыз ба? Олар балын, дұрыс/қате жауаптарын және рейтингті көреді.'
+                      if (!confirm(msg)) return
+                      save({ ...exam, published: !exam.published }, exam.published ? 'Жариялау тоқтатылды' : 'Нәтиже жарияланды')
+                    }}
+                    className="whitespace-nowrap rounded-xl px-3.5 py-2 text-sm font-semibold transition hover:opacity-85 disabled:opacity-50"
+                    style={exam.published ? { background: '#fff', color: BRAND.text, border: `1px solid ${BRAND.line}` } : { background: BRAND.green, color: '#fff' }}
+                  >
+                    {exam.published ? 'Жасыру' : 'Жариялау'}
+                  </button>
+                )}
+                <ReportsMenu exam={exam} />
               </div>
             )}
           </div>
@@ -267,7 +266,8 @@ function Admin() {
 
           {group && current === 'rating' && (
             <div className="space-y-4">
-              {seasonFor(group.id, group.name) && <ExamCountdown cfg={seasonFor(group.id, group.name)!} />}
+              {seasonFor(group.id, group.name) && <ExamCountdown cfg={seasonFor(group.id, group.name)!} compact />}
+              <WeekSummary group={group.id} />
               {data.season ? (
                 <>
                   <p className="text-sm" style={{ color: BRAND.muted }}>
@@ -292,8 +292,7 @@ function Admin() {
 
           {group && exam && draft && rk && current !== 'vocab' && current !== 'plans' && current !== 'prep' && (
             <>
-              {current === 'overview' && seasonFor(group.id, group.name) && <div className="mb-5"><ExamCountdown cfg={seasonFor(group.id, group.name)!} compact /></div>}
-              {current === 'overview' && <WeekSummary group={group.id} />}
+              {current === 'overview' && seasonFor(group.id, group.name) && <div className="mb-4"><ExamCountdown cfg={seasonFor(group.id, group.name)!} slim /></div>}
               {current === 'overview' && <Dashboard data={data} exam={exam} onOpenStudent={setProfile} />}
               {current === 'results' && <Results data={data} exam={exam} onOpen={setProfile} onRefresh={async () => { await refresh(); flash('Нәтижелер жаңартылды') }} at={at} />}
               {current === 'key' && <KeyEditor draft={draft} setDraft={setDraft} />}
@@ -447,6 +446,36 @@ function Admin() {
       )}
 
       {msg && <div className="fixed bottom-24 left-1/2 md:bottom-6 z-50 -translate-x-1/2 rounded-lg px-4 py-2 text-sm text-white" style={{ background: BRAND.ink }} role="status">{msg}</div>}
+    </div>
+  )
+}
+
+// «Есептер» мәзірі: сырт жерді басса жабылады
+function ReportsMenu({ exam }: { exam: Exam }) {
+  const [open, setOpen] = useState(false)
+  const items = [
+    { href: `/admin/bilim-test/report?group=${exam.group_id}&exam=${exam.id}`, label: 'Топтың PDF есебі', hint: 'Барлық оқушы бір файлда' },
+    ...(!exam.practice && !exam.standalone ? [{ href: `/admin/bilim-test/month?month=${exam.month}`, label: 'Айдың барлық топтары', hint: 'PDF / Excel' }] : []),
+    ...(!exam.practice ? [{ href: `/admin/bilim-test/certificates?exam=${exam.id}`, label: 'Мадақтамалар', hint: 'Үздіктерге' }] : []),
+  ]
+  return (
+    <div className="relative">
+      <button onClick={() => setOpen(!open)} className="flex items-center gap-1.5 whitespace-nowrap rounded-xl border bg-white px-3.5 py-2 text-sm font-semibold" style={{ borderColor: BRAND.line }} aria-expanded={open}>
+        <FileText size={16} /> Есептер <ChevronDown size={15} className={`transition ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
+          <div className="absolute right-0 top-full z-40 mt-1.5 w-64 overflow-hidden rounded-2xl border bg-white shadow-xl" style={{ borderColor: BRAND.line }}>
+            {items.map((it, i) => (
+              <a key={it.href} href={it.href} className={`block px-4 py-3 hover:bg-slate-50 ${i ? 'border-t' : ''}`} style={{ borderColor: BRAND.line }}>
+                <span className="block text-sm font-semibold">{it.label}</span>
+                <span className="block text-xs" style={{ color: BRAND.muted }}>{it.hint}</span>
+              </a>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   )
 }

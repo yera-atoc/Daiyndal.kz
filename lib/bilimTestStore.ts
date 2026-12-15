@@ -408,7 +408,7 @@ export async function checkPin(id: string, pin: string): Promise<'ok' | 'wrong' 
 export async function previousScores(
   exam: Exam
 ): Promise<{ id: string; month: string; title: string; scores: Record<string, ScoreRow> } | null> {
-  if (exam.standalone) return null // жеке тест айлық сынақпен салыстырылмайды
+  if (exam.standalone || exam.practice) return null // жеке тест пен дайындық нұсқасы айлық сынақпен салыстырылмайды
   const [exams, students] = await Promise.all([listExams(exam.group_id), listStudents(exam.group_id)])
   const legacy = students.flatMap((s) => Object.keys(s.legacy_scores ?? {}))
   const months = Array.from(new Set([...legacy, ...exams.map((e) => e.month)]))
@@ -428,7 +428,7 @@ export async function previousScores(
 // ── Тарих: әр оқушының айлар бойынша нәтижесі (график пен болжам үшін) ──
 
 export async function groupHistories(exam: Exam): Promise<Record<string, HistPoint[]>> {
-  if (exam.standalone) return {}
+  if (exam.standalone || exam.practice) return {}
   const [exams, students] = await Promise.all([listExams(exam.group_id), listStudents(exam.group_id)])
   const maxOf = (row: ScoreRow, subjects: Exam['subjects']) =>
     subjects.filter((s) => s.id in row).reduce((a, s) => a + s.max, 0)

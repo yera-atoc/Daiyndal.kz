@@ -38,21 +38,20 @@ export default function StudentProfile({
   const pts: ChartPoint[] = history.filter((h) => h.total !== null).map((h) => ({ month: h.month, value: h.total!, max: h.max, kind: 'actual' }))
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-black/30" onClick={onClose}>
-      <aside className="h-full w-full max-w-lg overflow-y-auto bg-white shadow-2xl" onClick={(e) => e.stopPropagation()} aria-label={`${student.full_name} профилі`}>
-        <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b bg-white px-6 py-5" style={{ borderColor: BRAND.line }}>
+    <div className="beles-type fixed inset-0 z-50 flex justify-end bg-black/30" onClick={onClose}>
+      <aside className="h-full w-full max-w-lg overflow-y-auto overscroll-contain bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl" onClick={(e) => e.stopPropagation()} aria-label={`${student.full_name} профилі`}>
+        <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b bg-white px-5 py-4 md:px-6 md:py-5" style={{ borderColor: BRAND.line }}>
           <div>
-            <h2 className="font-display text-xl font-semibold tracking-tight">{student.full_name}</h2>
+            <h2 className="text-2xl leading-tight">{student.full_name}</h2>
             <p className="mt-1 text-sm" style={{ color: BRAND.muted }}>
               PIN <span className="font-semibold tracking-widest" style={{ color: BRAND.text }}>{student.pin}</span>
               {place && <> · {exam.title}: {place}-орын / {of}</>}
             </p>
           </div>
-          <button onClick={onClose} aria-label="Жабу" className="rounded-lg px-2 text-2xl leading-none" style={{ color: BRAND.muted }}>×</button>
+          <button onClick={onClose} aria-label="Жабу" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-2xl leading-none" style={{ color: BRAND.text }}>×</button>
         </div>
 
-        <div className="space-y-6 px-6 py-5">
-          <AllResults group={exam.group_id} name={student.full_name} />
+        <div className="space-y-6 px-5 py-5 md:px-6">
           <div className="flex items-end justify-between">
             <div>
               <div className="text-sm" style={{ color: BRAND.muted }}>{exam.title}</div>
@@ -83,7 +82,7 @@ export default function StudentProfile({
                     <div className="flex items-baseline justify-between gap-2">
                       <b className="text-sm">{s.name}</b>
                       <span className="text-sm" style={{ color: BRAND.muted }}>
-                        {g ? <><b style={{ color: BRAND.text }}>{g.score}</b> / {s.max} · {g.correct}/{s.questions}</> : sub ? 'кілт жоқ' : 'тапсырмаған'}
+                        {g ? <><b style={{ color: BRAND.text }}>{g.score}</b> / {s.max}{g.score !== g.correct || s.max !== s.questions ? ` · ${g.correct}/${s.questions} дұрыс` : ''}</> : sub ? 'кілт жоқ' : 'тапсырмаған'}
                       </span>
                     </div>
                     {editing === s.id ? (
@@ -135,6 +134,7 @@ export default function StudentProfile({
               })}
             </div>
           </div>
+          <AllResults group={exam.group_id} name={student.full_name} />
         </div>
       </aside>
     </div>

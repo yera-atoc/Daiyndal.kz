@@ -23,7 +23,6 @@ import {
 import { post, type Resp } from './shared'
 import { exportResultsXlsx } from './exportExcel'
 import { fileSrc } from '@/lib/fileUrl'
-import NotSubmitted from './NotSubmitted'
 
 export function newSubjectId() {
   return `s${Math.random().toString(36).slice(2, 8)}`
@@ -508,128 +507,8 @@ export function StudentsTab({
   )
 }
 
-export function Results({ data, exam, onOpen, onRefresh, at }: { data: Resp; exam: Exam; onOpen: (n: string) => void; onRefresh?: () => Promise<void>; at?: Date | null }) {
-  const [busyR, setBusyR] = useState(false)
-  const subs = useMemo(() => { const n = new Set(data.students.map((s) => s.full_name)); return data.submissions.filter((s) => n.has(s.student_name)) }, [data.students, data.submissions])
-  const rk = useMemo(() => ranking(exam, subs), [exam, subs])
-  const submittedBy = useMemo(() => {
-    const m: Record<string, Set<string>> = {}
-    for (const s of subs) (m[s.student_name] ??= new Set()).add(s.subject)
-    return m
-  }, [subs])
-  const keyed = exam.subjects.filter((s) => (exam.answer_key[s.id] ?? []).some(Boolean))
-  const prev = data.previous
-
-  const names = data.students.map((s) => s.full_name)
-  const rows = names.map((name) => {
-    const total = rowTotal(rk.scores[name])
-    const prevTotal = rowTotal(prev?.scores[name])
-    const delta = commonDelta(rk.scores[name], prev?.scores[name])
-    return { name, total, prevTotal, delta, count: submittedBy[name]?.size ?? 0 }
-  }).sort((a, b) => (b.total ?? -1) - (a.total ?? -1) || b.count - a.count || a.name.localeCompare(b.name))
-
-  const nSubmitted = names.filter((n) => submittedBy[n]).length
-
-  return (
-    <div className="mt-5">
-      {!exam.practice && <NotSubmitted exam={exam} names={names} submittedBy={submittedBy} contacts={data.contacts} />}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2 text-sm">
-          <span className="rounded-full bg-slate-100 px-3 py-1">Тапсырғандар: <b>{nSubmitted}</b> / {names.length}</span>
-          <span className={`rounded-full px-3 py-1 ${keyed.length === exam.subjects.length ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
-            Кілт: <b>{keyed.length}</b> / {exam.subjects.length} пән
-          </span>
-          {prev && <span className="rounded-full bg-slate-100 px-3 py-1">Салыстыру: {prev.title}</span>}
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => exportResultsXlsx(data, exam).catch((e) => alert(e.message))}
-            className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white"
-          >
-            ⬇ Excel жүктеу
-          </button>
-        </div>
-        {onRefresh && (
-          <div className="flex items-center gap-2">
-            {at && <span className="text-xs text-slate-400">{at.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' })} · 20 сек сайын өзі жаңарады</span>}
-            <button
-              disabled={busyR}
-              onClick={async () => {
-                setBusyR(true)
-                await onRefresh()
-                setBusyR(false)
-              }}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold disabled:opacity-50"
-            >
-              {busyR ? 'Жаңартылуда…' : '↻ Жаңарту'}
-            </button>
-          </div>
-        )}
-
-      </div>
-
-      <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-white">
-        <table className="w-full min-w-[820px] text-sm">
-          <thead>
-            <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wider text-slate-500">
-              <th className="px-3 py-2.5">№</th>
-              <th className="px-3 py-2.5">Аты-жөні</th>
-              {exam.subjects.map((s) => (
-                <th key={s.id} className="px-3 py-2.5 text-right">{s.short} <span className="font-normal normal-case">({s.max})</span></th>
-              ))}
-              <th className="px-3 py-2.5 text-right">Жалпы ({examMax(exam)})</th>
-              <th className="px-3 py-2.5 text-right">Өзгеріс</th>
-              <th className="px-3 py-2.5" />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => {
-              const d = r.delta
-              return (
-                <tr key={r.name} className="border-b border-slate-100 last:border-0 hover:bg-slate-50">
-                  <td className="px-3 py-2 tabular-nums text-slate-400">{rk.place[r.name] ?? ''}</td>
-                  <td className="px-3 py-2">
-                    <button onClick={() => onOpen(r.name)} className="whitespace-nowrap text-left font-semibold hover:text-blue-600">{r.name}</button>
-                  </td>
-                  {exam.subjects.map((s) => {
-                    const v = rk.scores[r.name]?.[s.id]
-                    const has = submittedBy[r.name]?.has(s.id)
-                    const low = typeof v === 'number' && pct(v, s.max) < 35
-                    return (
-                      <td key={s.id} className={`px-3 py-2 text-right tabular-nums ${low ? 'bg-red-100 font-semibold text-red-700' : ''}`}>
-                        {typeof v === 'number' ? v : has ? <span className="text-xs text-slate-400" title="Кілт енгізілмеген">тапсырды</span> : <span className="text-slate-300">—</span>}
-                      </td>
-                    )
-                  })}
-                  <td className="px-3 py-2 text-right">
-                    {r.total !== null ? (
-                      <span className="inline-block min-w-[3.5rem] rounded-md px-2 py-0.5 text-right font-bold tabular-nums" style={{ background: totalBg(r.total, examMax(exam)) }}>
-                        {r.total}
-                      </span>
-                    ) : (
-                      <span className="text-slate-300">—</span>
-                    )}
-                  </td>
-                  <td className={`px-3 py-2 text-right font-semibold tabular-nums ${d === null ? 'text-slate-300' : d >= 0 ? 'text-blue-600' : 'text-red-600'}`}>
-                    {d === null ? (r.total !== null && r.prevTotal === null ? <span className="text-xs font-normal text-slate-400">жаңа</span> : '—') : sign(d)}
-                  </td>
-                  <td className="px-3 py-2 text-right">
-                    {r.count > 0 && (
-                      <a href={`/admin/bilim-test/report?group=${exam.group_id}&exam=${exam.id}&student=${encodeURIComponent(r.name)}`} className="rounded-md border border-slate-200 px-2 py-1 text-xs font-semibold text-blue-600 hover:bg-blue-50">
-                        PDF
-                      </a>
-                    )}
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
-      <p className="mt-2 text-xs text-slate-400">Қызыл — пән максимумының 35 %-ынан төмен. Аты-жөнін басып, жауап парақтарын көруге, түзетуге, қағаздан қолмен енгізуге не өшіруге болады.</p>
-    </div>
-  )
-}
+// Нәтижелер беті — ResultsBoard.tsx
+export { default as Results } from './ResultsBoard'
 export function totalBg(t: number, max: number) {
   const p = Math.min(1, t / max)
   const a = 0.12 + p * 0.6
@@ -706,7 +585,7 @@ export function StudentDrawer({
   onDelete: (id: string) => void
 }) {
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-slate-900/30" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/30" onClick={onClose}>
       <div className="h-full w-full max-w-md overflow-y-auto bg-white p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-bold">{name}</h2>

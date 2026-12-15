@@ -6,7 +6,7 @@ import { countdown, type SeasonConfig, type SeasonMonth, type SeasonView } from 
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
-export function ExamCountdown({ cfg, compact = false }: { cfg: SeasonConfig; compact?: boolean }) {
+export function ExamCountdown({ cfg, compact = false, slim = false }: { cfg: SeasonConfig; compact?: boolean; slim?: boolean }) {
   const [now, setNow] = useState<Date | null>(null)
   useEffect(() => {
     setNow(new Date())
@@ -23,6 +23,15 @@ export function ExamCountdown({ cfg, compact = false }: { cfg: SeasonConfig; com
         ...(compact ? [] : ([[pad(c.seconds), 'секунд']] as [string, string][])),
       ]
     : []
+  // Бір жолдық нұсқа (админ «Шолу» беті үшін)
+  if (slim)
+    return (
+      <div className="flex items-center gap-3 overflow-hidden rounded-xl bg-[#0E1424] px-4 py-2.5 text-white">
+        <span aria-hidden className="h-6 w-1 shrink-0 rounded-full bg-gradient-to-b from-[#2B6BF3] to-[#E5383B]" />
+        <span className="min-w-0 flex-1 truncate text-sm"><b className="font-semibold">{cfg.examName}на дейін</b> <span className="text-white/60">· {cfg.examLabel}</span></span>
+        {c && !c.done && <span className="shrink-0 text-sm font-bold tabular-nums">{c.totalDays} <span className="font-normal text-white/60">күн</span></span>}
+      </div>
+    )
   return (
     <section
       aria-label={`${cfg.examName}на дейін`}
