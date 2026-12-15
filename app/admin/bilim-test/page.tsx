@@ -27,6 +27,7 @@ import VocabResults from '@/components/bilim/admin/Vocab'
 import StaffPlanner from '@/components/planner/StaffPlanner'
 import { grantGroup } from '@/lib/nisGrant'
 import { ExamPicker, GroupPicker } from '@/components/bilim/admin/Pickers'
+import WeekSummary from '@/components/bilim/admin/WeekSummary'
 
 type View = 'overview' | 'rating' | 'vocab' | 'plans' | 'results' | 'key' | 'questions' | 'settings' | 'students' | 'groups'
 
@@ -275,6 +276,7 @@ function Admin() {
           {group && exam && draft && rk && current !== 'vocab' && current !== 'plans' && (
             <>
               {current === 'overview' && seasonFor(group.id, group.name) && <div className="mb-5"><ExamCountdown cfg={seasonFor(group.id, group.name)!} compact /></div>}
+              {current === 'overview' && <WeekSummary group={group.id} />}
               {current === 'overview' && <Dashboard data={data} exam={exam} onOpenStudent={setProfile} />}
               {current === 'results' && <Results data={data} exam={exam} onOpen={setProfile} onRefresh={async () => { await refresh(); flash('Нәтижелер жаңартылды') }} at={at} />}
               {current === 'key' && <KeyEditor draft={draft} setDraft={setDraft} />}

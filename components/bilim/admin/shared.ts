@@ -12,6 +12,7 @@ export type Resp = {
   previous: { id: string; month: string; title: string; scores: Record<string, ScoreRow> } | null
   histories: Record<string, HistPoint[]>
   season?: SeasonView | null
+  contacts?: Record<string, { phone: string; parent?: string }>
   error?: string
 }
 

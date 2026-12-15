@@ -107,6 +107,41 @@ export default function AnswerSheet({
     return () => io.disconnect()
   }, [withText, qs])
 
+  // Уақыт шегі бар пән: жауаптар серверге де жазылады (3 с кейін, бет жасырылғанда, шыққанда).
+  // Оқушы «Тапсыру» баспай кетсе, уақыт біткенде осы жауаптар өзі тапсырылады.
+  const ansRef = useRef(answers)
+  ansRef.current = answers
+  const lastSent = useRef('')
+  const sendDraft = useRef((force: boolean) => {})
+  sendDraft.current = (force: boolean) => {
+    if (endAt === null || timeUp) return
+    const sig = ansRef.current.join('|')
+    if (!force && sig === lastSent.current) return
+    if (!ansRef.current.some(Boolean)) return
+    lastSent.current = sig
+    fetch('/api/bilim-test/me/timer', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ exam: examId, subject: subject.id, answers: ansRef.current, times: times.current }),
+      keepalive: true,
+    }).catch(() => {})
+  }
+  useEffect(() => {
+    if (endAt === null) return
+    const t = setTimeout(() => sendDraft.current(false), 3000)
+    return () => clearTimeout(t)
+  }, [answers, endAt])
+  useEffect(() => {
+    const h = () => document.visibilityState === 'hidden' && sendDraft.current(true)
+    document.addEventListener('visibilitychange', h)
+    const t = setInterval(() => sendDraft.current(true), 60_000)
+    return () => {
+      document.removeEventListener('visibilitychange', h)
+      clearInterval(t)
+      sendDraft.current(true)
+    }
+  }, [])
+
   const lettersFor = (i: number) => LETTERS.slice(0, optionsFor(subject, i))
   const isOn = (a: string, l: string) => a.includes(l) // бір жауапта a === l, көп жауапта әріп жиынында бар
   const filled = answers.filter(Boolean).length

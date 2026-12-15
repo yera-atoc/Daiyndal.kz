@@ -2,7 +2,7 @@ import { isWeeklyId } from '@/lib/weeklyTest'
 import { NextResponse } from 'next/server'
 import { groupMaterials } from '@/lib/teacherAssign'
 import { currentStudent } from '@/lib/bilimTestAuth'
-import { listExams, listGroups, listStudents, listSubmissionsMany, saveExam } from '@/lib/bilimTestStore'
+import { listExams, listGroups, listStudents, listSubmissionsMany, saveExam, finalizeExpiredDrafts } from '@/lib/bilimTestStore'
 import { eveningVocabEnabled, eveningVocabExam, eveningVocabId, isEveningVocabId } from '@/lib/eveningVocab'
 import { almatyDay, dailyVocabKind, dailyVocabExam, dailyVocabId, isDailyVocabId } from '@/lib/vocabDaily'
 import { DEFAULT_SUBJECTS, liveSubjects, opensLater, examTitle, gradeSubject, ranking, rowTotal, shortName } from '@/lib/bilimTest'
@@ -50,6 +50,9 @@ export async function GET() {
     const names = new Set(peers.map((p) => p.full_name))
 
     // Тапсырмаларды алдын ала бір рет жүктейміз: ашық/жарияланған сынақтар — бүкіл топтікі (рейтинг үшін), жаттығулар — тек өзімдікі
+    // Уақыты біткен, бірақ «Тапсыру» басылмаған пәндер — сақталған жауаптардан тапсырылады
+    const timed = [...exams, ...tests].filter((e) => e.subjects.some((x) => x.minutes))
+    if (timed.length) await finalizeExpiredDrafts({ student_name: me.full_name, exam_ids: timed.map((e) => e.id) }, (eid, sid) => timed.find((e) => e.id === eid)?.subjects.find((x) => x.id === sid)?.minutes).catch(() => 0)
     const listed = [...exams, ...tests].filter((e) => !opensLater(e) && (liveSubjects(e).length > 0 || e.published))
     const [subsBy, mySubsBy, materials, season] = await Promise.all([
       listSubmissionsMany(listed.map((e) => e.id)),

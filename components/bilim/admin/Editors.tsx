@@ -23,6 +23,7 @@ import {
 import { post, type Resp } from './shared'
 import { exportResultsXlsx } from './exportExcel'
 import { fileSrc } from '@/lib/fileUrl'
+import NotSubmitted from './NotSubmitted'
 
 export function newSubjectId() {
   return `s${Math.random().toString(36).slice(2, 8)}`
@@ -531,7 +532,8 @@ export function Results({ data, exam, onOpen, onRefresh, at }: { data: Resp; exa
 
   return (
     <div className="mt-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <NotSubmitted exam={exam} names={names} submittedBy={submittedBy} contacts={data.contacts} />
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2 text-sm">
           <span className="rounded-full bg-slate-100 px-3 py-1">Тапсырғандар: <b>{nSubmitted}</b> / {names.length}</span>
           <span className={`rounded-full px-3 py-1 ${keyed.length === exam.subjects.length ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>

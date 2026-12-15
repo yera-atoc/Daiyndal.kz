@@ -469,3 +469,41 @@ export async function timerStart(exam_id: string, student_name: string, subject:
   const { data } = await sb.from('bt_timers').select('started_at').eq('exam_id', exam_id).eq('student_name', student_name).eq('subject', subject).maybeSingle()
   return (data as any)?.started_at ?? null
 }
+
+// ——— Уақыт шегі бар пән: жауаптардың серверлік көшірмесі (оқушы бетті жауып кетсе де жоғалмасын)
+/** Оқушының ағымдағы жауаптары (негізгі ретпен) bt_timers.draft-қа жазылады. Баған жоқ болса — үнсіз false. */
+export async function timerSaveDraft(exam_id: string, student_name: string, subject: string, draft: { answers: string[]; times?: number[] }): Promise<boolean> {
+  if (DEMO) return false
+  const { error } = await (await db()).from('bt_timers').update({ draft, draft_at: new Date().toISOString() }).eq('exam_id', exam_id).eq('student_name', student_name).eq('subject', subject)
+  return !error
+}
+
+/**
+ * Уақыты біткен, бірақ «Тапсыру» басылмаған пәндер: сақталған жауаптардан тапсыру жасалады.
+ * minutesOf — сол сынақ пәнінің уақыты (минут). Бұрын тапсырылған болса — өзгертілмейді.
+ */
+export async function finalizeExpiredDrafts(
+  filter: { exam_ids?: string[]; student_name?: string },
+  minutesOf: (exam_id: string, subject: string) => number | null | undefined,
+  now = Date.now()
+): Promise<number> {
+  if (DEMO) return 0
+  if (filter.exam_ids && !filter.exam_ids.length) return 0
+  const sb = await db()
+  let q = sb.from('bt_timers').select('exam_id,student_name,subject,started_at,draft').not('draft', 'is', null)
+  if (filter.exam_ids) q = q.in('exam_id', filter.exam_ids)
+  if (filter.student_name) q = q.eq('student_name', filter.student_name)
+  const { data, error } = await q
+  if (error || !data) return 0 // draft бағаны әлі жоқ
+  let n = 0
+  for (const t of data as any[]) {
+    const min = minutesOf(t.exam_id, t.subject)
+    if (!min || !t.started_at || now <= Date.parse(t.started_at) + min * 60000 + 90_000) continue
+    const d = t.draft as { answers?: string[]; times?: number[] }
+    if (!Array.isArray(d?.answers)) continue
+    const res = await addSubmission({ exam_id: t.exam_id, student_name: t.student_name, subject: t.subject, answers: d.answers, ...(Array.isArray(d.times) ? { times: d.times } : {}) }).catch(() => null)
+    if (res === 'ok') n++
+    await sb.from('bt_timers').update({ draft: null }).eq('exam_id', t.exam_id).eq('student_name', t.student_name).eq('subject', t.subject)
+  }
+  return n
+}

@@ -17,6 +17,7 @@ import {
   replaceSubmission,
   listSubmissions,
   listSubmissionsMany,
+  finalizeExpiredDrafts,
   newExam,
   previousScores,
   renameStudent,
@@ -49,6 +50,30 @@ export async function GET(req: NextRequest) {
     if (!group) return NextResponse.json({ groups, group: null, students: [], exams: [], exam: null, submissions: [], previous: null })
     const [students, monthly, tests, drills] = await Promise.all([listStudents(group.id), listExams(group.id), listExams(group.id, 'tests'), listExams(group.id, 'only')])
     const exams = [...monthly, ...tests, ...drills]
+    // Топтың апталық қорытындысы: соңғы 7 күн және оның алдындағы 7 күн (пайызбен)
+    if (req.nextUrl.searchParams.get('weekly')) {
+      const now = Date.now(), DAY = 86400000
+      const recent = exams.filter((e) => { const d = /(\d{4}-\d{2}-\d{2})$/.exec(e.id)?.[1] ?? (e as any).created_at; return !d || Date.parse(d) > now - 15 * DAY })
+      const subsBy = await listSubmissionsMany(recent.map((e) => e.id))
+      const names = new Set(students.map((s) => s.full_name))
+      const acc: Record<string, { cur: number[]; prev: number[] }> = {}
+      for (const e of recent) {
+        for (const sub of subsBy.get(e.id) ?? []) {
+          if (!names.has(sub.student_name)) continue
+          const cfg = e.subjects.find((x) => x.id === sub.subject)
+          if (!cfg || !(e.answer_key[cfg.id] ?? []).some(Boolean)) continue
+          const g = gradeSubject(cfg, e.answer_key[cfg.id] ?? [], sub.answers)
+          if (!g) continue
+          const age = now - Date.parse(sub.submitted_at)
+          const a = (acc[sub.student_name] ??= { cur: [], prev: [] })
+          if (age <= 7 * DAY) a.cur.push(g.score / cfg.max)
+          else if (age <= 14 * DAY) a.prev.push(g.score / cfg.max)
+        }
+      }
+      const avg = (x: number[]) => (x.length ? Math.round((x.reduce((p, c) => p + c, 0) / x.length) * 100) : null)
+      const weekly = students.map((s) => { const a = acc[s.full_name] ?? { cur: [], prev: [] }; return { name: s.full_name, tests: a.cur.length, avg: avg(a.cur), prev: avg(a.prev) } })
+      return NextResponse.json({ weekly })
+    }
     // Бір оқушының барлық сынақтағы нәтижесі (профильдегі «Барлық нәтижелер»)
     const who = req.nextUrl.searchParams.get('studentAll')
     if (who) {
@@ -69,6 +94,8 @@ export async function GET(req: NextRequest) {
     const pick = exams.find((e) => e.id === eid) ?? monthly[monthly.length - 1] ?? tests[tests.length - 1] ?? null
     // Таңдалған сынақ қана сұрақтарымен толық жүктеледі (редактор үшін)
     const exam = pick ? await getExam(pick.id) : null
+    // «Тапсыру» басылмай уақыты біткен пәндер — сақталған жауаптардан тапсырылады
+    if (exam && !exam.practice && exam.subjects.some((x) => x.minutes)) await finalizeExpiredDrafts({ exam_ids: [exam.id] }, (_e, sid) => exam.subjects.find((x) => x.id === sid)?.minutes).catch(() => 0)
     return NextResponse.json({
       groups,
       group,
@@ -79,10 +106,28 @@ export async function GET(req: NextRequest) {
       previous: exam ? await previousScores(exam) : null,
       histories: exam ? await groupHistories(exam) : {},
       season: seasonFor(group.id, group.name) || monthly.length ? await seasonView(group.id, 'admin') : null,
+      contacts: await groupContacts(students),
     })
   } catch (e: any) {
     await logServerError('bilim-test/admin', e)
     return bad(e.message, 500)
+  }
+}
+
+// Тапсырмағандарға WhatsApp хабары үшін: CRM-дегі ата-ана / оқушы телефоны (bt_student_id арқылы)
+async function groupContacts(students: { id: string; full_name: string }[]): Promise<Record<string, { phone: string; parent?: string }>> {
+  if (!students.length) return {}
+  try {
+    const { data } = await supabaseAdmin.from('students').select('bt_student_id, phone, parent_phone, parent_name').in('bt_student_id', students.map((s) => s.id))
+    const out: Record<string, { phone: string; parent?: string }> = {}
+    for (const r of (data ?? []) as any[]) {
+      const st = students.find((s) => s.id === r.bt_student_id)
+      const phone = String(r.parent_phone || r.phone || '').trim()
+      if (st && phone) out[st.full_name] = { phone, ...(r.parent_phone && r.parent_name ? { parent: String(r.parent_name) } : {}) }
+    }
+    return out
+  } catch {
+    return {}
   }
 }
 
