@@ -1,6 +1,7 @@
 'use client'
 
 import NotesTab from '@/components/teacher/NotesTab'
+import BilimResults from '@/components/teacher/BilimResults'
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -50,7 +51,7 @@ type StudentRow = {
 }
 type AttendanceRecord = { id: string; student_id: string; date: string; present: boolean }
 
-type Tab = 'plans' | 'today' | 'grid' | 'help' | 'plan' | 'overview' | 'journal' | 'schedule' | 'students' | 'notes' | 'results' | 'materials' | 'tests' | 'profile'
+type Tab = 'bilim' | 'plans' | 'today' | 'grid' | 'help' | 'plan' | 'overview' | 'journal' | 'schedule' | 'students' | 'notes' | 'results' | 'materials' | 'tests' | 'profile'
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10)
@@ -119,6 +120,7 @@ export default function TeacherDashboard() {
       label: 'Оқушылар',
       tabs: [
         ['overview', 'Прогресс'],
+        ['bilim', 'Білім тексеру'],
         ['plans', 'Апталық жоспар'],
         ['help', 'Көмек керек'],
         ['students', 'Тізім'],
@@ -206,6 +208,7 @@ export default function TeacherDashboard() {
         {tab === 'students' && <StudentsTab students={students} onRatingChanged={loadAll} />}
         {tab === 'notes' && <NotesTab />}
         {tab === 'results' && <EnglishResults />}
+        {tab === 'bilim' && <BilimResults />}
         {(tab === 'materials' || tab === 'tests') && isEnglishSubject(me?.subject) && <EnglishHub tab={tab} />}
         {tab === 'materials' && <MaterialsTab materials={materials} reload={loadAll} assign={assign} />}
         {tab === 'materials' && <SharedMaterials mineIds={materials.map((m) => m.id)} />}
