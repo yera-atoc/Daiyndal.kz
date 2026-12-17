@@ -31,6 +31,13 @@ export const dailyVocabId = (groupId: string, day: string, kind: DailyVocabKind 
   `${groupId}_vocab-${kind === 'kids' ? 'dayk' : kind === 'pic' ? 'dayp' : 'day'}-${day}`
 export const isDailyVocabId = (id: string) => /_vocab-day[kp]?-\d{4}-\d{2}-\d{2}$/.test(id)
 
+/** Күнделікті сөздік тестке уақыт: 10 сұраққа 1 минут (100 сөз — 10 мин, 50 сөз — 5 мин). Басқа дайындықта — пәнде көрсетілсе ғана. */
+export function practiceMinutes(examId: string, cfg: { questions: number; minutes?: number | null }): number | null {
+  if (cfg.minutes) return cfg.minutes
+  if (/_vocab-day/.test(examId)) return Math.max(1, Math.round(cfg.questions / 10))
+  return null
+}
+
 // Алматы уақыты бойынша бүгінгі күн: YYYY-MM-DD
 export function almatyDay(now = Date.now()): string {
   return new Date(now + 5 * 3600 * 1000).toISOString().slice(0, 10)
@@ -141,7 +148,7 @@ export function dailyVocabExam(groupId: string, day: string, kind: DailyVocabKin
     group_id: groupId,
     month: day.slice(0, 7),
     title: `Күнделікті сөздік${lvl} · ${dayLabel(day)}`,
-    subjects: [{ id: 'english', name: `Күнделікті ${questions.length} сөз · ${dayLabel(day)}`, short: 'Vocabulary', max: 100, questions: questions.length, options: 4 }],
+    subjects: [{ id: 'english', name: `Күнделікті ${questions.length} сөз · ${dayLabel(day)}`, short: 'Vocabulary', max: 100, questions: questions.length, options: 4, minutes: Math.max(1, Math.round(questions.length / 10)) }],
     open_subjects: ['english'],
     answer_key: { english: key },
     questions: { english: questions },

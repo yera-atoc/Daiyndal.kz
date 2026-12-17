@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { currentStudent } from '@/lib/bilimTestAuth'
 import { getExam, listSubmissions } from '@/lib/bilimTestStore'
+import { practiceMinutes } from '@/lib/vocabDaily'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
@@ -21,7 +22,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(
       {
         exam: { id: exam.id, title: exam.title },
-        subject: { id: cfg.id, name: cfg.name, questions: cfg.questions, options: cfg.options, max: cfg.max },
+        subject: { id: cfg.id, name: cfg.name, questions: cfg.questions, options: cfg.options, max: cfg.max, minutes: practiceMinutes(exam.id, cfg) ?? undefined },
         questions: exam.questions[cfg.id] ?? [],
         review: sub ? { answers: sub.answers, key: exam.answer_key[cfg.id] ?? [], at: sub.submitted_at } : null,
       },

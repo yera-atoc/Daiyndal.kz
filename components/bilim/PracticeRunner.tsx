@@ -15,7 +15,7 @@ import { renderInline, renderMath, renderStatement } from '@/components/bilim/Ma
 
 type Data = {
   exam: { id: string; title: string }
-  subject: { id: string; name: string; questions: number; options: number; max: number }
+  subject: { id: string; name: string; questions: number; options: number; max: number; minutes?: number }
   questions: Question[]
   review: { answers: string[]; key: string[]; at: string } | null
 }
@@ -24,6 +24,7 @@ type Data = {
 const isPic = (t?: string) => !!t && t.length <= 8 && (t.codePointAt(0) ?? 0) >= 0x2190 && !/[a-zа-яәіңғүұқөһ0-9]/i.test(t)
 
 const draftKey = (exam: string, subject: string) => `bt_practice:${exam}:${subject}`
+const startKey = (exam: string, subject: string) => `bt_practice_t:${exam}:${subject}`
 function load(k: string): string[] {
   try {
     return JSON.parse(localStorage.getItem(k) || '[]')
@@ -93,6 +94,31 @@ function Passage({ text }: { text: string }) {
 }
 
 function Runner({ data, onSubmitted }: { data: Data; onSubmitted: () => Promise<void> }) {
+  const { subject, exam } = data
+  const sk = startKey(exam.id, subject.id)
+  const [started, setStarted] = useState<number | null>(() => {
+    try { return Number(localStorage.getItem(sk)) || null } catch { return null }
+  })
+  // Уақыты бар тест: «Бастау» басылғанда ғана уақыт жүреді
+  if (subject.minutes && !started)
+    return (
+      <div className="mt-4 rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-sm">
+        <div className="text-5xl">⏱️</div>
+        <h1 className="mt-3 text-2xl font-bold">{subject.name}</h1>
+        <p className="mt-2 text-slate-600">{subject.questions} сұрақ · <b>{subject.minutes} минут</b></p>
+        <p className="mt-1 text-sm text-slate-500">Уақыт біткенде белгілегенің өзі тапсырылады.</p>
+        <button
+          onClick={() => { const t = Date.now(); try { localStorage.setItem(sk, String(t)) } catch {}; setStarted(t) }}
+          className="mt-5 w-full rounded-xl bg-blue-600 py-3.5 text-base font-semibold text-white active:bg-blue-700"
+        >
+          Бастау
+        </button>
+      </div>
+    )
+  return <RunnerInner data={data} onSubmitted={onSubmitted} started={started} sk={sk} />
+}
+
+function RunnerInner({ data, onSubmitted, started, sk }: { data: Data; onSubmitted: () => Promise<void>; started: number | null; sk: string }) {
   const { subject, questions, exam } = data
   const kind = prepKind(exam.id)
   const key = draftKey(exam.id, subject.id)
@@ -127,6 +153,7 @@ function Runner({ data, onSubmitted }: { data: Data; onSubmitted: () => Promise<
       const j = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(j.error)
       save(key, null)
+      try { localStorage.removeItem(sk) } catch {}
       setConfirm(false)
       pr.report()
       await onSubmitted()
@@ -136,18 +163,53 @@ function Runner({ data, onSubmitted }: { data: Data; onSubmitted: () => Promise<
     setSending(false)
   }
 
+  // Уақыт есебі: біткенде белгіленгені өзі тапсырылады
+  const endAt = subject.minutes && started ? started + subject.minutes * 60000 : null
+  const [now, setNow] = useState(() => Date.now())
+  const auto = useRef(false)
+  useEffect(() => {
+    if (!endAt) return
+    const t = setInterval(() => setNow(Date.now()), 500)
+    return () => clearInterval(t)
+  }, [endAt])
+  const left = endAt ? Math.max(0, endAt - now) : null
+  useEffect(() => {
+    if (left === 0 && !auto.current && !sending) {
+      auto.current = true
+      submit()
+    }
+  }, [left]) // eslint-disable-line react-hooks/exhaustive-deps
+  const mmss = left !== null ? `${Math.floor(left / 60000)}:${String(Math.floor((left % 60000) / 1000)).padStart(2, '0')}` : ''
+
   return (
     <>
       {pr.ui}
+      {left === 0 && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/50 p-6">
+          <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center">
+            <div className="text-4xl">⏰</div>
+            <h2 className="mt-2 text-xl font-bold">Уақыт бітті</h2>
+            <p className="mt-1 text-slate-600">{sending ? 'Жауаптарың тапсырылуда…' : err ? err : 'Тапсырылды'}</p>
+            {err && <button onClick={submit} className="mt-4 w-full rounded-xl bg-blue-600 py-3 font-semibold text-white">Қайта жіберу</button>}
+          </div>
+        </div>
+      )}
       <div className="sticky top-[57px] z-10 -mx-4 mt-1 border-b border-slate-200 bg-slate-50/95 px-4 pb-3 pt-2 backdrop-blur">
         <div className="flex items-end justify-between">
           <div>
             <div className="text-xs font-semibold uppercase tracking-wider text-blue-600">Дайындық · {exam.title}</div>
             <h1 className="text-xl font-bold">{subject.name}</h1>
           </div>
-          <div className="text-right text-xl font-bold tabular-nums">
-            {filled}
-            <span className="text-sm font-normal text-slate-400">/{subject.questions}</span>
+          <div className="flex items-end gap-3">
+            {left !== null && (
+              <div className={`rounded-xl px-2.5 py-1 text-lg font-bold tabular-nums ${left < 60000 ? 'animate-pulse bg-rose-100 text-rose-700' : 'bg-blue-50 text-blue-700'}`} aria-label="Қалған уақыт">
+                ⏱ {mmss}
+              </div>
+            )}
+            <div className="text-right text-xl font-bold tabular-nums">
+              {filled}
+              <span className="text-sm font-normal text-slate-400">/{subject.questions}</span>
+            </div>
           </div>
         </div>
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200">
