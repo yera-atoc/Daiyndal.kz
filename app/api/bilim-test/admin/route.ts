@@ -92,7 +92,7 @@ export async function GET(req: NextRequest) {
       }
       const sol = await supabaseAdmin.from('bt_solutions').select('exam_id').in('exam_id', prep.map((e) => e.id)).eq('data->>v', '2')
       const total = prep.reduce((p, e) => p + e.subjects.reduce((q, s) => q + s.questions, 0), 0)
-      return NextResponse.json({ prep: { exams: prep.map((e) => ({ id: e.id, title: e.title })), students: students.map((s) => s.full_name), cells, solutions: { ready: sol.error ? null : sol.data.length, total } } })
+      return NextResponse.json({ group: { name: group.name }, prep: { exams: prep.map((e) => ({ id: e.id, title: e.title })), students: students.map((s) => s.full_name), cells, solutions: { ready: sol.error ? null : sol.data.length, total } } })
     }
     // Бір оқушының барлық сынақтағы нәтижесі (профильдегі «Барлық нәтижелер»)
     const who = req.nextUrl.searchParams.get('studentAll')
