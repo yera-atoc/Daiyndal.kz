@@ -4,7 +4,7 @@
 //  • бөлек доменде (ATOC_URL, мысалы https://atoc-preielts.vercel.app) — Белес #sso=<токен> береді.
 // Кабинеттегі сілтеме әрқашан /api/atoc/go-ға апарады, ол қай жерге жіберерін өзі шешеді.
 export const ATOC_GO = '/api/atoc/go'
-export const ATOC_URL = (process.env.ATOC_URL || '/atoc').replace(/\/$/, '')
+export const ATOC_URL = (process.env.ATOC_URL || 'https://atoc-preielts.vercel.app').replace(/\/$/, '')
 export const ATOC_NS = 'atoc'
 export const ATOC_GROUPS = ['preielts1', 'preielts810', 'eng9']
 
