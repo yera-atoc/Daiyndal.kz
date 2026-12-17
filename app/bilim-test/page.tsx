@@ -509,16 +509,21 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
                     </span>
                   </button>
                 ))}
-                <button onClick={() => { setPrepSchool('f67'); window.scrollTo({ top: 0 }) }} className="flex w-full items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm active:bg-slate-50">
-                  <span className="relative grid h-20 w-24 shrink-0 grid-cols-2 place-items-center gap-1 rounded-2xl border border-slate-200 bg-slate-50 p-1.5">
-                    <img src="/prep/nis.png" alt="" className="h-8 w-8 object-contain" />
-                    <img src="/prep/bil.png" alt="" className="h-8 w-8 object-contain" />
-                    <img src="/prep/rfmsh.png" alt="" className="h-8 w-8 object-contain" />
-                    <span className="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-amber-400 to-orange-500 text-sm font-extrabold text-white shadow">67</span>
+                <button onClick={() => { setPrepSchool('f67'); window.scrollTo({ top: 0 }) }} className="relative block w-full overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-700 via-blue-700 to-sky-500 p-5 text-left text-white shadow-lg active:scale-[0.99]">
+                  <span aria-hidden className="pointer-events-none absolute -right-3 -top-4 select-none text-[120px] font-black leading-none text-white/10">∑</span>
+                  <span aria-hidden className="pointer-events-none absolute bottom-1 right-24 select-none text-5xl font-black text-white/10">π</span>
+                  <span aria-hidden className="pointer-events-none absolute right-4 bottom-3 select-none text-4xl font-black text-white/15">√</span>
+                  <span aria-hidden className="pointer-events-none absolute left-1/2 top-2 select-none text-3xl font-black text-white/10">a²</span>
+                  <span className="relative flex items-center gap-4">
+                    <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-5xl font-black tracking-tight ring-1 ring-white/30 backdrop-blur">67</span>
+                    <span className="min-w-0">
+                      <span className="block text-xl font-extrabold leading-tight">67 формула</span>
+                      <span className="mt-1 block text-sm text-blue-50/90">Суреттер, анимация, мысалдар · іздеу бар</span>
+                    </span>
                   </span>
-                  <span className="min-w-0">
-                    <span className="block text-lg font-extrabold leading-tight">67 формула</span>
-                    <span className="mt-1 block text-sm text-slate-500">Математика формулалары · іздеу бар</span>
+                  <span className="relative mt-3 flex flex-wrap gap-1.5">
+                    {['НЗМ', 'БИЛ', 'РФМШ'].map((t) => <span key={t} className="rounded-full bg-white/20 px-3 py-1 text-xs font-bold tracking-wide ring-1 ring-white/30">{t}</span>)}
+                    <span className="rounded-full bg-amber-400 px-3 py-1 text-xs font-extrabold text-amber-950">Бәріне ортақ</span>
                   </span>
                 </button>
               </div>
