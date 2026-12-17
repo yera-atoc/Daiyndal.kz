@@ -112,7 +112,7 @@ const SECTIONS: { id: ExamSection; label: string }[] = [
 const prepLabel = (id: string) => PREP_KINDS.find((k) => k.kind === prepKind(id))?.label ?? 'Дайындық'
 const variantNo = (id: string) => Number(/-v(\d+)$/.exec(id)?.[1] ?? 0)
 
-export function ExamPicker({ exams, current, onPick, onPrepAll, placeholder }: { exams: ExamRow[]; current: ExamRow | null; onPick: (id: string) => void; onPrepAll?: () => void; placeholder?: string }) {
+export function ExamPicker({ exams, current, onPick, onPrepAll, onFormulas, placeholder }: { exams: ExamRow[]; current: ExamRow | null; onPick: (id: string) => void; onPrepAll?: () => void; onFormulas?: () => void; placeholder?: string }) {
   const rows = useMemo(
     () =>
       exams
@@ -181,6 +181,9 @@ export function ExamPicker({ exams, current, onPick, onPrepAll, placeholder }: {
                 <span aria-hidden>→</span>
               </button>
             )}
+            {!query && sec === 'prep' && !subj && (
+              <div className="mb-2 flex items-center gap-2 text-sm font-bold"><img src="/prep/nis.png" alt="" className="h-7 w-auto object-contain" />НЗМ дайындық</div>
+            )}
             {!query && nested && !subj && (
               <div className="grid grid-cols-2 gap-2">
                 {subjects.map((s) => (
@@ -190,6 +193,22 @@ export function ExamPicker({ exams, current, onPick, onPrepAll, placeholder }: {
                   </button>
                 ))}
                 {!subjects.length && <p className="col-span-2 py-6 text-center text-sm" style={{ color: BRAND.muted }}>Пән бойынша тест жоқ</p>}
+              </div>
+            )}
+            {!query && sec === 'prep' && !subj && (
+              <div className="mt-3 space-y-2">
+                {([['bil', 'БИЛ дайындық'], ['rfmsh', 'РФМШ дайындық']] as const).map(([id, l]) => (
+                  <div key={id} className="flex items-center gap-3 rounded-xl border px-3.5 py-2.5" style={{ borderColor: BRAND.line }}>
+                    <img src={`/prep/${id}.png`} alt="" className="h-10 w-12 shrink-0 object-contain" />
+                    <div><div className="font-semibold">{l}</div><div className="text-xs" style={{ color: BRAND.muted }}>Жақында</div></div>
+                  </div>
+                ))}
+                {onFormulas && (
+                  <button onClick={() => { setOpen(false); onFormulas() }} className="flex w-full items-center gap-3 rounded-xl bg-gradient-to-br from-indigo-700 via-blue-700 to-sky-500 px-3.5 py-3 text-left text-white">
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-white/15 text-xl font-black ring-1 ring-white/30">67</span>
+                    <span><span className="block font-bold">67 формула</span><span className="block text-xs opacity-90">НЗМ · БИЛ · РФМШ · ашу және PDF</span></span>
+                  </button>
+                )}
               </div>
             )}
             {!query && nested && subj && (
