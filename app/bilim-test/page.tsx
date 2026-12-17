@@ -671,15 +671,20 @@ const ZHOLTAY_URL = 'https://zholtaymath.vercel.app'
 const hasMathQuant = (subjects?: string[]) => !!subjects?.some((x) => /математика|сандық|math|quant/i.test(x))
 function ZholtayCard() {
   return (
-    <a href={ZHOLTAY_URL} target="_blank" rel="noopener" className="relative mb-4 flex items-center gap-4 overflow-hidden rounded-2xl p-4 text-white shadow-sm transition active:scale-[.99]" style={{ background: 'linear-gradient(135deg,#0d2f57,#1f5791 60%,#3d7cc4)' }}>
-      <span aria-hidden className="pointer-events-none absolute -right-2 -top-5 select-none font-serif text-[88px] italic leading-none text-white/10">π</span>
-      <span aria-hidden className="pointer-events-none absolute bottom-0 right-28 select-none font-serif text-2xl italic text-white/10">a²+b²=c²</span>
-      <span className="relative grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-white/15 font-serif text-2xl italic ring-1 ring-white/25">∑</span>
-      <span className="relative min-w-0 flex-1">
-        <span className="block text-lg font-bold leading-tight">Zholtay.Math · Математика және сандық сипаттама</span>
-        <span className="block text-sm text-white/80">Диагностика, тақырыптар, НЗМ форматындағы сынақ</span>
+    <a href={ZHOLTAY_URL} target="_blank" rel="noopener" className="relative mb-4 block overflow-hidden rounded-3xl p-4 text-white shadow-md shadow-blue-900/20 transition active:scale-[.99]" style={{ background: 'linear-gradient(135deg,#4a3fd2 0%,#2a52d8 50%,#2f68f2 100%)' }}>
+      <span aria-hidden className="pointer-events-none absolute -bottom-9 -right-1 select-none font-serif text-[120px] font-bold leading-none text-white/10">Σ</span>
+      <span aria-hidden className="pointer-events-none absolute -top-3 right-16 select-none font-serif text-[64px] italic leading-none text-white/10">√</span>
+      <span className="relative flex items-center gap-3">
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/15 font-serif text-2xl italic ring-1 ring-white/25">∑</span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[11px] font-bold uppercase tracking-widest text-white/70">Zholtay.Math</span>
+          <span className="block text-lg font-extrabold leading-tight">Математика және сандық сипаттама</span>
+        </span>
       </span>
-      <span className="relative shrink-0 rounded-xl bg-white px-3 py-2 text-sm font-bold text-[#1f5791]">Өту →</span>
+      <span className="relative mt-3 flex items-center justify-between gap-3">
+        <span className="min-w-0 text-[13px] font-medium leading-snug text-white/85">Диагностика · сынақ · 67 формула</span>
+        <span className="shrink-0 rounded-full bg-white px-4 py-2 text-sm font-extrabold text-[#2a4fd5]">Өту →</span>
+      </span>
     </a>
   )
 }
