@@ -70,3 +70,10 @@ body {
 @media (max-width: 767px) {
   .beles-type input, .beles-type select, .beles-type textarea { font-size: 16px !important; }
 }
+
+/* Сканвордты басып шығару: body-дағы басқаның бәрі жасырылады, тек .cw-print-root парағы */
+@media screen { .cw-print-root { display: none; } }
+@media print {
+  body:has(.cw-print-root) { background: #fff !important; }
+  body:has(.cw-print-root) > *:not(.cw-print-root) { display: none !important; }
+}

@@ -2,6 +2,7 @@
 
 import NotesTab from '@/components/teacher/NotesTab'
 import BilimResults from '@/components/teacher/BilimResults'
+import CrosswordTab from '@/components/teacher/Crossword'
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -51,7 +52,7 @@ type StudentRow = {
 }
 type AttendanceRecord = { id: string; student_id: string; date: string; present: boolean }
 
-type Tab = 'bilim' | 'plans' | 'today' | 'grid' | 'help' | 'plan' | 'overview' | 'journal' | 'schedule' | 'students' | 'notes' | 'results' | 'materials' | 'tests' | 'profile'
+type Tab = 'crossword' | 'bilim' | 'plans' | 'today' | 'grid' | 'help' | 'plan' | 'overview' | 'journal' | 'schedule' | 'students' | 'notes' | 'results' | 'materials' | 'tests' | 'profile'
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10)
@@ -128,7 +129,7 @@ export default function TeacherDashboard() {
         ...(isEnglishSubject(me?.subject) ? ([['results', 'Нәтижелер']] as [Tab, string][]) : []),
       ],
     },
-    { id: 'materials', label: 'Материалдар', tabs: [['materials', 'Материалдар'], ['tests', 'Тесттер']] },
+    { id: 'materials', label: 'Материалдар', tabs: [['materials', 'Материалдар'], ['tests', 'Тесттер'], ...(isEnglishSubject(me?.subject) ? ([['crossword', 'Сканворд']] as [Tab, string][]) : [])] },
     { id: 'me', label: 'Мен', tabs: [['schedule', 'Менің кестем'], ['profile', 'Профиль']] },
   ]
   const section = sections.find((x) => x.tabs.some(([k]) => k === tab)) ?? sections[0]
@@ -209,6 +210,7 @@ export default function TeacherDashboard() {
         {tab === 'notes' && <NotesTab />}
         {tab === 'results' && <EnglishResults />}
         {tab === 'bilim' && <BilimResults />}
+        {tab === 'crossword' && <CrosswordTab />}
         {(tab === 'materials' || tab === 'tests') && isEnglishSubject(me?.subject) && <EnglishHub tab={tab} />}
         {tab === 'materials' && <MaterialsTab materials={materials} reload={loadAll} assign={assign} />}
         {tab === 'materials' && <SharedMaterials mineIds={materials.map((m) => m.id)} />}
