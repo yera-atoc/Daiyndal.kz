@@ -5,10 +5,10 @@ import { useEffect, useRef, useState } from 'react'
 // Жазба ↔ дене: беті жайылған жазба біртіндеп жиналып, куб / параллелепипед болады (нағыз 3D).
 const COL = ['#bfdbfe', '#fde68a', '#bbf7d0', '#fecaca', '#e9d5ff', '#fed7aa']
 
-export default function NetFold({ a, b, c, cube, cap }: { a: number; b: number; c: number; cube?: boolean; cap?: string }) {
-  const k = Math.min(64, 300 / (2 * a + 2 * b))
+export default function NetFold({ a, b, c, cube, cap, initial = 0 }: { a: number; b: number; c: number; cube?: boolean; cap?: string; initial?: number }) {
+  const k = Math.floor(Math.min(64, 300 / (2 * a + 2 * b)))
   const fw = a * k, fh = c * k, sd = b * k
-  const [fold, setFold] = useState(0)
+  const [fold, setFold] = useState(initial)
   const [playing, setPlaying] = useState(false)
   const drag = useRef<{ x: number; y: number; dx: number; dy: number } | null>(null)
   const off = useRef({ dx: 0, dy: 0 })
@@ -17,7 +17,7 @@ export default function NetFold({ a, b, c, cube, cap }: { a: number; b: number; 
   const apply = () => {
     if (!box.current) return
     const p = foldRef.current
-    box.current.style.transform = `rotateX(${-28 * p + off.current.dy * p}deg) rotateY(${-38 * p + off.current.dx * p}deg)`
+    box.current.style.transform = `scale(${1 + 0.4 * p}) rotateX(${-28 * p + off.current.dy * p}deg) rotateY(${-38 * p + off.current.dx * p}deg)`
   }
   useEffect(() => { foldRef.current = fold; apply() }, [fold])
 
@@ -42,7 +42,7 @@ export default function NetFold({ a, b, c, cube, cap }: { a: number; b: number; 
   const e = (x: number) => x * x * (3 - 2 * x) // жұмсақ қозғалыс
   const p = e(fold)
   const face = (i: number, label: string): React.CSSProperties => ({
-    position: 'absolute', background: COL[i], border: '2px solid #0f172a', boxSizing: 'border-box', backfaceVisibility: 'hidden',
+    position: 'absolute', background: COL[i], boxShadow: 'inset 0 0 0 2px #0f172a', boxSizing: 'border-box', backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden',
     display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: Math.max(12, Math.min(22, k * 0.4)), color: '#0f172a', transformStyle: 'preserve-3d',
   })
   const lab = (i: number, ac: string) => (cube ? String(i + 1) : ac)
@@ -58,7 +58,7 @@ export default function NetFold({ a, b, c, cube, cap }: { a: number; b: number; 
         onPointerCancel={() => { drag.current = null }}
       >
         <div ref={box} style={{ position: 'absolute', left: '50%', top: '50%', transformStyle: 'preserve-3d' }}>
-          <div style={{ transformStyle: 'preserve-3d', transform: `translate3d(${-(a * k / 2) * (1 - p)}px, 0, ${(sd / 2) * p}px)` }}>
+          <div style={{ transformStyle: 'preserve-3d', transform: `translate3d(${-Math.round((a * k / 2) * (1 - p))}px, 0, ${Math.round((sd / 2) * p)}px)` }}>
             {/* алдыңғы жақ (негіз) */}
             <div style={{ ...face(0, ''), left: -fw / 2, top: -fh / 2, width: fw, height: fh }}>
               {lab(0, 'ac')}
