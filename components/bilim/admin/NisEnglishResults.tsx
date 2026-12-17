@@ -14,7 +14,7 @@ const ago = (iso: string | null) => {
 }
 
 /** Daiyndal.English курсындағы прогресс: сабақтар (42-ден), сынақ балдары (200-ден) */
-export default function NisEnglishResults({ group }: { group: string }) {
+export default function NisEnglishResults({ group, bare = false }: { group: string; bare?: boolean }) {
   const [rows, setRows] = useState<Row[] | null>(null)
   const [ready, setReady] = useState(true)
   useEffect(() => {
@@ -28,13 +28,13 @@ export default function NisEnglishResults({ group }: { group: string }) {
   const sorted = (rows ?? []).slice().sort((a, b) => b.lessonsDone - a.lessonsDone || a.name.localeCompare(b.name))
   return (
     <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <div className="mb-3 flex items-center justify-between gap-3">
+      {!bare && <div className="mb-3 flex items-center justify-between gap-3">
         <div>
           <h3 className="text-lg font-bold">📖 Daiyndal.English · ағылшын курсы</h3>
           <p className="text-sm text-slate-500">Оқушы Белес кабинетіндегі батырма арқылы кірсе, прогресі осында түседі.</p>
         </div>
-        <a href="https://nis-english.vercel.app" target="_blank" rel="noopener" className="shrink-0 rounded-xl bg-[#9b1c31] px-3 py-2 text-sm font-semibold text-white">Сайт →</a>
-      </div>
+        <a href="/admin/nis-english" className="shrink-0 rounded-xl bg-[#9b1c31] px-3 py-2 text-sm font-semibold text-white">Толық →</a>
+      </div>}
       {!ready && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Деректер кестесі (ne_progress) әлі жасалмаған.</p>}
       {rows === null ? (
         <p className="text-sm text-slate-500">Жүктелуде…</p>

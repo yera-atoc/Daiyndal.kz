@@ -12,6 +12,7 @@ import {
   Headphones,
   ShieldCheck,
   BookOpenCheck,
+  BookOpen,
   Sun,
 } from 'lucide-react'
 import { BRAND, dmy, type CrmData } from '@/components/crm/core'
@@ -127,6 +128,10 @@ function Crm() {
           <a href="/ielts/teacher" className="flex shrink-0 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium md:w-full" style={{ color: BRAND.text }}>
             <Headphones size={17} />
             IELTS · TOEFL · ҰБТ
+          </a>
+          <a href="/admin/nis-english" className="flex shrink-0 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium md:w-full" style={{ color: BRAND.text }}>
+            <BookOpen size={17} />
+            Daiyndal.English
           </a>
           </>)}
         </nav>

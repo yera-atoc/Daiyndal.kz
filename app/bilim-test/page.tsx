@@ -468,8 +468,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
             <div>
               <button onClick={() => { setPrepSchool(null); window.scrollTo({ top: 0 }) }} className="mb-3 text-sm font-semibold text-blue-600">← Дайындық</button>
               <h2 className="mb-3 text-xl font-extrabold">НЗМ дайындық</h2>
-              <ZholtayCard />
-              <NisEnglishCard />
+              <PlatformLinks math english science={hasBioScience(me.group.subjects)} />
               <div className="grid grid-cols-2 gap-3">
                 {prepTabs.map((k) => {
                   const n = (me.practice ?? []).filter((e) => prepKind(e.id) === k.kind).length
@@ -706,6 +705,33 @@ function NisEnglishCard() {
   )
 }
 
+/** Серіктес платформалар: бір қатарда шағын плиткалар (үлкен карточкалар бірінің астына бірі тізілмейді) */
+function PlatformLinks({ science, math, english }: { science?: boolean; math?: boolean; english?: boolean }) {
+  const items = [
+    english && { href: NIS_ENGLISH_URL, icon: '📖', name: 'Ағылшын тілі', sub: 'Daiyndal.English · 42 сабақ, 6 сынақ', bg: 'linear-gradient(135deg,#5a0f1c,#9b1c31)' },
+    math && { href: ZHOLTAY_URL, icon: '∑', name: 'Математика', sub: 'Zholtay.Math · сандық сипаттама', bg: 'linear-gradient(135deg,#0d2f57,#1f5791)' },
+    science && { href: DISTUDY_URL, icon: '🧬', name: 'Жаратылыстану', sub: 'DiStudy · биология', bg: 'linear-gradient(135deg,#0B2F36,#1B998B)' },
+  ].filter(Boolean) as { href: string; icon: string; name: string; sub: string; bg: string }[]
+  if (!items.length) return null
+  return (
+    <div className="mb-4">
+      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Дайындық платформалары</p>
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        {items.map((x, i) => (
+          <a key={x.sub} href={x.href} target="_blank" rel="noopener" className={`flex items-center gap-3 px-3 py-2.5 active:bg-slate-50 ${i ? 'border-t border-slate-100' : ''}`}>
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-lg text-white" style={{ background: x.bg }}>{x.icon}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-bold leading-tight">{x.name}</span>
+              <span className="block text-xs text-slate-500">{x.sub}</span>
+            </span>
+            <span className="shrink-0 text-sm font-semibold text-blue-600">Өту →</span>
+          </a>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function EventCountdown({ ev }: { ev: CabinetEvent }) {
   const target = Date.parse(ev.at)
   const [now, setNow] = useState(() => Date.now())
@@ -817,9 +843,7 @@ function Tests({
         </div>
       )}
       {!weekly && eventsFor(me.group.id, me.group.name).map((ev) => <EventCountdown key={ev.id} ev={ev} />)}
-      {!weekly && hasBioScience(me.group.subjects) && <DiStudyCard />}
-      {!weekly && hasMathQuant(me.group.subjects) && <ZholtayCard />}
-      {!weekly && isNishGroup(me.group.id, me.group.name) && <NisEnglishCard />}
+      {!weekly && <PlatformLinks science={hasBioScience(me.group.subjects)} math={hasMathQuant(me.group.subjects)} english={isNishGroup(me.group.id, me.group.name)} />}
       {upcomingList.map((u) => (
         <Countdown key={u.id} u={u} skew={me.now ? me.now - Date.now() : 0} onDue={() => onRefresh?.()} />
       ))}
