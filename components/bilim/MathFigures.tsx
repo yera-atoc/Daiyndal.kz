@@ -1,6 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
+import { rich } from '@/components/bilim/richText'
 
 // «67 формула» суреттері: таза SVG (анимациясы SMIL арқылы — сыртқы кітапхана жоқ)
 const C = { blue: '#2563eb', light: '#dbeafe', mid: '#93c5fd', red: '#dc2626', rl: '#fee2e2', green: '#16a34a', gl: '#dcfce7', amber: '#f59e0b', al: '#fef3c7', ink: '#0f172a', mute: '#64748b', line: '#cbd5e1' }
@@ -12,13 +13,24 @@ function Svg({ w, h, children, cap }: { w: number; h: number; children: ReactNod
       <svg viewBox={`0 0 ${w} ${h}`} className="mx-auto block h-auto w-full max-w-[460px]" fontFamily={FONT} role="img">
         {children}
       </svg>
-      {cap && <figcaption className="px-2 pb-1 pt-1 text-center text-[12.5px] leading-snug text-slate-500">{cap}</figcaption>}
+      {cap && <figcaption className="px-2 pb-1 pt-1 text-center text-[13px] leading-relaxed text-slate-500">{rich(cap, 'cap')}</figcaption>}
     </figure>
   )
 }
 const T = ({ x, y, children, s = 13, c = C.ink, a = 'middle', w = 600, i }: { x: number; y: number; children: ReactNode; s?: number; c?: string; a?: 'start' | 'middle' | 'end'; w?: number; i?: boolean }) => (
   <text x={x} y={y} fontSize={s} fill={c} textAnchor={a} fontWeight={w} fontStyle={i ? 'italic' : 'normal'}>{children}</text>
 )
+/* SVG ішіндегі нағыз бөлшек: алымы / сызық / бөлімі */
+function F({ x, y, n, d, s = 14, c = C.ink }: { x: number; y: number; n: string; d: string; s?: number; c?: string }) {
+  const w = Math.max(n.length, d.length) * s * 0.62 + 8
+  return (
+    <g>
+      <line x1={x - w / 2} y1={y} x2={x + w / 2} y2={y} stroke={c} strokeWidth={1.6} />
+      <text x={x} y={y - 4} fontSize={s} fill={c} textAnchor="middle" fontWeight={600}>{n}</text>
+      <text x={x} y={y + s + 1} fontSize={s} fill={c} textAnchor="middle" fontWeight={600}>{d}</text>
+    </g>
+  )
+}
 const poly = (pts: number[][]) => pts.map((p) => p.join(',')).join(' ')
 
 /* ───────────── 3D параллелепипед ───────────── */
@@ -224,30 +236,41 @@ function River() {
   )
 }
 function Bridge() {
+  const row = (y: number, front: number, tag: string) => (
+    <g>
+      <rect x={120} y={y + 30} width={120} height={22} fill="#e0f2fe" />
+      <rect x={110} y={y + 24} width={140} height={7} rx={3} fill={C.mute} />
+      {[135, 180, 225].map((x) => <rect key={x} x={x} y={y + 31} width={5} height={21} fill={C.mute} />)}
+      <line x1={0} y1={y + 24} x2={340} y2={y + 24} stroke={C.ink} strokeWidth={1} />
+      {[0, 1, 2].map((k) => <rect key={k} x={front - 62 + k * 22} y={y + 4} width={20} height={19} rx={3} fill={C.mid} stroke={C.blue} strokeWidth={1.4} />)}
+      <rect x={front - 62 + 66} y={y + 4} width={-4} height={19} />
+      <path d={`M${front - 4} ${y + 23} V${y + 8} Q${front - 4} ${y + 4} ${front} ${y + 4} H${front + 8} L${front + 8} ${y + 23} Z`} fill={C.red} />
+      <T x={20} y={y + 14} a="start" s={11} c={C.mute} w={500}>{tag}</T>
+    </g>
+  )
   return (
-    <Svg w={340} h={150} cap="Көпірден өту: пойыз көпірдің ұзындығын + өз ұзындығын жүріп өтуі керек">
-      <rect x={0} y={96} width={340} height={30} fill="#e0f2fe" />
-      <rect x={100} y={80} width={140} height={10} rx={3} fill={C.mute} />
-      {[110, 160, 210].map((x) => <rect key={x} x={x} y={90} width={6} height={36} fill={C.mute} />)}
-      <line x1={0} y1={80} x2={340} y2={80} stroke={C.ink} strokeWidth={1.2} />
-      <g>
-        {[0, 1, 2, 3].map((k) => <rect key={k} x={k * 32} y={52} width={30} height={22} rx={4} fill={[C.blue, C.red, C.red, C.red][k]} />)}
-        <animateTransform attributeName="transform" type="translate" values="-130 0;320 0" dur="5s" repeatCount="indefinite" />
-      </g>
-      <line x1={100} y1={104} x2={240} y2={104} stroke={C.ink} strokeWidth={0} />
-      <T x={170} y={142} s={12} c={C.mute}>S көпір</T><line x1={100} y1={132} x2={240} y2={132} stroke={C.mute} strokeWidth={1.4} />
-      <T x={170} y={30} s={13} c={C.blue}>v · t = S көпір + S көлік</T>
+    <Svg w={340} h={236} cap="Пойыздың алды көпірге кірген сәттен, соңы көпірден шыққанша жүрген жол = көпірдің ұзындығы + пойыздың өз ұзындығы">
+      <T x={170} y={16} s={13} c={C.blue}>1) Пойыздың алды көпірге жетті</T>
+      {row(22, 120, '')}
+      <T x={170} y={108} s={13} c={C.green}>2) Пойыздың соңы көпірден шықты</T>
+      {row(114, 300, '')}
+      <line x1={120} y1={46} x2={120} y2={190} stroke={C.mute} strokeDasharray="3 4" /><line x1={240} y1={46} x2={240} y2={190} stroke={C.mute} strokeDasharray="3 4" /><line x1={300} y1={138} x2={300} y2={190} stroke={C.mute} strokeDasharray="3 4" />
+      <line x1={120} y1={178} x2={240} y2={178} stroke={C.blue} strokeWidth={4} /><line x1={240} y1={178} x2={300} y2={178} stroke={C.red} strokeWidth={4} />
+      <T x={180} y={170} s={12} c={C.blue}>S көпір</T><T x={270} y={170} s={12} c={C.red}>S пойыз</T>
+      <T x={170} y={206} s={14} c={C.ink}>жол = S көпір + S пойыз</T>
+      <T x={170} y={226} s={13} c={C.green}>v · t = S көпір + S пойыз</T>
     </Svg>
   )
 }
 function Work() {
   return (
-    <Svg w={340} h={150} cap="Бүкіл жұмыс = 1. Бірінші 1/t₁, екінші 1/t₂ бөлігін істесе, бірге 1/t₁ + 1/t₂ бөлігін істейді">
-      <rect x={20} y={20} width={300} height={18} rx={4} fill="#e2e8f0" /><T x={170} y={34} s={12} c={C.mute}>бүкіл жұмыс = 1</T>
-      <rect x={20} y={54} width={110} height={18} rx={4} fill={C.blue} /><T x={75} y={68} s={11} c="#fff">1/t₁</T>
-      <rect x={20} y={80} width={70} height={18} rx={4} fill={C.red} /><T x={55} y={94} s={11} c="#fff">1/t₂</T>
-      <rect x={20} y={108} width={180} height={18} rx={4} fill={C.green} /><T x={110} y={122} s={11} c="#fff">1/t₁ + 1/t₂ (бір сағатта)</T>
-      <T x={270} y={88} s={13} c={C.green}>t = 1 : (1/t₁ + 1/t₂)</T>
+    <Svg w={340} h={190} cap="Бүкіл жұмыс = 1. Бірінші бір сағатта [[1¦t_{1}]], екінші [[1¦t_{2}]] бөлігін істейді; бірге олардың қосындысын істейді">
+      <rect x={20} y={14} width={300} height={22} rx={5} fill="#e2e8f0" /><T x={170} y={30} s={12} c={C.mute}>бүкіл жұмыс = 1</T>
+      <rect x={20} y={46} width={130} height={26} rx={5} fill={C.blue} /><F x={85} y={59} n="1" d="t₁" s={11} c="#fff" />
+      <rect x={20} y={80} width={90} height={26} rx={5} fill={C.red} /><F x={65} y={93} n="1" d="t₂" s={11} c="#fff" />
+      <rect x={20} y={114} width={220} height={26} rx={5} fill={C.green} /><F x={65} y={127} n="1" d="t₁" s={11} c="#fff" /><T x={96} y={131} s={14} c="#fff">+</T><F x={125} y={127} n="1" d="t₂" s={11} c="#fff" /><T x={190} y={131} s={11} c="#fff">бір сағатта</T>
+      <T x={20} y={166} a="start" s={14} c={C.green}>t = 1 :</T>
+      <T x={72} y={166} a="start" s={14} c={C.green}>(</T><F x={102} y={162} n="1" d="t₁" s={12} c={C.green} /><T x={125} y={166} s={14} c={C.green}>+</T><F x={148} y={162} n="1" d="t₂" s={12} c={C.green} /><T x={170} y={166} a="start" s={14} c={C.green}>)</T>
     </Svg>
   )
 }
@@ -481,9 +504,9 @@ function Trees() {
 }
 function Percent({ p = 25 }: { p?: number }) {
   return (
-    <Svg w={340} h={160} cap="1 % — бүтіннің жүзден бір бөлігі. 25 % = 25/100 = 0,25 = ширек бөлігі">
+    <Svg w={340} h={160} cap="1 % — бүтіннің жүзден бір бөлігі. 25 % = [[25¦100]] = 0,25 = ширек бөлігі">
       {Array.from({ length: 100 }, (_, i) => { const r = Math.floor(i / 10), c = i % 10, on = i < p; return <rect key={i} x={20 + c * 13} y={14 + r * 13} width={11} height={11} rx={2} fill={on ? C.blue : '#e2e8f0'} /> })}
-      <T x={230} y={60} s={22} c={C.blue}>25 %</T><T x={230} y={90} s={14} c={C.ink}>25 / 100</T><T x={230} y={114} s={14} c={C.ink}>= 0,25</T>
+      <T x={240} y={50} s={22} c={C.blue}>25 %</T><F x={225} y={92} n="25" d="100" s={16} /><T x={285} y={96} s={16}>= 0,25</T>
     </Svg>
   )
 }
@@ -529,9 +552,9 @@ function Venn() {
 }
 function Frac() {
   return (
-    <Svg w={340} h={140} cap="Ондық бөлшек — жай бөлшек: 0,1 = 1/10 (10 бөліктің біреуі), 0,01 = 1/100 (100 бөліктің біреуі)">
-      {Array.from({ length: 10 }, (_, i) => <rect key={i} x={20 + i * 22} y={22} width={20} height={26} rx={3} fill={i === 0 ? C.blue : '#e2e8f0'} />)}<T x={250} y={40} s={14} c={C.blue} a="start">0,1 = 1/10</T>
-      {Array.from({ length: 100 }, (_, i) => { const r = Math.floor(i / 20), c = i % 20; return <rect key={i} x={20 + c * 11} y={70 + r * 11} width={9.5} height={9.5} rx={1.5} fill={i === 0 ? C.red : '#e2e8f0'} /> })}<T x={250} y={96} s={14} c={C.red} a="start">0,01 = 1/100</T>
+    <Svg w={340} h={140} cap="Ондық бөлшек — жай бөлшек: 0,1 = [[1¦10]] (10 бөліктің біреуі), 0,01 = [[1¦100]] (100 бөліктің біреуі)">
+      {Array.from({ length: 10 }, (_, i) => <rect key={i} x={20 + i * 22} y={22} width={20} height={26} rx={3} fill={i === 0 ? C.blue : '#e2e8f0'} />)}<T x={246} y={42} s={14} c={C.blue} a="start">0,1 =</T><F x={310} y={38} n="1" d="10" s={13} c={C.blue} />
+      {Array.from({ length: 100 }, (_, i) => { const r = Math.floor(i / 20), c = i % 20; return <rect key={i} x={20 + c * 11} y={70 + r * 11} width={9.5} height={9.5} rx={1.5} fill={i === 0 ? C.red : '#e2e8f0'} /> })}<T x={246} y={98} s={14} c={C.red} a="start">0,01 =</T><F x={316} y={94} n="1" d="100" s={13} c={C.red} />
     </Svg>
   )
 }
@@ -573,8 +596,10 @@ function Proportion() {
 }
 function Periodic() {
   return (
-    <Svg w={340} h={110} cap="0,(a) — әрбір 9-ға бір цифр: 0,(3) = 3/9 = 1/3. Мысалы, 2,(27) = 2 + 27/99 = 2 + 3/11">
-      <T x={170} y={38} s={20} c={C.blue}>0,(a) = a/9</T><T x={170} y={70} s={20} c={C.red}>0,(ab) = ab/99</T><T x={170} y={98} s={12} c={C.mute}>цифр саны қанша — 9-дар да сонша</T>
+    <Svg w={340} h={150} cap="Таза период: әр цифрға бір «9». 0,(3) = [[3¦9]] = [[1¦3]]; 2,(27) = 2 + [[27¦99]] = 2 + [[3¦11]]">
+      <T x={30} y={44} a="start" s={18} c={C.blue}>0,(a) =</T><F x={140} y={40} n="a" d="9" s={17} c={C.blue} />
+      <T x={30} y={104} a="start" s={18} c={C.red}>0,(ab) =</T><F x={150} y={100} n="ab" d="99" s={17} c={C.red} />
+      <T x={290} y={70} s={12} c={C.mute}>цифр саны қанша —</T><T x={290} y={88} s={12} c={C.mute}>9-дар да сонша</T>
     </Svg>
   )
 }
