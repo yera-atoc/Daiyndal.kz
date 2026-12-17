@@ -513,7 +513,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
                   </button>
                 ))}
                 <button onClick={() => { setPrepSchool('f67'); window.scrollTo({ top: 0 }) }} className="relative block w-full overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-700 via-blue-700 to-sky-500 p-5 text-left text-white shadow-lg active:scale-[0.99]">
-                  <span aria-hidden className="pointer-events-none absolute -right-3 -top-4 select-none text-[120px] font-black leading-none text-white/10">∑</span>
+                  <span aria-hidden className="pointer-events-none absolute -right-3 -top-4 select-none text-[120px] font-black leading-none text-white/10">Ж</span>
                   <span aria-hidden className="pointer-events-none absolute bottom-1 right-24 select-none text-5xl font-black text-white/10">π</span>
                   <span aria-hidden className="pointer-events-none absolute right-4 bottom-3 select-none text-4xl font-black text-white/15">√</span>
                   <span aria-hidden className="pointer-events-none absolute left-1/2 top-2 select-none text-3xl font-black text-white/10">a²</span>
@@ -709,7 +709,7 @@ function NisEnglishCard() {
 function PlatformLinks({ science, math, english }: { science?: boolean; math?: boolean; english?: boolean }) {
   const items = [
     english && { href: NIS_ENGLISH_URL, icon: '📖', name: 'Ағылшын тілі', sub: 'Daiyndal.English · 42 сабақ, 6 сынақ', bg: 'linear-gradient(135deg,#5a0f1c,#9b1c31)' },
-    math && { href: ZHOLTAY_URL, icon: '∑', name: 'Математика', sub: 'Zholtay.Math · сандық сипаттама', bg: 'linear-gradient(135deg,#0d2f57,#1f5791)' },
+    math && { href: ZHOLTAY_URL, icon: '📐', name: 'Математика', sub: 'Zholtay.Math · сандық сипаттама', bg: 'linear-gradient(135deg,#4a3fd2,#2a52d8)' },
     science && { href: DISTUDY_URL, icon: '🧬', name: 'Жаратылыстану', sub: 'DiStudy · биология', bg: 'linear-gradient(135deg,#0B2F36,#1B998B)' },
   ].filter(Boolean) as { href: string; icon: string; name: string; sub: string; bg: string }[]
   if (!items.length) return null
