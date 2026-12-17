@@ -190,33 +190,37 @@ function Wheel({ cx, cy, r = 6 }: { cx: number; cy: number; r?: number }) {
   )
 }
 function Car({ x, y, c, flip }: { x: number; y: number; c: string; flip?: boolean }) {
-  const body = 'M2 21 Q2 14 8 13 L17 12 Q23 3 31 3 L43 3 Q49 3 53 12 L57 13 Q61 14 61 20 L61 24 H2 Z'
+  // Көлік ОҢҒА қарап тұр: алдыңғы жағы (ұзын капот, фара, торы) оң жақта, артқы жағы (жүк салғыш, қызыл шам) сол жақта
+  const body = 'M2 22 Q2 16 6 15 L10 13 Q13 4 20 3 L33 3 Q38 3 41 10 L50 13 L57 14 Q61 15 61 20 L61 24 H2 Z'
   return (
     <g transform={`translate(${x} ${y}) ${flip ? 'translate(62 0) scale(-1 1)' : ''}`}>
       <ellipse cx={31} cy={32} rx={32} ry={3.6} fill="#0f172a" opacity={0.3} />
+      <path d="M61 15 L84 10 L84 25 L61 20 Z" fill="#fde047" opacity={0.22} />
       <path d={body} fill={c} /><path d={body} fill="url(#sh)" />
-      <path d="M8 13 L17 12 Q23 3 31 3 L43 3 Q47 3 50 8" fill="none" stroke="#fff" strokeWidth={1.2} opacity={0.6} />
-      <path d="M21 12 Q25 6 31 6 H35 V12 Z" fill="url(#glass)" stroke="#1e293b" strokeWidth={0.7} /><path d="M38 6 H43 Q47 6 50 12 H38 Z" fill="url(#glass)" stroke="#1e293b" strokeWidth={0.7} />
-      <path d="M22 11 L27 7" stroke="#fff" strokeWidth={1} opacity={0.8} /><path d="M40 11 L44 7" stroke="#fff" strokeWidth={1} opacity={0.8} />
-      <line x1={36.5} y1={6} x2={36.5} y2={23} stroke="#0f172a" strokeWidth={0.7} opacity={0.5} />
-      <rect x={31} y={15} width={4} height={1.4} rx={0.7} fill="#0f172a" opacity={0.55} /><rect x={42} y={15} width={4} height={1.4} rx={0.7} fill="#0f172a" opacity={0.55} />
-      <rect x={10} y={17} width={9} height={1.6} rx={0.8} fill="#fff" opacity={0.55} />
+      <path d="M12 12 Q14 5 20 4 L33 4 Q37 4 40 9" fill="none" stroke="#fff" strokeWidth={1.2} opacity={0.55} />
+      <path d="M13 12 Q15 6 20 6 H25 V12 Z" fill="url(#glass)" stroke="#1e293b" strokeWidth={0.7} /><path d="M27 6 H33 Q36 6 38.5 12 H27 Z" fill="url(#glass)" stroke="#1e293b" strokeWidth={0.7} />
+      <path d="M15 11 L19 7" stroke="#fff" strokeWidth={1} opacity={0.8} /><path d="M29 11 L32 7.5" stroke="#fff" strokeWidth={1} opacity={0.8} />
+      <line x1={26} y1={6} x2={26} y2={23} stroke="#0f172a" strokeWidth={0.7} opacity={0.5} />
+      <rect x={20} y={15.5} width={4} height={1.4} rx={0.7} fill="#0f172a" opacity={0.55} /><rect x={30} y={15.5} width={4} height={1.4} rx={0.7} fill="#0f172a" opacity={0.55} />
+      <path d="M43 12 L55 14.5" stroke="#fff" strokeWidth={1} opacity={0.35} />
       <path d="M0 20 Q0 17 3 17 V23 H0 Z" fill="#cbd5e1" /><path d="M62 20 Q62 17 59 17 V23 H62 Z" fill="#cbd5e1" />
-      <rect x={57} y={15.5} width={4.5} height={4} rx={1.5} fill="#fde047" /><circle cx={60} cy={17.5} r={1.4} fill="#fff" /><rect x={1.5} y={16} width={3} height={4} rx={1.2} fill="#ef4444" />
+      <rect x={56.5} y={15.5} width={5} height={4.2} rx={1.6} fill="#fde047" /><circle cx={59.5} cy={17.5} r={1.5} fill="#fff" />
+      <rect x={58} y={20.2} width={3} height={1.6} rx={0.6} fill="#0f172a" opacity={0.7} />
+      <rect x={1.5} y={16} width={3} height={4.5} rx={1.2} fill="#ef4444" />
       <rect x={2} y={22} width={59} height={2.2} fill="#0f172a" opacity={0.4} />
       <path d="M8.5 25 A6.5 6.5 0 0 1 21.5 25 Z" fill="#0f172a" opacity={0.65} /><path d="M41.5 25 A6.5 6.5 0 0 1 54.5 25 Z" fill="#0f172a" opacity={0.65} />
       <Wheel cx={15} cy={25} r={6.2} /><Wheel cx={48} cy={25} r={6.2} />
     </g>
   )
 }
-const Road = ({ y = 78, w = 340, still }: { y?: number; w?: number; still?: boolean }) => (
+const Road = ({ y = 78, w = 340, still, rev }: { y?: number; w?: number; still?: boolean; rev?: boolean }) => (
   <g>
     <rect x={0} y={y - 70} width={w} height={70} fill="url(#sky)" />
     <path d={`M0 ${y} Q60 ${y - 32} 120 ${y} T240 ${y} T${w + 120} ${y} V${y + 2} H0 Z`} fill="#86efac" opacity={0.9} />
     <rect x={0} y={y} width={w} height={24} fill="url(#road)" />
     <rect x={0} y={y} width={w} height={2} fill="#94a3b8" /><rect x={0} y={y + 24} width={w} height={3} fill="#16a34a" opacity={0.8} />
     <line x1={0} y1={y + 12} x2={w} y2={y + 12} stroke="#fff" strokeWidth={2.4} strokeDasharray="14 12">
-      {!still && <animate attributeName="stroke-dashoffset" from="0" to="26" dur="0.8s" repeatCount="indefinite" />}
+      {!still && <animate attributeName="stroke-dashoffset" from="0" to={rev ? '-26' : '26'} dur="0.8s" repeatCount="indefinite" />}
     </line>
   </g>
 )
@@ -229,7 +233,8 @@ function Anim({ values, dur = '4s', y = 0, thru }: { values: string; dur?: strin
     </>
   )
 }
-function Train({ x, y, flip }: { x: number; y: number; flip?: boolean }) {
+const TRAIN_W = 4 * 42 + 36 // 4 вагон + локомотив
+function Train({ x, y, flip, n = 4 }: { x: number; y: number; flip?: boolean; n?: number }) {
   const wagon = (ox: number, c: string, k: number) => (
     <g key={k} transform={`translate(${ox} 0)`}>
       <rect x={0} y={4} width={38} height={20} rx={3} fill={c} /><rect x={0} y={4} width={38} height={20} rx={3} fill="url(#sh)" />
@@ -238,14 +243,18 @@ function Train({ x, y, flip }: { x: number; y: number; flip?: boolean }) {
       <Wheel cx={9} cy={26} r={4} /><Wheel cx={29} cy={26} r={4} />
     </g>
   )
+  const cols = ['#2563eb', '#16a34a', '#2563eb', '#f59e0b']
+  const L = n * 42 + 36
   return (
-    <g transform={`translate(${x} ${y}) ${flip ? 'translate(120 0) scale(-1 1)' : ''}`}>
-      <ellipse cx={60} cy={33} rx={62} ry={3} fill="#0f172a" opacity={0.25} />
-      {wagon(0, '#2563eb', 0)}
-      <rect x={38} y={16} width={4} height={2} fill="#475569" />
-      {wagon(42, '#2563eb', 1)}
-      <rect x={80} y={16} width={4} height={2} fill="#475569" />
-      <g transform="translate(84 0)">
+    <g transform={`translate(${x} ${y}) ${flip ? `translate(${L} 0) scale(-1 1)` : ''}`}>
+      <ellipse cx={L / 2} cy={33} rx={L / 2 + 2} ry={3} fill="#0f172a" opacity={0.25} />
+      {Array.from({ length: n }, (_, i) => (
+        <g key={i}>
+          {wagon(i * 42, cols[i % cols.length], i)}
+          <rect x={i * 42 + 38} y={16} width={4} height={2} fill="#475569" />
+        </g>
+      ))}
+      <g transform={`translate(${n * 42} 0)`}>
         <rect x={0} y={2} width={36} height={22} rx={4} fill="#dc2626" /><rect x={0} y={2} width={36} height={22} rx={4} fill="url(#sh)" />
         <rect x={4} y={6} width={9} height={8} rx={1.5} fill="url(#glass)" /><rect x={14} y={-4} width={9} height={7} rx={2} fill="#0f172a" />
         <rect x={30} y={10} width={7} height={8} rx={2} fill="#fde047" />
@@ -273,11 +282,11 @@ function Boat({ x, y, c }: { x: number; y: number; c: string }) {
 function MoveSingle() {
   return (
     <Svg w={340} h={150} cap="Бірқалыпты қозғалыс: жол = жылдамдық × уақыт">
-      <Defs /><Road y={78} />
-      <g><Car x={0} y={56} c="#2563eb" /><Anim values="-70;350" dur="5s" thru /></g>
+      <Defs /><Road y={78} rev />
+      <g><Car x={0} y={56} c="#2563eb" flip /><Anim values="350;-70" dur="5s" thru /></g>
       <line x1={20} y1={126} x2={320} y2={126} stroke={C.mute} strokeWidth={1.4} /><line x1={20} y1={120} x2={20} y2={132} stroke={C.mute} /><line x1={320} y1={120} x2={320} y2={132} stroke={C.mute} />
       <T x={170} y={120} s={13} c={C.blue}>s = v · t</T>
-      <T x={170} y={20} s={12} c={C.ink} w={500}>v — жылдамдық,  t — уақыт,  s — жол</T>
+      <T x={170} y={20} s={12} c={C.ink} w={500}>← v — жылдамдық,  t — уақыт,  s — жол</T>
     </Svg>
   )
 }
@@ -331,7 +340,7 @@ function Bridge() {
       {[135, 180, 225].map((x) => <rect key={x} x={x} y={y + 32} width={5} height={22} fill="#64748b" />)}
       <rect x={110} y={y + 25} width={140} height={7} rx={3} fill="#475569" />
       <line x1={0} y1={y + 25} x2={110} y2={y + 25} stroke="#475569" strokeWidth={3} /><line x1={250} y1={y + 25} x2={340} y2={y + 25} stroke="#475569" strokeWidth={3} />
-      <g transform={`translate(${front - 60} ${y + 25 - 17}) scale(0.5)`}><Train x={0} y={0} /></g>
+      <g transform={`translate(${front - TRAIN_W * 0.4} ${y + 25 - 14}) scale(0.4)`}><Train x={0} y={0} /></g>
     </g>
   )
   return (
@@ -340,10 +349,10 @@ function Bridge() {
       <T x={170} y={16} s={13} c={C.blue}>1) Пойыздың алды көпірге жетті</T>
       {row(22, 120)}
       <T x={170} y={108} s={13} c={C.green}>2) Пойыздың соңы көпірден шықты</T>
-      {row(114, 300)}
-      <line x1={120} y1={46} x2={120} y2={192} stroke={C.mute} strokeDasharray="3 4" /><line x1={240} y1={46} x2={240} y2={192} stroke={C.mute} strokeDasharray="3 4" /><line x1={300} y1={138} x2={300} y2={192} stroke={C.mute} strokeDasharray="3 4" />
-      <line x1={120} y1={184} x2={240} y2={184} stroke={C.blue} strokeWidth={4} /><line x1={240} y1={184} x2={300} y2={184} stroke={C.red} strokeWidth={4} />
-      <T x={180} y={199} s={12} c={C.blue}>S көпір</T><T x={270} y={199} s={12} c={C.red}>S пойыз</T>
+      {row(114, 322)}
+      <line x1={120} y1={46} x2={120} y2={192} stroke={C.mute} strokeDasharray="3 4" /><line x1={240} y1={46} x2={240} y2={192} stroke={C.mute} strokeDasharray="3 4" /><line x1={322} y1={138} x2={322} y2={192} stroke={C.mute} strokeDasharray="3 4" />
+      <line x1={120} y1={184} x2={240} y2={184} stroke={C.blue} strokeWidth={4} /><line x1={240} y1={184} x2={322} y2={184} stroke={C.red} strokeWidth={4} />
+      <T x={180} y={199} s={12} c={C.blue}>S көпір</T><T x={281} y={199} s={12} c={C.red}>S пойыз</T>
       <T x={170} y={218} s={14} c={C.ink}>жол = S көпір + S пойыз</T>
       <T x={170} y={238} s={13} c={C.green}>v · t = S көпір + S пойыз</T>
       <T x={170} y={262} s={12} c={C.mute}>Анимация: пойыз көпірден өтіп барады</T>
@@ -352,7 +361,7 @@ function Bridge() {
       {[135, 180, 225].map((x) => <rect key={x} x={x} y={298} width={5} height={34} fill="#64748b" />)}
       <rect x={110} y={294} width={140} height={7} rx={3} fill="#475569" />
       <line x1={0} y1={294} x2={110} y2={294} stroke="#475569" strokeWidth={3} /><line x1={250} y1={294} x2={340} y2={294} stroke="#475569" strokeWidth={3} />
-      <g transform="translate(0 277) scale(0.5)"><g><Train x={0} y={0} /><animateTransform attributeName="transform" type="translate" values="-130 0;680 0" dur="6s" repeatCount="indefinite" /></g></g>
+      <g transform="translate(0 280) scale(0.4)"><g><Train x={0} y={0} /><animateTransform attributeName="transform" type="translate" values="-230 0;900 0" dur="6s" repeatCount="indefinite" /></g></g>
     </Svg>
   )
 }
