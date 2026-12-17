@@ -28,7 +28,31 @@ export default function CrosswordTab() {
   )
 }
 
-function Puzzle({ p }: { p: CwPuzzle }) {
+/** Оқушы кабинеті: берілген сканвордтар (жауаптарын ашу жоқ, толтырғаны телефонда сақталады) */
+export function StudentCrosswords({ ids, student }: { ids: string[]; student: string }) {
+  const list = CROSSWORDS.filter((x) => ids.includes(x.id))
+  const [pid, setPid] = useState(list[0]?.id)
+  const p = list.find((x) => x.id === pid)
+  if (!p) return null
+  return (
+    <section className="space-y-4">
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <h2 className="text-2xl leading-tight">🧩 Сканворд</h2>
+        <p className="mt-1 text-sm text-slate-600">Суретке қарап, сөзді ағылшынша жаз. Ұяшықты немесе суретті бас — сөз белгіленеді. Бітірген соң «Тексеру» бас.</p>
+        {list.length > 1 && (
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {list.map((x) => (
+              <button key={x.id} onClick={() => setPid(x.id)} className={`rounded-full px-3.5 py-1.5 text-sm font-medium ${pid === x.id ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}`}>{x.words.length} сөз</button>
+            ))}
+          </div>
+        )}
+      </div>
+      <Puzzle key={p.id} p={p} student={student} />
+    </section>
+  )
+}
+
+function Puzzle({ p, student }: { p: CwPuzzle; student?: string }) {
   const L = useMemo(() => buildCrossword(p.words.map((w) => w.word)), [p])
   const info = (w: Placed) => p.words[w.index]
   // Әр ұяшық: дұрыс әрпі, нөмірі, қай сөздерге жатады
@@ -45,7 +69,16 @@ function Puzzle({ p }: { p: CwPuzzle }) {
       }
     return g
   }, [L])
-  const [val, setVal] = useState<Record<string, string>>({})
+  const store = student ? `cw:${student}:${p.id}` : null
+  // Оқушының толтырғаны сақталады (бетті жапса да жоғалмайды)
+  const [val, setVal] = useState<Record<string, string>>(() => {
+    if (!store || typeof window === 'undefined') return {}
+    try { return JSON.parse(localStorage.getItem(store) ?? '{}') } catch { return {} }
+  })
+  useEffect(() => {
+    if (!store) return
+    try { localStorage.setItem(store, JSON.stringify(val)) } catch {}
+  }, [store, val])
   const [mode, setMode] = useState<Mode>('play')
   const [active, setActive] = useState<Placed | null>(null)
   const refs = useRef<Record<string, HTMLInputElement | null>>({})
@@ -85,7 +118,7 @@ function Puzzle({ p }: { p: CwPuzzle }) {
 
   return (
     <div className="space-y-4">
-      <PrintSheet p={p} grid={grid} cols={L.cols} rows={L.rows} across={across} down={down} answers={mode === 'answers'} />
+      {!student && <PrintSheet p={p} grid={grid} cols={L.cols} rows={L.rows} across={across} down={down} answers={mode === 'answers'} />}
       <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
@@ -94,11 +127,12 @@ function Puzzle({ p }: { p: CwPuzzle }) {
                       </div>
           <div className="flex flex-wrap gap-1.5">
             <button onClick={() => setMode('check')} className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white">Тексеру</button>
-            <button onClick={() => setMode(mode === 'answers' ? 'play' : 'answers')} className="rounded-lg bg-zinc-100 px-3 py-1.5 text-sm font-semibold">{mode === 'answers' ? 'Жауаптарды жасыру' : 'Жауаптары'}</button>
-            <button onClick={() => { setVal({}); setMode('play') }} className="rounded-lg bg-zinc-100 px-3 py-1.5 text-sm font-semibold">Тазалау</button>
-            <button onClick={() => window.print()} className="rounded-lg bg-zinc-900 px-3 py-1.5 text-sm font-semibold text-white" title="«Жауаптары» ашық болса — жауап кілтімен басылады">🖨 Басып шығару</button>
+            {!student && <button onClick={() => setMode(mode === 'answers' ? 'play' : 'answers')} className="rounded-lg bg-zinc-100 px-3 py-1.5 text-sm font-semibold">{mode === 'answers' ? 'Жауаптарды жасыру' : 'Жауаптары'}</button>}
+            <button onClick={() => { if (!student || confirm('Барлығын өшіресің бе?')) { setVal({}); setMode('play') } }} className="rounded-lg bg-zinc-100 px-3 py-1.5 text-sm font-semibold">Тазалау</button>
+            {!student && <button onClick={() => window.print()} className="rounded-lg bg-zinc-900 px-3 py-1.5 text-sm font-semibold text-white" title="«Жауаптары» ашық болса — жауап кілтімен басылады">🖨 Басып шығару</button>}
           </div>
         </div>
+        {student && <div className="mt-2 h-2 overflow-hidden rounded-full bg-zinc-100"><div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${Math.round((Object.values(val).filter(Boolean).length / total) * 100)}%` }} /></div>}
         {mode === 'check' && <p className="mt-2 text-sm font-semibold text-blue-700">{right === total ? 'Бәрі дұрыс! 🎉 Well done!' : `${right} / ${total} әріп дұрыс`}</p>}
 
         {/* Тор */}

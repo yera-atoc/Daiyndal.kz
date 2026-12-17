@@ -6,6 +6,8 @@ import { QuestBoard, useQuests } from '@/components/planner/Quests'
 import { plannerEnabled } from '@/lib/planner'
 import { lessonsFor, isLessonTest } from '@/lib/lessons'
 import { useCallback, useEffect, useState } from 'react'
+import { StudentCrosswords } from '@/components/teacher/Crossword'
+import { crosswordsFor } from '@/lib/crosswordAssign'
 import { BarChart3, CalendarCheck, ClipboardCheck, Sparkles, Trophy } from 'lucide-react'
 import { popupBefore, popupFor } from '@/lib/popups'
 import PhysFormulas from '@/components/bilim/PhysFormulas'
@@ -83,7 +85,7 @@ type Practice = {
 type Upcoming = { id: string; weekly?: boolean; title: string; opens_at: string; subjects: string[] }
 type TMaterial = { id: string; title: string; description: string | null; url: string | null; subject: string; created_at: string }
 type Me = { student: { id: string; name: string }; group: { id: string; name: string }; open: OpenExam[]; upcoming?: Upcoming[]; now?: number; results: Summary[]; practice?: Practice[]; season?: SeasonView | null; materials?: TMaterial[] }
-type Tab = 'tests' | 'formulas' | 'prep-math' | 'prep-quant' | 'prep-science' | 'prep-kazakh' | 'prep-russian' | 'prep-english' | 'weekly' | 'level' | 'coach' | 'english' | 'lessons' | 'plan' | 'shorts' | 'results' | 'rating'
+type Tab = 'crossword' | 'tests' | 'formulas' | 'prep-math' | 'prep-quant' | 'prep-science' | 'prep-kazakh' | 'prep-russian' | 'prep-english' | 'weekly' | 'level' | 'coach' | 'english' | 'lessons' | 'plan' | 'shorts' | 'results' | 'rating'
 // Сөздік тесттер «Ағылшын тілі» бөліміне шығады
 const isVocab = (e: { id: string; title: string }) => /сөздік/i.test(e.title) || /_sozdik-v|vocab/i.test(e.id)
 
@@ -283,6 +285,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
   const shorts = shortsFor(me.student.name, me.group.name, me.group.id)
   const hasShorts = shorts.length > 0
   const hasFormulas = formulasAllowed(me.group.id, me.group.name)
+  const crosswords = crosswordsFor(me.group.id)
   const prepTabs = PREP_KINDS.filter((k) => (me.practice ?? []).some((e) => prepKind(e.id) === k.kind))
   const go = (t: Tab) => {
     setTab(t)
@@ -332,6 +335,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
               ...(nish ? [['level', 'Деңгей']] : []),
               ...(coach ? [['coach', 'Көмекші']] : []),
               ...(hasVocab ? [['english', 'Ағылшын тілі']] : []),
+              ...(crosswords.length ? [['crossword', '🧩 Сканворд']] : []),
               ...prepTabs.map((k) => [`prep-${k.kind}`, k.label]),
               ...(hasLessons ? [['lessons', 'Сабақтар']] : []),
               ['results', 'Нәтижелерім'],
@@ -448,6 +452,8 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
             practice={(me.practice ?? []).filter((e) => prepKind(e.id) === tab.slice(5))}
             onPractice={(examId, subjectId) => { setDone(null); setDrill({ examId, subjectId }); window.scrollTo({ top: 0 }) }}
           />
+        ) : tab === 'crossword' && crosswords.length ? (
+          <StudentCrosswords ids={crosswords} student={me.student.id} />
         ) : tab === 'formulas' && hasFormulas ? (
           <PhysFormulas />
         ) : tab === 'shorts' && hasShorts ? (
