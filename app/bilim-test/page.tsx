@@ -12,6 +12,7 @@ import { BarChart3, CalendarCheck, ClipboardCheck, Sparkles, Trophy } from 'luci
 import { popupBefore, popupFor } from '@/lib/popups'
 import PhysFormulas from '@/components/bilim/PhysFormulas'
 import { formulasAllowed } from '@/lib/physFormulas'
+import MathFormulas from '@/components/bilim/MathFormulas'
 import PrepSection from '@/components/bilim/PrepSection'
 import { PREP_KINDS, prepKind, type PrepKind } from '@/lib/prepTopics'
 import { eventsFor, type CabinetEvent } from '@/lib/events'
@@ -260,7 +261,7 @@ function Login({ onDone }: { onDone: () => void }) {
 function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<void>; onLogout: () => void }) {
   const [tab, setTab] = useState<Tab>('tests')
   const [prepSel, setPrepSel] = useState<PrepKind | null>(null)
-  const [prepSchool, setPrepSchool] = useState<'nis' | 'bil' | 'rfmsh' | null>(null)
+  const [prepSchool, setPrepSchool] = useState<'nis' | 'bil' | 'rfmsh' | 'f67' | null>(null)
   const [sheet, setSheet] = useState<{ examId: string; subject: SheetSubject } | null>(null)
   // Уақыты шектелген пән: ашпас бұрын ескерту көрсетеміз
   const [gate, setGate] = useState<{ examId: string; subject: SheetSubject } | null>(null)
@@ -476,6 +477,11 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
                 })}
               </div>
             </div>
+          ) : prepSchool === 'f67' ? (
+            <div>
+              <button onClick={() => { setPrepSchool(null); window.scrollTo({ top: 0 }) }} className="mb-3 text-sm font-semibold text-blue-600">← Дайындық</button>
+              <MathFormulas />
+            </div>
           ) : prepSchool ? (
             <div>
               <button onClick={() => { setPrepSchool(null); window.scrollTo({ top: 0 }) }} className="mb-3 text-sm font-semibold text-blue-600">← Дайындық</button>
@@ -502,6 +508,13 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
                     </span>
                   </button>
                 ))}
+                <button onClick={() => { setPrepSchool('f67'); window.scrollTo({ top: 0 }) }} className="flex w-full items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm active:bg-slate-50">
+                  <span className="grid h-20 w-24 shrink-0 place-items-center rounded-2xl bg-blue-600 text-4xl font-extrabold text-white">67</span>
+                  <span className="min-w-0">
+                    <span className="block text-lg font-extrabold leading-tight">67 формула</span>
+                    <span className="mt-1 block text-sm text-slate-500">Математика формулалары · іздеу бар</span>
+                  </span>
+                </button>
               </div>
             </div>
           )
