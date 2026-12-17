@@ -1,5 +1,6 @@
 'use client'
 
+import F67PdfButton from '@/components/bilim/F67PdfButton'
 import MathFormulas from '@/components/bilim/MathFormulas'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -519,7 +520,7 @@ function Formulas67() {
           <div className="text-lg font-extrabold">Математика 67 формула</div>
           <div className="text-sm" style={{ color: BRAND.muted }}>Оқушының «Дайындық» бөліміндегі бет. НЗМ, БИЛ, РФМШ үшін ортақ.</div>
         </div>
-        <a href="/api/admin/f67-pdf" download className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white">⬇ PDF жүктеу</a>
+        <F67PdfButton />
       </div>
       <MathFormulas />
     </div>

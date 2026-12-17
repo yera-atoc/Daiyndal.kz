@@ -2,6 +2,7 @@
 
 // 67 формула — PDF (тек әкімші): «Басып шығару» → «PDF ретінде сақтау». Оқушыға бұл бет көрінбейді (/admin қорғалған).
 import { useEffect } from 'react'
+import F67PdfButton from '@/components/bilim/F67PdfButton'
 import MathFormulas from '@/components/bilim/MathFormulas'
 
 export default function Page() {
@@ -14,7 +15,7 @@ export default function Page() {
       `}</style>
       <div className="no-print sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3">
         <a href="/admin/bilim-test" className="text-sm text-blue-600">← Білім тест</a>
-        <a href="/api/admin/f67-pdf" download className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white">⬇ PDF жүктеу</a>
+        <F67PdfButton />
       </div>
       <div className="mx-auto max-w-3xl px-4 py-6">
         <MathFormulas print />
