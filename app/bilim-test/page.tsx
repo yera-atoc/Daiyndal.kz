@@ -260,6 +260,7 @@ function Login({ onDone }: { onDone: () => void }) {
 function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<void>; onLogout: () => void }) {
   const [tab, setTab] = useState<Tab>('tests')
   const [prepSel, setPrepSel] = useState<PrepKind | null>(null)
+  const [prepSchool, setPrepSchool] = useState<'nis' | 'bil' | 'rfmsh' | null>(null)
   const [sheet, setSheet] = useState<{ examId: string; subject: SheetSubject } | null>(null)
   // Уақыты шектелген пән: ашпас бұрын ескерту көрсетеміз
   const [gate, setGate] = useState<{ examId: string; subject: SheetSubject } | null>(null)
@@ -291,6 +292,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
   const go = (t: Tab) => {
     setTab(t)
     setPrepSel(null)
+    setPrepSchool(null)
     setSheet(null)
     invalidateLevelUp()
     setDrill(null)
@@ -449,18 +451,19 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
             onPractice={(examId, subjectId) => { setDone(null); setDrill({ examId, subjectId }); window.scrollTo({ top: 0 }) }}
           />
         ) : tab === 'prep' ? (
-          prepSel && prepTabs.some((k) => k.kind === prepSel) ? (
+          prepSchool === 'nis' && prepSel && prepTabs.some((k) => k.kind === prepSel) ? (
             <>
-              <button onClick={() => { setPrepSel(null); window.scrollTo({ top: 0 }) }} className="mb-3 text-sm font-semibold text-blue-600">← Дайындық · пәндер</button>
+              <button onClick={() => { setPrepSel(null); window.scrollTo({ top: 0 }) }} className="mb-3 text-sm font-semibold text-blue-600">← НЗМ дайындық · пәндер</button>
               <PrepSection
                 kind={prepSel}
                 practice={(me.practice ?? []).filter((e) => prepKind(e.id) === prepSel)}
                 onPractice={(examId, subjectId) => { setDone(null); setDrill({ examId, subjectId }); window.scrollTo({ top: 0 }) }}
               />
             </>
-          ) : (
+          ) : prepSchool === 'nis' ? (
             <div>
-              <h2 className="mb-3 text-xl font-extrabold">Дайындық нұсқалары</h2>
+              <button onClick={() => { setPrepSchool(null); window.scrollTo({ top: 0 }) }} className="mb-3 text-sm font-semibold text-blue-600">← Дайындық</button>
+              <h2 className="mb-3 text-xl font-extrabold">НЗМ дайындық</h2>
               <div className="grid grid-cols-2 gap-3">
                 {prepTabs.map((k) => {
                   const n = (me.practice ?? []).filter((e) => prepKind(e.id) === k.kind).length
@@ -471,6 +474,34 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
                     </button>
                   )
                 })}
+              </div>
+            </div>
+          ) : prepSchool ? (
+            <div>
+              <button onClick={() => { setPrepSchool(null); window.scrollTo({ top: 0 }) }} className="mb-3 text-sm font-semibold text-blue-600">← Дайындық</button>
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
+                <img src={`/prep/${prepSchool}.png`} alt="" className="mx-auto h-24 w-auto object-contain" />
+                <div className="mt-4 text-lg font-bold">{prepSchool === 'bil' ? 'БИЛ дайындық' : 'РФМШ дайындық'}</div>
+                <p className="mt-1 text-sm text-slate-500">Нұсқалар жақында қосылады.</p>
+              </div>
+            </div>
+          ) : (
+            <div>
+              <h2 className="mb-3 text-xl font-extrabold">Дайындық</h2>
+              <div className="space-y-3">
+                {([
+                  ['nis', 'НЗМ дайындық', 'Математика, сандық сипаттама, тілдер · 5 нұсқа', prepTabs.length > 0],
+                  ['bil', 'БИЛ дайындық', 'Жақында', false],
+                  ['rfmsh', 'РФМШ дайындық', 'Жақында', false],
+                ] as const).map(([id, label, sub, ready]) => (
+                  <button key={id} onClick={() => { setPrepSchool(id); window.scrollTo({ top: 0 }) }} className="flex w-full items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm active:bg-slate-50">
+                    <span className="grid h-20 w-24 shrink-0 place-items-center"><img src={`/prep/${id}.png`} alt="" className="max-h-20 max-w-full object-contain" /></span>
+                    <span className="min-w-0">
+                      <span className="block text-lg font-extrabold leading-tight">{label}</span>
+                      <span className={`mt-1 block text-sm ${ready ? 'text-slate-500' : 'text-slate-400'}`}>{sub}</span>
+                    </span>
+                  </button>
+                ))}
               </div>
             </div>
           )
