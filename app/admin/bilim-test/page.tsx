@@ -32,6 +32,8 @@ import StaffPlanner from '@/components/planner/StaffPlanner'
 import { grantGroup } from '@/lib/nisGrant'
 import { ExamPicker, GroupPicker, Sheet } from '@/components/bilim/admin/Pickers'
 import PrepResults from '@/components/bilim/admin/PrepResults'
+import NisEnglishResults from '@/components/bilim/admin/NisEnglishResults'
+import { isNishGroup as isNishG } from '@/lib/levelUp'
 import { PREP_KINDS, prepKind } from '@/lib/prepTopics'
 import { ChevronDown, FileText } from 'lucide-react'
 import WeekSummary from '@/components/bilim/admin/WeekSummary'
@@ -293,6 +295,7 @@ function Admin() {
             </button>
           )}
           {group && current === 'prep' && <PrepResults group={group.id} onOpenExam={(id) => nav({ exam: id, view: 'results' })} />}
+          {group && current === 'prep' && isNishG(group.id, group.name) && <NisEnglishResults group={group.id} />}
           {current === 'vocab' && <VocabResults groupId={group?.id} onGroup={(id) => nav({ group: id, view: 'vocab' })} />}
 
           {group && !exam && current !== 'students' && current !== 'groups' && current !== 'rating' && current !== 'vocab' && current !== 'plans' && current !== 'f67' && current !== 'prep' && (

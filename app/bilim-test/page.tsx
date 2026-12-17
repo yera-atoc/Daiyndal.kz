@@ -685,7 +685,8 @@ function ZholtayCard() {
 }
 
 // НЗМ топтарына: Daiyndal.English курсы (оқу сауаттылығы, аптасына 3 сабақ, наурызға дейін)
-const NIS_ENGLISH_URL = 'https://nis-english.vercel.app'
+// Белес логинімен кіру: /api/nis-english/go токен жасап, сайтқа жібереді (прогресс мұғалімге көрінеді)
+const NIS_ENGLISH_URL = '/api/nis-english/go'
 function NisEnglishCard() {
   return (
     <a href={NIS_ENGLISH_URL} target="_blank" rel="noopener" className="relative mb-4 flex items-center gap-4 overflow-hidden rounded-2xl p-4 text-white shadow-sm transition active:scale-[.99]" style={{ background: 'linear-gradient(135deg,#5a0f1c,#9b1c31 60%,#c2414f)' }}>
