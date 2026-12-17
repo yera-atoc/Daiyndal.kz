@@ -44,7 +44,7 @@ import MistakeDrill, { mistakeCount } from '@/components/bilim/MistakeDrill'
 import { DailyCard, DailyRunner, useDaily } from '@/components/bilim/Daily'
 import { LevelBanner, LevelUpTab, invalidateLevelUp } from '@/components/bilim/LevelUp'
 import { isNishGroup } from '@/lib/levelUp'
-import { ATOC_GO, isAtocGroup } from '@/lib/atoc'
+import { ATOC_COURSE_NAMES, ATOC_GO, atocCourse, type AtocCourse } from '@/lib/atoc'
 import { coachAllowed } from '@/lib/coach'
 import Coach from '@/components/bilim/Coach'
 import { dailyTrack } from '@/lib/daily'
@@ -458,7 +458,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
               <button onClick={() => { setPrepSel(null); window.scrollTo({ top: 0 }) }} className="mb-3 text-sm font-semibold text-blue-600">← НЗМ дайындық · пәндер</button>
               {prepSel === 'science' && <DiStudyCard />}
               {(prepSel === 'math' || prepSel === 'quant') && <ZholtayCard />}
-              {prepSel === 'english' && <NisEnglishCard />}
+              {prepSel === 'english' && (atocCourse(me.group.id, me.group.name) ? <PlatformLinks atoc={atocCourse(me.group.id, me.group.name)} /> : <NisEnglishCard />)}
               <PrepSection
                 kind={prepSel}
                 practice={(me.practice ?? []).filter((e) => prepKind(e.id) === prepSel)}
@@ -469,7 +469,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
             <div>
               <button onClick={() => { setPrepSchool(null); window.scrollTo({ top: 0 }) }} className="mb-3 text-sm font-semibold text-blue-600">← Дайындық</button>
               <h2 className="mb-3 text-xl font-extrabold">НЗМ дайындық</h2>
-              <PlatformLinks math english science={hasBioScience(me.group.subjects)} />
+              <PlatformLinks math english={!atocCourse(me.group.id, me.group.name)} atoc={atocCourse(me.group.id, me.group.name)} science={hasBioScience(me.group.subjects)} />
               <div className="grid grid-cols-2 gap-3">
                 {prepTabs.map((k) => {
                   const n = (me.practice ?? []).filter((e) => prepKind(e.id) === k.kind).length
@@ -707,9 +707,9 @@ function NisEnglishCard() {
 }
 
 /** Серіктес платформалар: бір қатарда шағын плиткалар (үлкен карточкалар бірінің астына бірі тізілмейді) */
-function PlatformLinks({ science, math, english, atoc }: { science?: boolean; math?: boolean; english?: boolean; atoc?: boolean }) {
+function PlatformLinks({ science, math, english, atoc }: { science?: boolean; math?: boolean; english?: boolean; atoc?: AtocCourse | null }) {
   const items = [
-    atoc && { href: ATOC_GO, icon: 'A→C', name: 'AtoC · Pre-IELTS', sub: 'Ағылшын тілі · 64 сабақ, ай сайын сынақ', bg: 'linear-gradient(135deg,#05070f,#1f4fe0)' },
+    atoc && { href: ATOC_GO, icon: 'A→C', name: `AtoC · ${ATOC_COURSE_NAMES[atoc]}`, sub: 'Ағылшын тілі · 64 сабақ, ай сайын сынақ', bg: 'linear-gradient(135deg,#05070f,#1f4fe0)' },
     english && { href: NIS_ENGLISH_URL, icon: '📖', name: 'Ағылшын тілі', sub: 'Daiyndal.English · 42 сабақ, 6 сынақ', bg: 'linear-gradient(135deg,#5a0f1c,#9b1c31)' },
     math && { href: ZHOLTAY_URL, icon: '📐', name: 'Математика', sub: 'Zholtay.Math · сандық сипаттама', bg: 'linear-gradient(135deg,#4a3fd2,#2a52d8)' },
     science && { href: DISTUDY_URL, icon: '🧬', name: 'Жаратылыстану', sub: 'DiStudy · биология', bg: 'linear-gradient(135deg,#0B2F36,#1B998B)' },
@@ -845,7 +845,7 @@ function Tests({
         </div>
       )}
       {!weekly && eventsFor(me.group.id, me.group.name).map((ev) => <EventCountdown key={ev.id} ev={ev} />)}
-      {!weekly && <PlatformLinks science={hasBioScience(me.group.subjects)} math={hasMathQuant(me.group.subjects)} english={isNishGroup(me.group.id, me.group.name)} atoc={isAtocGroup(me.group.id, me.group.name)} />}
+      {!weekly && <PlatformLinks science={hasBioScience(me.group.subjects)} math={hasMathQuant(me.group.subjects)} english={isNishGroup(me.group.id, me.group.name) && !atocCourse(me.group.id, me.group.name)} atoc={atocCourse(me.group.id, me.group.name)} />}
       {upcomingList.map((u) => (
         <Countdown key={u.id} u={u} skew={me.now ? me.now - Date.now() : 0} onDue={() => onRefresh?.()} />
       ))}

@@ -20,10 +20,10 @@ export default function AtocAdminPage() {
       <a href="/admin" className="text-sm font-semibold text-blue-600">← Әкімші</a>
       <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold">🅰️ AtoC · Pre-IELTS · оқушылар прогресі</h1>
-          <p className="text-sm text-slate-500">7–10-сынып ағылшын курсы: 64 сабақ, 6 сынақ (100 балдық). Оқушы Белес кабинетіне кіріп, «AtoC» сілтемесі арқылы өтсе, нәтижесі осында түседі.</p>
+          <h1 className="text-2xl font-extrabold">🅰️ AtoC · оқушылар прогресі</h1>
+          <p className="text-sm text-slate-500">AtoC Kids (2–5-сынып) және Pre-IELTS (7–10-сынып): әр курста 64 сабақ, 6 сынақ (100 балдық). Оқушы Белес кабинетіндегі «AtoC» сілтемесі арқылы өтсе, нәтижесі осында түседі.</p>
         </div>
-        <a href="/atoc/" target="_blank" rel="noopener" className="rounded-xl bg-[#1f4fe0] px-4 py-2 text-sm font-semibold text-white">Сайтты ашу →</a>
+        <a href="https://atoc-preielts.vercel.app" target="_blank" rel="noopener" className="rounded-xl bg-[#1f4fe0] px-4 py-2 text-sm font-semibold text-white">Сайтты ашу →</a>
       </div>
       {err && <p className="mt-4 text-red-600">{err}</p>}
       {groups === null ? (

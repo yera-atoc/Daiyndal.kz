@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isAtocGroup } from '@/lib/atoc'
+import { atocCourse, atocPath, isAtocGroup } from '@/lib/atoc'
 
 describe('isAtocGroup', () => {
   it('7–10-сынып ағылшын топтары', () => {
@@ -11,8 +11,7 @@ describe('isAtocGroup', () => {
   it('басқа топтар емес', () => {
     expect(isAtocGroup('eng11', '11-English Group')).toBe(false)
     expect(isAtocGroup('nzm', 'НЗМ дайындық тобы - 6 сынып')).toBe(false)
-    expect(isAtocGroup('eng4', '4 class - English')).toBe(false)
-    expect(isAtocGroup('a1a2', 'English A1–A2')).toBe(false)
+    expect(isAtocGroup('bil', 'БИЛ дайындық тобы')).toBe(false)
   })
 })
 
@@ -25,5 +24,19 @@ describe('AtoC токені', () => {
     expect(await verifyNeToken(t)).toBeNull()
     const ne = await signNeToken({ sid: '1', gid: 'nzm', n: 'A' })
     expect(await verifyNeToken(ne, Date.now(), 'atoc')).toBeNull()
+  })
+})
+
+describe('atocCourse', () => {
+  it('топтарды курсқа бағыттайды', () => {
+    expect(atocCourse('a0g', 'A0')).toBe('g2')
+    expect(atocCourse('a1a2', 'English A1–A2')).toBe('g3')
+    expect(atocCourse('eng4', '4 class - English')).toBe('g4')
+    expect(atocCourse('nzm5', 'НЗМ дайындық 1-топ - 5 сынып')).toBe('g5')
+    expect(atocCourse('eng9', 'English - 9 class')).toBe('pre')
+    expect(atocCourse('nzm', 'НЗМ дайындық тобы - 6 сынып')).toBeNull()
+    expect(atocCourse('new1', '3 сынып - English')).toBe('g3')
+    expect(atocPath('g2')).toBe('/g2/')
+    expect(atocPath('pre')).toBe('/')
   })
 })

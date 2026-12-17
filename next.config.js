@@ -12,9 +12,9 @@ const securityHeaders = [
 const nextConfig = {
   poweredByHeader: false,
   experimental: { outputFileTracingIncludes: { '/api/admin/f67-pdf': ['./private/f67.pdf'] } },
-  // AtoC · Pre-IELTS статикалық сайты: public/atoc/index.html
-  async rewrites() {
-    return [{ source: '/atoc', destination: '/atoc/index.html' }]
+  // AtoC сайты бөлек жобада (yera-atoc/atoc-preielts): ескі /atoc сілтемелері сонда апарады
+  async redirects() {
+    return [{ source: '/atoc/:path*', destination: 'https://atoc-preielts.vercel.app/:path*', permanent: false }, { source: '/atoc', destination: 'https://atoc-preielts.vercel.app/', permanent: false }]
   },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }]
