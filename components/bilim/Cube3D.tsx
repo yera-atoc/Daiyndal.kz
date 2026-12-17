@@ -21,7 +21,7 @@ export default function Cube3D() {
   const [auto, setAuto] = useState(true)
   const rot = useRef({ rx: -24, ry: -35 })
   const box = useRef<HTMLDivElement>(null)
-  const drag = useRef<{ x: number; ry: number } | null>(null)
+  const drag = useRef<{ x: number; y: number; rx: number; ry: number } | null>(null)
   const apply = () => { if (box.current) box.current.style.transform = `rotateX(${rot.current.rx}deg) rotateY(${rot.current.ry}deg)` }
 
   useEffect(() => {
@@ -77,9 +77,9 @@ export default function Cube3D() {
       </div>
       <div
         className="relative mx-auto mt-2 h-[270px] w-full max-w-[420px] cursor-grab select-none"
-        style={{ perspective: 900, touchAction: 'pan-y' }}
-        onPointerDown={(e) => { drag.current = { x: e.clientX, ry: rot.current.ry }; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId) }}
-        onPointerMove={(e) => { if (drag.current) { rot.current.ry = drag.current.ry + (e.clientX - drag.current.x) * 0.6; apply() } }}
+        style={{ perspective: 900, touchAction: 'none' }}
+        onPointerDown={(e) => { drag.current = { x: e.clientX, y: e.clientY, rx: rot.current.rx, ry: rot.current.ry }; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId) }}
+        onPointerMove={(e) => { const d = drag.current; if (d) { rot.current.ry = d.ry + (e.clientX - d.x) * 0.6; rot.current.rx = Math.max(-89, Math.min(89, d.rx - (e.clientY - d.y) * 0.6)); apply() } }}
         onPointerUp={() => { drag.current = null }}
         onPointerCancel={() => { drag.current = null }}
       >
@@ -109,7 +109,7 @@ export default function Cube3D() {
           </tbody>
         </table>
       </div>
-      <figcaption className="mt-2 text-center text-[13px] leading-relaxed text-slate-500">Текшені саусағыңызбен солға-оңға бұраңыз. n санын өзгертіп, құрылымын көріңіз. «Бөлшектеу» кубиктерді ажыратып, ішкі боялмаған кубиктерді көрсетеді.</figcaption>
+      <figcaption className="mt-2 text-center text-[13px] leading-relaxed text-slate-500">Текшені саусағыңызбен кез келген жаққа бұраңыз, алты жағын да көресіз. n санын өзгертіп, құрылымын көріңіз. «Бөлшектеу» кубиктерді ажыратып, ішкі боялмаған кубиктерді көрсетеді.</figcaption>
     </figure>
   )
 }

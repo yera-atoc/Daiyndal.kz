@@ -1,6 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
+import Box3D from '@/components/bilim/Box3D'
 import { rich } from '@/components/bilim/richText'
 import Cube3D from '@/components/bilim/Cube3D'
 import CoordPlayground from '@/components/bilim/CoordPlayground'
@@ -219,8 +220,14 @@ const Road = ({ y = 78, w = 340, still }: { y?: number; w?: number; still?: bool
     </line>
   </g>
 )
-function Anim({ values, dur = '4s', y = 0 }: { values: string; dur?: string; y?: number }) {
-  return <animateTransform attributeName="transform" type="translate" values={values.split(';').map((v) => `${v} ${y}`).join(';')} dur={dur} repeatCount="indefinite" />
+function Anim({ values, dur = '4s', y = 0, thru }: { values: string; dur?: string; y?: number; thru?: boolean }) {
+  return (
+    <>
+      <animateTransform attributeName="transform" type="translate" values={values.split(';').map((v) => `${v} ${y}`).join(';')} dur={dur} repeatCount="indefinite" />
+      {/* соңында баяу өшіп, басында баяу пайда болады — артқа қарай секірмейді */}
+      {!thru && <animate attributeName="opacity" values="0;1;1;1;0" keyTimes="0;0.06;0.5;0.9;1" dur={dur} repeatCount="indefinite" />}
+    </>
+  )
 }
 function Train({ x, y, flip }: { x: number; y: number; flip?: boolean }) {
   const wagon = (ox: number, c: string, k: number) => (
@@ -267,7 +274,7 @@ function MoveSingle() {
   return (
     <Svg w={340} h={150} cap="Бірқалыпты қозғалыс: жол = жылдамдық × уақыт">
       <Defs /><Road y={78} />
-      <g><Car x={0} y={56} c="#2563eb" /><Anim values="10;262" dur="4s" /></g>
+      <g><Car x={0} y={56} c="#2563eb" /><Anim values="-70;350" dur="5s" thru /></g>
       <line x1={20} y1={126} x2={320} y2={126} stroke={C.mute} strokeWidth={1.4} /><line x1={20} y1={120} x2={20} y2={132} stroke={C.mute} /><line x1={320} y1={120} x2={320} y2={132} stroke={C.mute} />
       <T x={170} y={120} s={13} c={C.blue}>s = v · t</T>
       <T x={170} y={20} s={12} c={C.ink} w={500}>v — жылдамдық,  t — уақыт,  s — жол</T>
@@ -718,9 +725,9 @@ function Unit1L() {
 }
 
 export const FIGS: Record<number, () => ReactNode> = {
-  2: () => <Box mode="surface" cap="Толық бет = 6 жақтың ауданы: алдыңғы мен артқы ac, үсті мен асты ab, екі бүйір bc → S = 2(ab + ac + bc)" />,
-  3: () => <Box mode="lateral" cap="Бүйір беті — төрт қабырға (сары): 2 жағы ac, 2 жағы bc → S = 2(a + b) · c" />,
-  4: () => <Box mode="edges" cap="12 қыр: 4 қыр a (көк), 4 қыр b (жасыл), 4 қыр c (қызыл) → D = 4(a + b + c)" />,
+  2: () => <Box3D mode="surface" cap="Толық бет = 6 жақтың ауданы: алдыңғы мен артқы ac, үсті мен асты ab, екі бүйір bc → S = 2(ab + ac + bc)" />,
+  3: () => <Box3D mode="lateral" cap="Бүйір беті — төрт қабырға (сары): 2 жағы ac, 2 жағы bc → S = 2(a + b) · c" />,
+  4: () => <Box3D mode="edges" cap="12 қыр: 4 қыр a (көк), 4 қыр b (жасыл), 4 қыр c (қызыл) → D = 4(a + b + c)" />,
   5: () => <Square />, 6: () => <Rect />, 7: () => <Circle />,
   8: () => <Sector />, 9: () => <PercentOf />,
   11: () => <MoveSingle />, 12: () => <MoveMeet />, 13: () => <MoveChase />, 14: () => <River />, 15: () => <Bridge />, 16: () => <Work />,
@@ -731,7 +738,7 @@ export const FIGS: Record<number, () => ReactNode> = {
   40: () => <Trees />, 41: () => <Mid />, 42: () => <Frac />, 43: () => <CoordPlayground />,
   48: () => <Percent />, 49: () => <PercentOf />, 50: () => <Gauss />, 51: () => <Gauss />,
   55: () => <Triangle />,
-  56: () => (<div><Box mode="volume" cap="Көлем — бірлік кубиктер саны: a · b · c (мұнда 4 · 3 · 2 = 24 кубик)" /><Unit1L /></div>),
+  56: () => (<div><Box3D mode="volume" cap="Көлем — бірлік кубиктер саны: a · b · c (мұнда 4 · 3 · 2 = 24 кубик)" /><Unit1L /></div>),
   57: () => <Circle />, 58: () => <Intervals />, 59: () => <Modulus />, 60: () => <ModIneq />,
   62: () => <Lines62 />, 63: () => <Sys63 />, 65: () => <Venn />, 66: () => <Proportion />, 67: () => <Periodic />,
 }
