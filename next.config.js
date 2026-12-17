@@ -11,6 +11,7 @@ const securityHeaders = [
 
 const nextConfig = {
   poweredByHeader: false,
+  experimental: { outputFileTracingIncludes: { '/api/admin/f67-pdf': ['./private/f67.pdf'] } },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }]
   },

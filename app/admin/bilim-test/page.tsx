@@ -519,7 +519,7 @@ function Formulas67() {
           <div className="text-lg font-extrabold">Математика 67 формула</div>
           <div className="text-sm" style={{ color: BRAND.muted }}>Оқушының «Дайындық» бөліміндегі бет. НЗМ, БИЛ, РФМШ үшін ортақ.</div>
         </div>
-        <a href="/admin/bilim-test/formulas" className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white">⬇ PDF жасау</a>
+        <a href="/api/admin/f67-pdf" download className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white">⬇ PDF жүктеу</a>
       </div>
       <MathFormulas />
     </div>
