@@ -164,7 +164,7 @@ export async function GET() {
     return NextResponse.json(
       {
         student: { id: me.id, name: me.full_name },
-        group: { id: me.group_id, name: groups.find((g) => g.id === me.group_id)?.name ?? '' },
+        group: { id: me.group_id, name: groups.find((g) => g.id === me.group_id)?.name ?? '', subjects: (groups.find((g) => g.id === me.group_id)?.subjects ?? []).map((x) => x.name) },
         open,
         upcoming,
         now: Date.now(),

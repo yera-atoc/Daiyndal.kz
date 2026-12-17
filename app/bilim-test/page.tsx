@@ -85,7 +85,7 @@ type Practice = {
 }
 type Upcoming = { id: string; weekly?: boolean; title: string; opens_at: string; subjects: string[] }
 type TMaterial = { id: string; title: string; description: string | null; url: string | null; subject: string; created_at: string }
-type Me = { student: { id: string; name: string }; group: { id: string; name: string }; open: OpenExam[]; upcoming?: Upcoming[]; now?: number; results: Summary[]; practice?: Practice[]; season?: SeasonView | null; materials?: TMaterial[] }
+type Me = { student: { id: string; name: string }; group: { id: string; name: string; subjects?: string[] }; open: OpenExam[]; upcoming?: Upcoming[]; now?: number; results: Summary[]; practice?: Practice[]; season?: SeasonView | null; materials?: TMaterial[] }
 type Tab = 'crossword' | 'tests' | 'formulas' | 'prep' | 'weekly' | 'level' | 'coach' | 'english' | 'lessons' | 'plan' | 'shorts' | 'results' | 'rating'
 // Сөздік тесттер «Ағылшын тілі» бөліміне шығады
 const isVocab = (e: { id: string; title: string }) => /сөздік/i.test(e.title) || /_sozdik-v|vocab/i.test(e.id)
@@ -455,6 +455,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
           prepSchool === 'nis' && prepSel && prepTabs.some((k) => k.kind === prepSel) ? (
             <>
               <button onClick={() => { setPrepSel(null); window.scrollTo({ top: 0 }) }} className="mb-3 text-sm font-semibold text-blue-600">← НЗМ дайындық · пәндер</button>
+              {prepSel === 'science' && <DiStudyCard />}
               <PrepSection
                 kind={prepSel}
                 practice={(me.practice ?? []).filter((e) => prepKind(e.id) === prepSel)}
@@ -635,6 +636,22 @@ function StartGate({ examId, subject, onCancel, onStart }: { examId: string; sub
   )
 }
 
+// Жаратылыстану / Биология топтарына: DiStudy курсына (презентациялар, тесттер, үй жұмысы) сілтеме
+const DISTUDY_URL = 'https://distudy.vercel.app'
+const hasBioScience = (subjects?: string[]) => !!subjects?.some((x) => /жаратылыстану|биология|science|biology/i.test(x))
+function DiStudyCard() {
+  return (
+    <a href={DISTUDY_URL} target="_blank" rel="noopener" className="mb-4 flex items-center gap-4 rounded-2xl p-4 text-white shadow-sm transition active:scale-[.99]" style={{ background: 'linear-gradient(135deg,#0B2F36,#1B998B)' }}>
+      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-white/15 text-2xl">🧬</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-lg font-bold leading-tight">DiStudy · Жаратылыстану және Биология</span>
+        <span className="block text-sm text-white/80">Презентациялар, тақырып тесттері, үй жұмысы</span>
+      </span>
+      <span className="shrink-0 rounded-xl bg-[#F29E4C] px-3 py-2 text-sm font-bold text-[#1b1b1b]">Өту →</span>
+    </a>
+  )
+}
+
 function EventCountdown({ ev }: { ev: CabinetEvent }) {
   const target = Date.parse(ev.at)
   const [now, setNow] = useState(() => Date.now())
@@ -746,6 +763,7 @@ function Tests({
         </div>
       )}
       {!weekly && eventsFor(me.group.id, me.group.name).map((ev) => <EventCountdown key={ev.id} ev={ev} />)}
+      {!weekly && hasBioScience(me.group.subjects) && <DiStudyCard />}
       {upcomingList.map((u) => (
         <Countdown key={u.id} u={u} skew={me.now ? me.now - Date.now() : 0} onDue={() => onRefresh?.()} />
       ))}
