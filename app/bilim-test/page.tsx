@@ -85,7 +85,7 @@ type Practice = {
 type Upcoming = { id: string; weekly?: boolean; title: string; opens_at: string; subjects: string[] }
 type TMaterial = { id: string; title: string; description: string | null; url: string | null; subject: string; created_at: string }
 type Me = { student: { id: string; name: string }; group: { id: string; name: string }; open: OpenExam[]; upcoming?: Upcoming[]; now?: number; results: Summary[]; practice?: Practice[]; season?: SeasonView | null; materials?: TMaterial[] }
-type Tab = 'crossword' | 'tests' | 'formulas' | 'prep-math' | 'prep-quant' | 'prep-science' | 'prep-kazakh' | 'prep-russian' | 'prep-english' | 'weekly' | 'level' | 'coach' | 'english' | 'lessons' | 'plan' | 'shorts' | 'results' | 'rating'
+type Tab = 'crossword' | 'tests' | 'formulas' | 'prep' | 'weekly' | 'level' | 'coach' | 'english' | 'lessons' | 'plan' | 'shorts' | 'results' | 'rating'
 // Сөздік тесттер «Ағылшын тілі» бөліміне шығады
 const isVocab = (e: { id: string; title: string }) => /сөздік/i.test(e.title) || /_sozdik-v|vocab/i.test(e.id)
 
@@ -259,6 +259,7 @@ function Login({ onDone }: { onDone: () => void }) {
 
 function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<void>; onLogout: () => void }) {
   const [tab, setTab] = useState<Tab>('tests')
+  const [prepSel, setPrepSel] = useState<PrepKind | null>(null)
   const [sheet, setSheet] = useState<{ examId: string; subject: SheetSubject } | null>(null)
   // Уақыты шектелген пән: ашпас бұрын ескерту көрсетеміз
   const [gate, setGate] = useState<{ examId: string; subject: SheetSubject } | null>(null)
@@ -289,6 +290,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
   const prepTabs = PREP_KINDS.filter((k) => (me.practice ?? []).some((e) => prepKind(e.id) === k.kind))
   const go = (t: Tab) => {
     setTab(t)
+    setPrepSel(null)
     setSheet(null)
     invalidateLevelUp()
     setDrill(null)
@@ -336,7 +338,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
               ...(coach ? [['coach', 'Көмекші']] : []),
               ...(hasVocab ? [['english', 'Ағылшын тілі']] : []),
               ...(crosswords.length ? [['crossword', '🧩 Сканворд']] : []),
-              ...prepTabs.map((k) => [`prep-${k.kind}`, k.label]),
+              ...(prepTabs.length ? [['prep', 'Дайындық']] : []),
               ...(hasLessons ? [['lessons', 'Сабақтар']] : []),
               ['results', 'Нәтижелерім'],
               ['rating', 'Рейтинг'],
@@ -344,7 +346,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
               <button
                 key={t}
                 onClick={() => go(t)}
-                className={`flex-1 shrink-0 whitespace-nowrap border-b-2 px-2 py-2.5 text-sm font-semibold ${tab === t ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-500'}`}
+                className={`flex-1 shrink-0 whitespace-nowrap border-b-[3px] px-3 py-3 text-[15px] font-bold ${tab === t ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-500'}`}
               >
                 {l}
                 {t === 'results' && me.results.length > 0 && <span className="ml-1 rounded-full bg-blue-100 px-1.5 text-xs text-blue-700">{me.results.length}</span>}
@@ -446,12 +448,32 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
             onOpen={(examId, subject) => { setDone(null); if (subject.minutes) setGate({ examId, subject }); else setSheet({ examId, subject }) }}
             onPractice={(examId, subjectId) => { setDone(null); setDrill({ examId, subjectId }); window.scrollTo({ top: 0 }) }}
           />
-        ) : tab.startsWith('prep-') ? (
-          <PrepSection
-            kind={tab.slice(5) as PrepKind}
-            practice={(me.practice ?? []).filter((e) => prepKind(e.id) === tab.slice(5))}
-            onPractice={(examId, subjectId) => { setDone(null); setDrill({ examId, subjectId }); window.scrollTo({ top: 0 }) }}
-          />
+        ) : tab === 'prep' ? (
+          prepSel && prepTabs.some((k) => k.kind === prepSel) ? (
+            <>
+              <button onClick={() => { setPrepSel(null); window.scrollTo({ top: 0 }) }} className="mb-3 text-sm font-semibold text-blue-600">← Дайындық · пәндер</button>
+              <PrepSection
+                kind={prepSel}
+                practice={(me.practice ?? []).filter((e) => prepKind(e.id) === prepSel)}
+                onPractice={(examId, subjectId) => { setDone(null); setDrill({ examId, subjectId }); window.scrollTo({ top: 0 }) }}
+              />
+            </>
+          ) : (
+            <div>
+              <h2 className="mb-3 text-xl font-extrabold">Дайындық нұсқалары</h2>
+              <div className="grid grid-cols-2 gap-3">
+                {prepTabs.map((k) => {
+                  const n = (me.practice ?? []).filter((e) => prepKind(e.id) === k.kind).length
+                  return (
+                    <button key={k.kind} onClick={() => { setPrepSel(k.kind); window.scrollTo({ top: 0 }) }} className="flex min-h-[6.5rem] flex-col justify-center rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm active:bg-slate-50">
+                      <span className="text-lg font-bold leading-tight">{k.label}</span>
+                      <span className="mt-1 text-sm text-slate-500">{n} нұсқа</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )
         ) : tab === 'crossword' && crosswords.length ? (
           <StudentCrosswords ids={crosswords} student={me.student.id} />
         ) : tab === 'formulas' && hasFormulas ? (
