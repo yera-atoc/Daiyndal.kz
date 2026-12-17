@@ -18,7 +18,7 @@ export default function CrosswordTab() {
         <div className="mt-3 flex flex-wrap gap-1.5">
           {CROSSWORDS.map((x) => (
             <button key={x.id} onClick={() => setPid(x.id)} className={`rounded-full px-3.5 py-1.5 text-sm font-medium ${pid === x.id ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-700'}`}>
-              {x.words.length} сөз
+              {x.title.replace(' words', ' сөз')}
             </button>
           ))}
         </div>
@@ -40,7 +40,7 @@ export function StudentCrosswords({ ids, student }: { ids: string[]; student: st
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="flex flex-wrap gap-1.5">
             {list.map((x) => (
-              <button key={x.id} onClick={() => setPid(x.id)} className={`rounded-full px-3.5 py-1.5 text-sm font-medium ${pid === x.id ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}`}>{x.words.length} сөз</button>
+              <button key={x.id} onClick={() => setPid(x.id)} className={`rounded-full px-3.5 py-1.5 text-sm font-medium ${pid === x.id ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}`}>{x.title.replace(' words', ' сөз')}</button>
             ))}
           </div>
       </div>
@@ -199,13 +199,13 @@ function Puzzle({ p, student }: { p: CwPuzzle; student?: string }) {
                   onChange={(e) => write(active, e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); go(1) } }}
                   maxLength={active.word.length}
-                  placeholder="Сөзді осында жаз…"
+                  placeholder="Сөзді жаз…"
                   autoCapitalize="characters"
                   autoCorrect="off"
                   autoComplete="off"
                   spellCheck={false}
                   enterKeyHint="next"
-                  className="min-w-0 flex-1 rounded-xl border-2 border-zinc-300 bg-white px-3 py-2.5 text-center text-lg font-bold uppercase tracking-[0.3em] outline-none focus:border-blue-500"
+                  className="min-w-0 flex-1 rounded-xl border-2 border-zinc-300 bg-white px-3 py-2.5 text-center text-lg font-bold uppercase tracking-[0.3em] outline-none placeholder:normal-case placeholder:tracking-normal placeholder:font-medium focus:border-blue-500"
                 />
                 <button onClick={() => go(1)} className="shrink-0 rounded-xl bg-zinc-900 px-4 text-sm font-bold text-white">Келесі ›</button>
               </div>
