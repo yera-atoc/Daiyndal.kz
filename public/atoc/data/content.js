@@ -59,7 +59,7 @@ window.DE = (() => {
   /* Сабақ мәтіндерін қосу. Жауап нұсқалары тұрақты тәртіппен араластырылады,
      бірақ True / False / Not Given және сандар өз ретінде қалады. */
   const seed = s => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909)) >>> 0) / 4294967296; };
-  const ordered = c => c.every(o => /^[\d.,:]+( \w+)?$|^(True|False|Not Given|Yes|No)$|^Paragraph [A-H]$/i.test(o.trim()));
+  const ordered = c => c.every(o => /^[\d.,:]+( \w+)?$|^(True|False|Not Given|Yes|No)$|^Paragraph [A-H]$|^[A-H]$/i.test(o.trim()));
   (window.DE_T || []).forEach(t => {
     t.qs.forEach((q, i) => {
       if (ordered(q.c)) return;
