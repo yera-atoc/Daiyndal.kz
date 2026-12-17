@@ -192,24 +192,30 @@ function Car({ x, y, c, flip }: { x: number; y: number; c: string; flip?: boolea
   const body = 'M2 21 Q2 14 8 13 L17 12 Q23 3 31 3 L43 3 Q49 3 53 12 L57 13 Q61 14 61 20 L61 24 H2 Z'
   return (
     <g transform={`translate(${x} ${y}) ${flip ? 'translate(62 0) scale(-1 1)' : ''}`}>
-      <ellipse cx={31} cy={32} rx={31} ry={3.2} fill="#0f172a" opacity={0.28} />
+      <ellipse cx={31} cy={32} rx={32} ry={3.6} fill="#0f172a" opacity={0.3} />
       <path d={body} fill={c} /><path d={body} fill="url(#sh)" />
-      <path d="M21 12 Q25 6 31 6 H35 V12 Z" fill="url(#glass)" stroke="#fff" strokeWidth={0.8} /><path d="M38 6 H43 Q47 6 50 12 H38 Z" fill="url(#glass)" stroke="#fff" strokeWidth={0.8} />
+      <path d="M8 13 L17 12 Q23 3 31 3 L43 3 Q47 3 50 8" fill="none" stroke="#fff" strokeWidth={1.2} opacity={0.6} />
+      <path d="M21 12 Q25 6 31 6 H35 V12 Z" fill="url(#glass)" stroke="#1e293b" strokeWidth={0.7} /><path d="M38 6 H43 Q47 6 50 12 H38 Z" fill="url(#glass)" stroke="#1e293b" strokeWidth={0.7} />
+      <path d="M22 11 L27 7" stroke="#fff" strokeWidth={1} opacity={0.8} /><path d="M40 11 L44 7" stroke="#fff" strokeWidth={1} opacity={0.8} />
+      <line x1={36.5} y1={6} x2={36.5} y2={23} stroke="#0f172a" strokeWidth={0.7} opacity={0.5} />
+      <rect x={31} y={15} width={4} height={1.4} rx={0.7} fill="#0f172a" opacity={0.55} /><rect x={42} y={15} width={4} height={1.4} rx={0.7} fill="#0f172a" opacity={0.55} />
       <rect x={10} y={17} width={9} height={1.6} rx={0.8} fill="#fff" opacity={0.55} />
-      <rect x={57} y={16} width={4.5} height={4} rx={1.5} fill="#fde047" /><rect x={1.5} y={16} width={3} height={4} rx={1.2} fill="#f87171" />
-      <rect x={2} y={22} width={59} height={2.2} fill="#0f172a" opacity={0.35} />
-      <Wheel cx={15} cy={25} r={6.5} /><Wheel cx={48} cy={25} r={6.5} />
+      <path d="M0 20 Q0 17 3 17 V23 H0 Z" fill="#cbd5e1" /><path d="M62 20 Q62 17 59 17 V23 H62 Z" fill="#cbd5e1" />
+      <rect x={57} y={15.5} width={4.5} height={4} rx={1.5} fill="#fde047" /><circle cx={60} cy={17.5} r={1.4} fill="#fff" /><rect x={1.5} y={16} width={3} height={4} rx={1.2} fill="#ef4444" />
+      <rect x={2} y={22} width={59} height={2.2} fill="#0f172a" opacity={0.4} />
+      <path d="M8.5 25 A6.5 6.5 0 0 1 21.5 25 Z" fill="#0f172a" opacity={0.65} /><path d="M41.5 25 A6.5 6.5 0 0 1 54.5 25 Z" fill="#0f172a" opacity={0.65} />
+      <Wheel cx={15} cy={25} r={6.2} /><Wheel cx={48} cy={25} r={6.2} />
     </g>
   )
 }
-const Road = ({ y = 78, w = 340 }: { y?: number; w?: number }) => (
+const Road = ({ y = 78, w = 340, still }: { y?: number; w?: number; still?: boolean }) => (
   <g>
     <rect x={0} y={y - 70} width={w} height={70} fill="url(#sky)" />
     <path d={`M0 ${y} Q60 ${y - 32} 120 ${y} T240 ${y} T${w + 120} ${y} V${y + 2} H0 Z`} fill="#86efac" opacity={0.9} />
     <rect x={0} y={y} width={w} height={24} fill="url(#road)" />
     <rect x={0} y={y} width={w} height={2} fill="#94a3b8" /><rect x={0} y={y + 24} width={w} height={3} fill="#16a34a" opacity={0.8} />
     <line x1={0} y1={y + 12} x2={w} y2={y + 12} stroke="#fff" strokeWidth={2.4} strokeDasharray="14 12">
-      <animate attributeName="stroke-dashoffset" from="0" to="-26" dur="0.8s" repeatCount="indefinite" />
+      {!still && <animate attributeName="stroke-dashoffset" from="0" to="26" dur="0.8s" repeatCount="indefinite" />}
     </line>
   </g>
 )
@@ -271,7 +277,7 @@ function MoveSingle() {
 function MoveMeet() {
   return (
     <Svg w={340} h={160} cap="Қарама-қарсы қозғалыс: екеуі бір-біріне қарай жүреді, жақындау жылдамдығы v₁ + v₂">
-      <Defs /><Road y={70} />
+      <Defs /><Road y={70} still />
       <g><Car x={0} y={48} c="#2563eb" /><Anim values="10;100;100" dur="4s" /></g>
       <g><Car x={0} y={48} c="#dc2626" flip /><Anim values="268;178;178" dur="4s" /></g>
       <T x={42} y={30} c={C.blue} s={14}>v₁ →</T><T x={298} y={30} c={C.red} s={14}>← v₂</T>
@@ -567,22 +573,39 @@ function Handshake() {
     </Svg>
   )
 }
+function Tree({ x, y }: { x: number; y: number }) {
+  return (<g><rect x={x - 2} y={y + 8} width={4} height={11} fill="#92400e" /><circle cx={x} cy={y} r={10} fill="#16a34a" /><circle cx={x - 3} cy={y - 3} r={4} fill="#4ade80" opacity={0.7} /></g>)
+}
 function Trees() {
-  const tree = (x: number, y: number) => (<g key={`${x}${y}`}><rect x={x - 2} y={y + 6} width={4} height={10} fill="#92400e" /><circle cx={x} cy={y} r={9} fill="#22c55e" /></g>)
   return (
-    <Svg w={340} h={210} cap="Түзу бойымен (екі шетіне де): 6 ағаш — 5 аралық. Тұйық сызықта ағаш саны = аралық саны. 3 рет кессең — 4 бөлік">
-      <line x1={30} y1={40} x2={310} y2={40} stroke="#e2e8f0" strokeWidth={4} />
-      {Array.from({ length: 6 }, (_, i) => tree(30 + i * 56, 32))}
-      <T x={170} y={70} s={12} c={C.blue}>ағаш 6 = 50 : 10 + 1,  аралық 5 = 50 : 10</T>
-      <circle cx={80} cy={128} r={38} fill="none" stroke="#e2e8f0" strokeWidth={4} />
-      {Array.from({ length: 6 }, (_, i) => tree(80 + 38 * Math.sin((i * Math.PI) / 3), 128 - 38 * Math.cos((i * Math.PI) / 3) - 4))}
-      <T x={80} y={190} s={12} c={C.green}>тұйық: 6 ағаш = 6 аралық</T>
-      <rect x={190} y={112} width={120} height={22} rx={6} fill={C.light} stroke={C.blue} />
-      {[1, 2, 3].map((i) => <g key={i}><line x1={190 + i * 30} y1={104} x2={190 + i * 30} y2={142} stroke={C.red} strokeWidth={2.4} strokeDasharray="4 3" /><T x={190 + i * 30} y={100} s={12} c={C.red}>✂</T></g>)}
-      <T x={250} y={166} s={12} c={C.red}>3 кесу → 4 бөлік</T><T x={250} y={186} s={11} c={C.mute}>кесу саны = бөлік саны − 1</T>
-    </Svg>
+    <div>
+      <Svg w={340} h={150} cap="Ағаштарды түзу сызықтың екі шетіне де отырғызса: аралық — көрші екі ағаштың арасы. Аралық саны = жол : қадам, ал ағаш саны = аралық саны + 1">
+        <T x={170} y={16} s={13} c={C.ink}>1) Түзу жол, екі шетінде де ағаш</T>
+        <line x1={32} y1={62} x2={308} y2={62} stroke="#cbd5e1" strokeWidth={5} strokeLinecap="round" />
+        {Array.from({ length: 6 }, (_, i) => <g key={i}><Tree x={32 + i * 55.2} y={50} /><T x={32 + i * 55.2} y={92} s={12} c={C.green}>{i + 1}</T></g>)}
+        {Array.from({ length: 5 }, (_, i) => <g key={i}><path d={`M${36 + i * 55.2} 100 v6 h${47.2} v-6`} fill="none" stroke={C.blue} strokeWidth={1.6} /><T x={59.6 + i * 55.2} y={122} s={12} c={C.blue}>{`10 м`}</T></g>)}
+        <T x={170} y={144} s={12} c={C.ink}>6 ағаш · 5 аралық (50 м : 10 м = 5)</T>
+      </Svg>
+      <Svg w={340} h={190} cap="Дөңгелек (тұйық) жолда соңғы ағаш біріншісіне қосылады, сондықтан ағаш саны аралық санына тең болады">
+        <T x={170} y={16} s={13} c={C.ink}>2) Тұйық жол (шеңбер)</T>
+        <circle cx={100} cy={102} r={56} fill="none" stroke="#cbd5e1" strokeWidth={5} />
+        {Array.from({ length: 6 }, (_, i) => { const a = (i * Math.PI) / 3, am = a + Math.PI / 6; return <g key={i}><Tree x={100 + 56 * Math.sin(a)} y={102 - 56 * Math.cos(a) - 4} /><T x={100 + 80 * Math.sin(am)} y={106 - 80 * Math.cos(am)} s={12} c={C.blue}>{i + 1}</T></g> })}
+        <T x={100} y={107} s={11} c={C.mute}>жол</T>
+        <T x={250} y={80} s={13} c={C.green}>6 ағаш</T><T x={250} y={102} s={13} c={C.blue}>6 аралық</T><T x={250} y={128} s={12} c={C.ink}>ағаш = аралық</T>
+        <T x={250} y={152} s={11} c={C.mute}>(көк сандар — аралықтар)</T>
+      </Svg>
+      <Svg w={340} h={170} cap="Бөлік саны — кесу санынан бір артық. Екі шетін кесудің қажеті жоқ, сондықтан кесу саны = бөлік саны − 1">
+        <T x={170} y={16} s={13} c={C.ink}>3) Бірнеше рет кесу</T>
+        {[0, 1, 2, 3].map((i) => <rect key={i} x={30 + i * 70} y={52} width={68} height={30} rx={i === 0 || i === 3 ? 10 : 2} fill={['#bfdbfe', '#fde68a', '#bbf7d0', '#fecaca'][i]} stroke="#475569" strokeWidth={1.2} />)}
+        {[0, 1, 2, 3].map((i) => <T key={i} x={64 + i * 70} y={73} s={14} c={C.ink}>{i + 1}</T>)}
+        {[1, 2, 3].map((i) => <g key={i}><line x1={30 + i * 70} y1={40} x2={30 + i * 70} y2={96} stroke={C.red} strokeWidth={2.4} strokeDasharray="5 3" /><T x={30 + i * 70} y={36} s={14} c={C.red}>✂</T></g>)}
+        <T x={170} y={124} s={14} c={C.red}>3 кесу → 4 бөлік</T>
+        <T x={170} y={148} s={13} c={C.ink}>кесу = бөлік − 1;  бөлік = кесу + 1</T>
+      </Svg>
+    </div>
   )
 }
+
 function Percent({ p = 25 }: { p?: number }) {
   return (
     <Svg w={340} h={160} cap="1 % — бүтіннің жүзден бір бөлігі. 25 % = [[25¦100]] = 0,25 = ширек бөлігі">
