@@ -456,6 +456,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
             <>
               <button onClick={() => { setPrepSel(null); window.scrollTo({ top: 0 }) }} className="mb-3 text-sm font-semibold text-blue-600">← НЗМ дайындық · пәндер</button>
               {prepSel === 'science' && <DiStudyCard />}
+              {(prepSel === 'math' || prepSel === 'quant') && <ZholtayCard />}
               <PrepSection
                 kind={prepSel}
                 practice={(me.practice ?? []).filter((e) => prepKind(e.id) === prepSel)}
@@ -466,6 +467,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
             <div>
               <button onClick={() => { setPrepSchool(null); window.scrollTo({ top: 0 }) }} className="mb-3 text-sm font-semibold text-blue-600">← Дайындық</button>
               <h2 className="mb-3 text-xl font-extrabold">НЗМ дайындық</h2>
+              <ZholtayCard />
               <div className="grid grid-cols-2 gap-3">
                 {prepTabs.map((k) => {
                   const n = (me.practice ?? []).filter((e) => prepKind(e.id) === k.kind).length
@@ -658,6 +660,23 @@ function DiStudyCard() {
         <span className="block text-sm text-white/80">Презентациялар, тақырып тесттері, үй жұмысы</span>
       </span>
       <span className="shrink-0 rounded-xl bg-[#F29E4C] px-3 py-2 text-sm font-bold text-[#1b1b1b]">Өту →</span>
+    </a>
+  )
+}
+
+// НЗМ дайындық · Математика / Сандық сипаттама: Zholtay.Math платформасына сілтеме
+const ZHOLTAY_URL = 'https://zholtaymath.vercel.app'
+function ZholtayCard() {
+  return (
+    <a href={ZHOLTAY_URL} target="_blank" rel="noopener" className="relative mb-4 flex items-center gap-4 overflow-hidden rounded-2xl p-4 text-white shadow-sm transition active:scale-[.99]" style={{ background: 'linear-gradient(135deg,#0d2f57,#1f5791 60%,#3d7cc4)' }}>
+      <span aria-hidden className="pointer-events-none absolute -right-2 -top-5 select-none font-serif text-[88px] italic leading-none text-white/10">π</span>
+      <span aria-hidden className="pointer-events-none absolute bottom-0 right-28 select-none font-serif text-2xl italic text-white/10">a²+b²=c²</span>
+      <span className="relative grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-white/15 font-serif text-2xl italic ring-1 ring-white/25">∑</span>
+      <span className="relative min-w-0 flex-1">
+        <span className="block text-lg font-bold leading-tight">Zholtay.Math · Математика және сандық сипаттама</span>
+        <span className="block text-sm text-white/80">Диагностика, тақырыптар, НЗМ форматындағы сынақ</span>
+      </span>
+      <span className="relative shrink-0 rounded-xl bg-white px-3 py-2 text-sm font-bold text-[#1f5791]">Өту →</span>
     </a>
   )
 }
