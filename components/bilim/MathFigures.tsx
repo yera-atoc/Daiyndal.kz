@@ -1,6 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
+import Concentration from '@/components/bilim/Concentration'
 import Box3D from '@/components/bilim/Box3D'
 import { rich } from '@/components/bilim/richText'
 import Cube3D from '@/components/bilim/Cube3D'
@@ -196,6 +197,7 @@ function Car({ x, y, c, flip }: { x: number; y: number; c: string; flip?: boolea
     <g transform={`translate(${x} ${y}) ${flip ? 'translate(62 0) scale(-1 1)' : ''}`}>
       <ellipse cx={31} cy={32} rx={32} ry={3.6} fill="#0f172a" opacity={0.3} />
       <path d="M61 15 L84 10 L84 25 L61 20 Z" fill="#fde047" opacity={0.22} />
+      {[10, 16, 22].map((yy, i) => <rect key={yy} x={-26 + i * 3} y={yy} width={20 - i * 3} height={1.6} rx={0.8} fill="#94a3b8" opacity={0.65} />)}
       <path d={body} fill={c} /><path d={body} fill="url(#sh)" />
       <path d="M12 12 Q14 5 20 4 L33 4 Q37 4 40 9" fill="none" stroke="#fff" strokeWidth={1.2} opacity={0.55} />
       <path d="M13 12 Q15 6 20 6 H25 V12 Z" fill="url(#glass)" stroke="#1e293b" strokeWidth={0.7} /><path d="M27 6 H33 Q36 6 38.5 12 H27 Z" fill="url(#glass)" stroke="#1e293b" strokeWidth={0.7} />
@@ -738,7 +740,7 @@ export const FIGS: Record<number, () => ReactNode> = {
   3: () => <Box3D mode="lateral" cap="Бүйір беті — төрт қабырға (сары): 2 жағы ac, 2 жағы bc → S = 2(a + b) · c" />,
   4: () => <Box3D mode="edges" cap="12 қыр: 4 қыр a (көк), 4 қыр b (жасыл), 4 қыр c (қызыл) → D = 4(a + b + c)" />,
   5: () => <Square />, 6: () => <Rect />, 7: () => <Circle />,
-  8: () => <Sector />, 9: () => <PercentOf />,
+  8: () => <Concentration />, 9: () => <PercentOf />,
   11: () => <MoveSingle />, 12: () => <MoveMeet />, 13: () => <MoveChase />, 14: () => <River />, 15: () => <Bridge />, 16: () => <Work />,
   17: () => <Data mark="mode" />, 18: () => <Data mark="median" />, 19: () => <Data mark="mean" />, 20: () => <Data mark="range" />,
   21: () => <FactorTree />, 22: () => <Clock />, 23: () => <Angles />, 25: () => <Dist />, 26: () => <Primes />, 27: () => <Opposite />,
