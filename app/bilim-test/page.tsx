@@ -666,6 +666,7 @@ function DiStudyCard() {
 
 // НЗМ дайындық · Математика / Сандық сипаттама: Zholtay.Math платформасына сілтеме
 const ZHOLTAY_URL = 'https://zholtaymath.vercel.app'
+const hasMathQuant = (subjects?: string[]) => !!subjects?.some((x) => /математика|сандық|math|quant/i.test(x))
 function ZholtayCard() {
   return (
     <a href={ZHOLTAY_URL} target="_blank" rel="noopener" className="relative mb-4 flex items-center gap-4 overflow-hidden rounded-2xl p-4 text-white shadow-sm transition active:scale-[.99]" style={{ background: 'linear-gradient(135deg,#0d2f57,#1f5791 60%,#3d7cc4)' }}>
@@ -793,6 +794,7 @@ function Tests({
       )}
       {!weekly && eventsFor(me.group.id, me.group.name).map((ev) => <EventCountdown key={ev.id} ev={ev} />)}
       {!weekly && hasBioScience(me.group.subjects) && <DiStudyCard />}
+      {!weekly && hasMathQuant(me.group.subjects) && <ZholtayCard />}
       {upcomingList.map((u) => (
         <Countdown key={u.id} u={u} skew={me.now ? me.now - Date.now() : 0} onDue={() => onRefresh?.()} />
       ))}
