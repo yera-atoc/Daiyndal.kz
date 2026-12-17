@@ -457,6 +457,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
               <button onClick={() => { setPrepSel(null); window.scrollTo({ top: 0 }) }} className="mb-3 text-sm font-semibold text-blue-600">← НЗМ дайындық · пәндер</button>
               {prepSel === 'science' && <DiStudyCard />}
               {(prepSel === 'math' || prepSel === 'quant') && <ZholtayCard />}
+              {prepSel === 'english' && <EnglishCard />}
               <PrepSection
                 kind={prepSel}
                 practice={(me.practice ?? []).filter((e) => prepKind(e.id) === prepSel)}
@@ -682,6 +683,23 @@ function ZholtayCard() {
   )
 }
 
+// НЗМ дайындық · Ағылшын тілі: Daiyndal.English платформасына сілтеме
+const ENGLISH_URL = 'https://daiyndal-english.vercel.app'
+const hasEnglish = (subjects?: string[]) => !!subjects?.some((x) => /ағылшын|english|англ/i.test(x))
+function EnglishCard() {
+  return (
+    <a href={ENGLISH_URL} target="_blank" rel="noopener" className="relative mb-4 flex items-center gap-4 overflow-hidden rounded-2xl p-4 text-white shadow-sm transition active:scale-[.99]" style={{ background: 'linear-gradient(135deg,#3d0a14,#9b1c31 60%,#c2414f)' }}>
+      <span aria-hidden className="pointer-events-none absolute -right-1 -top-6 select-none font-serif text-[88px] italic leading-none text-white/10">Aa</span>
+      <span className="relative grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-white/15 font-serif text-xl font-semibold ring-1 ring-white/25">En</span>
+      <span className="relative min-w-0 flex-1">
+        <span className="block text-lg font-bold leading-tight">Daiyndal.English · НЗМ ағылшын тілі</span>
+        <span className="block text-sm text-white/80">Оқу сауаттылығы: мәтіндер, түсіндірме, 20 сұрақтық сынақ</span>
+      </span>
+      <span className="relative shrink-0 rounded-xl bg-white px-3 py-2 text-sm font-bold text-[#9b1c31]">Өту →</span>
+    </a>
+  )
+}
+
 function EventCountdown({ ev }: { ev: CabinetEvent }) {
   const target = Date.parse(ev.at)
   const [now, setNow] = useState(() => Date.now())
@@ -784,7 +802,7 @@ function Tests({
   const practice = weekly ? [] : (me.practice ?? []).filter((e) => isVocab(e) === english && !prepKind(e.id))
   const openList = me.open.filter((e) => isVocab(e) === english && !!e.weekly === weekly && !isLessonTest(e.id, me.group.name))
   const upcomingList = (me.upcoming ?? []).filter((u) => !!u.weekly === weekly)
-  if (english) return <Vocab open={openList} practice={practice} done={done} onOpen={onOpen} onPractice={onPractice} />
+  if (english) return <><div className="mx-auto max-w-xl"><EnglishCard /></div><Vocab open={openList} practice={practice} done={done} onOpen={onOpen} onPractice={onPractice} /></>
   return (
     <div className="mx-auto max-w-xl">
       {done && (
@@ -795,6 +813,7 @@ function Tests({
       {!weekly && eventsFor(me.group.id, me.group.name).map((ev) => <EventCountdown key={ev.id} ev={ev} />)}
       {!weekly && hasBioScience(me.group.subjects) && <DiStudyCard />}
       {!weekly && hasMathQuant(me.group.subjects) && <ZholtayCard />}
+      {!weekly && hasEnglish(me.group.subjects) && <EnglishCard />}
       {upcomingList.map((u) => (
         <Countdown key={u.id} u={u} skew={me.now ? me.now - Date.now() : 0} onDue={() => onRefresh?.()} />
       ))}
