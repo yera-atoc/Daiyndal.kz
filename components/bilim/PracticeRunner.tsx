@@ -1,7 +1,7 @@
 'use client'
 import type { Solution } from '@/lib/solutions'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { LETTERS, gradeSubject, topicStats, weakTopics, type Question } from '@/lib/bilimTest'
 import { fileSrc } from '@/lib/fileUrl'
 import { useProctor } from '@/components/useProctor'
@@ -15,7 +15,7 @@ import { renderInline, renderMath, renderStatement } from '@/components/bilim/Ma
 
 type Data = {
   exam: { id: string; title: string }
-  subject: { id: string; name: string; questions: number; options: number; max: number; minutes?: number }
+  subject: { id: string; name: string; questions: number; options: number; max: number; minutes?: number; note?: string }
   questions: Question[]
   review: { answers: string[]; key: string[]; at: string } | null
 }
@@ -101,21 +101,38 @@ function Runner({ data, onSubmitted }: { data: Data; onSubmitted: () => Promise<
   })
   // Уақыты бар тест: «Бастау» басылғанда ғана уақыт жүреді
   if (subject.minutes && !started)
-    return (
-      <div className="mt-4 rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-sm">
+    return <StartScreen subject={subject} onStart={() => { const t = Date.now(); try { localStorage.setItem(sk, String(t)) } catch {}; setStarted(t) }} />
+  return <RunnerInner data={data} onSubmitted={onSubmitted} started={started} sk={sk} />
+}
+
+function StartScreen({ subject, onStart }: { subject: Data['subject']; onStart: () => void }) {
+  const [ok, setOk] = useState(!subject.note)
+  return (
+    <div className="mt-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+      <div className="text-center">
         <div className="text-5xl">⏱️</div>
         <h1 className="mt-3 text-2xl font-bold">{subject.name}</h1>
         <p className="mt-2 text-slate-600">{subject.questions} сұрақ · <b>{subject.minutes} минут</b></p>
-        <p className="mt-1 text-sm text-slate-500">Уақыт біткенде белгілегенің өзі тапсырылады.</p>
-        <button
-          onClick={() => { const t = Date.now(); try { localStorage.setItem(sk, String(t)) } catch {}; setStarted(t) }}
-          className="mt-5 w-full rounded-xl bg-blue-600 py-3.5 text-base font-semibold text-white active:bg-blue-700"
-        >
-          Бастау
-        </button>
+        {!subject.note && <p className="mt-1 text-sm text-slate-500">Уақыт біткенде белгілегенің өзі тапсырылады.</p>}
       </div>
-    )
-  return <RunnerInner data={data} onSubmitted={onSubmitted} started={started} sk={sk} />
+      {subject.note && (
+        <>
+          <div className="mt-4 whitespace-pre-line rounded-2xl border border-amber-200 bg-amber-50 p-4 text-[15px] leading-relaxed text-amber-900">{subject.note}</div>
+          <label className="mt-4 flex items-center gap-3 rounded-xl bg-slate-50 p-3 text-[15px] font-medium">
+            <input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} className="h-5 w-5 accent-blue-600" />
+            Ескертуді оқыдым, түсіндім
+          </label>
+        </>
+      )}
+      <button
+        disabled={!ok}
+        onClick={onStart}
+        className="mt-5 w-full rounded-xl bg-blue-600 py-3.5 text-base font-semibold text-white active:bg-blue-700 disabled:opacity-40"
+      >
+        Бастау
+      </button>
+    </div>
+  )
 }
 
 function RunnerInner({ data, onSubmitted, started, sk }: { data: Data; onSubmitted: () => Promise<void>; started: number | null; sk: string }) {
@@ -133,13 +150,15 @@ function RunnerInner({ data, onSubmitted, started, sk }: { data: Data; onSubmitt
 
   useEffect(() => save(key, answers), [key, answers])
 
-  const letters = LETTERS.slice(0, subject.options)
+  const letters = useMemo(() => LETTERS.slice(0, subject.options), [subject.options])
   const filled = answers.filter(Boolean).length
   const blanks = useMemo(() => answers.map((a, i) => (a ? 0 : i + 1)).filter(Boolean), [answers])
-  const pick = (i: number, l: string) => {
-    pr.mark(i)
+  const markRef = useRef(pr.mark)
+  markRef.current = pr.mark
+  const pick = useCallback((i: number, l: string) => {
+    markRef.current(i)
     setAnswers((p) => p.map((a, j) => (j === i ? (a === l ? '' : l) : a)))
-  }
+  }, [])
 
   const submit = async () => {
     setSending(true)
@@ -220,32 +239,11 @@ function RunnerInner({ data, onSubmitted, started, sk }: { data: Data; onSubmitt
       <div className="mt-4 space-y-4">
         {Array.from({ length: subject.questions }, (_, i) => {
           const q = questions[i] ?? {}
+          const sec = q.section && q.section !== questions[i - 1]?.section ? q.section : null
           return (
             <div key={i} className="space-y-3">
-              {q.passage && <Passage text={q.passage} />}
-              <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                <div className="flex gap-2">
-                  <span className="shrink-0 font-bold text-slate-400 tabular-nums">{i + 1}.</span>
-                  {parseCompare(q.text) ? <div className="min-w-0 flex-1"><QuestionText text={q.text!} /></div> : <p className={`whitespace-pre-wrap font-medium leading-relaxed ${isPic(q.text) ? 'text-6xl leading-none' : ''}`}>{q.text ? renderStatement(q.text) : `${i + 1}-сұрақ`}</p>}
-                </div>
-                {q.image && <img src={fileSrc(q.image)} alt="" className="mt-3 max-h-80 w-full rounded-lg object-contain" />}
-                <div className="mt-3 space-y-2">
-                  {letters.map((l, j) => {
-                    const on = answers[i] === l
-                    return (
-                      <button
-                        key={l}
-                        onClick={() => pick(i, l)}
-                        className={`flex w-full items-start gap-3 rounded-xl border-2 px-3 py-2.5 text-left transition ${on ? 'border-blue-600 bg-blue-50' : 'border-slate-200 active:border-blue-300'}`}
-                      >
-                        <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-bold ${on ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-500'}`}>{l}</span>
-                        <span className="pt-0.5 leading-snug">{renderMath(q.options?.[j] ?? '')}</span>
-                      </button>
-                    )
-                  })}
-                </div>
-                {kind && <TopicHint kind={kind} topic={q.topic} />}
-              </div>
+              {sec && <div className="mt-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white">{sec}</div>}
+              <QItem i={i} q={q} letters={letters} value={answers[i]} pick={pick} kind={kind} />
             </div>
           )
         })}
@@ -287,6 +285,38 @@ function RunnerInner({ data, onSubmitted, started, sk }: { data: Data; onSubmitt
     </>
   )
 }
+
+// Бір сұрақ (memo: 500 сұрақтық тестте бір белгі басқанда барлығы қайта салынбайды)
+const QItem = memo(function QItem({ i, q, letters, value, pick, kind }: { i: number; q: Question; letters: string[]; value: string; pick: (i: number, l: string) => void; kind: PrepKind | null }) {
+  return (
+    <>
+      {q.passage && <Passage text={q.passage} />}
+      <div className="rounded-2xl border border-slate-200 bg-white p-4">
+        <div className="flex gap-2">
+          <span className="shrink-0 font-bold text-slate-400 tabular-nums">{i + 1}.</span>
+          {parseCompare(q.text) ? <div className="min-w-0 flex-1"><QuestionText text={q.text!} /></div> : <p className={`whitespace-pre-wrap font-medium leading-relaxed ${isPic(q.text) ? 'text-6xl leading-none' : ''}`}>{q.text ? renderStatement(q.text) : `${i + 1}-сұрақ`}</p>}
+        </div>
+        {q.image && <img src={fileSrc(q.image)} alt="" className="mt-3 max-h-80 w-full rounded-lg object-contain" />}
+        <div className="mt-3 space-y-2">
+          {letters.map((l, j) => {
+            const on = value === l
+            return (
+              <button
+                key={l}
+                onClick={() => pick(i, l)}
+                className={`flex w-full items-start gap-3 rounded-xl border-2 px-3 py-2.5 text-left transition ${on ? 'border-blue-600 bg-blue-50' : 'border-slate-200 active:border-blue-300'}`}
+              >
+                <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-bold ${on ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-500'}`}>{l}</span>
+                <span className="pt-0.5 leading-snug">{renderMath(q.options?.[j] ?? '')}</span>
+              </button>
+            )
+          })}
+        </div>
+        {kind && <TopicHint kind={kind} topic={q.topic} />}
+      </div>
+    </>
+  )
+})
 
 function Review({ data, onRetake }: { data: Data; onRetake: () => void }) {
   const { subject, questions, exam } = data

@@ -12,6 +12,8 @@ export type SubjectConfig = {
   options: number // жауап нұсқалары (4 = A–D, 5 = A–E)
   // Әр оқушыға уақыт шегі (минут): бланкті алғаш ашқан сәттен басталады, біткенде жауаптар өзі жіберіледі
   minutes?: number
+  // Тест басталар алдындағы ескерту (дайындық тестінде «Бастау» бетінде көрсетіледі)
+  note?: string
   // Қате жауап үшін алынатын ұпай (мыс. БИЛ: дұрыс +4, қате −1 → penalty: 1). Бос жауапқа айып жоқ.
   penalty?: number
   // ҰБТ форматы: осы нөмірден бастап сұрақтарда 6 нұсқадан 2–3 жауап таңдалады (1-ден есептегенде, мыс. 31).
@@ -22,7 +24,7 @@ export type SubjectConfig = {
 // Бір сұрақтың мазмұны (міндетті емес): мәтіні, суреті, тақырыбы.
 // passage — сұрақтың алдындағы оқу мәтіні (бір мәтінге бірнеше сұрақ болса, тек біріншісінде),
 // options — жауап нұсқаларының мәтіні (онлайн дайындық сынағында көрсетіледі).
-export type Question = { text?: string; image?: string; topic?: string; passage?: string; options?: string[] }
+export type Question = { text?: string; image?: string; topic?: string; passage?: string; options?: string[]; section?: string } // section — тест ішіндегі бөлім тақырыбы (мыс. «A1 · …»)
 
 export type Group = {
   id: string

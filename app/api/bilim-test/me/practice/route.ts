@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(
       {
         exam: { id: exam.id, title: exam.title },
-        subject: { id: cfg.id, name: cfg.name, questions: cfg.questions, options: cfg.options, max: cfg.max, minutes: practiceMinutes(exam.id, cfg) ?? undefined },
+        subject: { id: cfg.id, name: cfg.name, questions: cfg.questions, options: cfg.options, max: cfg.max, minutes: practiceMinutes(exam.id, cfg) ?? undefined, note: cfg.note },
         questions: exam.questions[cfg.id] ?? [],
         review: sub ? { answers: sub.answers, key: exam.answer_key[cfg.id] ?? [], at: sub.submitted_at } : null,
       },
