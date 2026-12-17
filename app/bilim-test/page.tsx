@@ -510,7 +510,12 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
                   </button>
                 ))}
                 <button onClick={() => { setPrepSchool('f67'); window.scrollTo({ top: 0 }) }} className="flex w-full items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm active:bg-slate-50">
-                  <span className="grid h-20 w-24 shrink-0 place-items-center rounded-2xl bg-blue-600 text-4xl font-extrabold text-white">67</span>
+                  <span className="relative grid h-20 w-24 shrink-0 grid-cols-2 place-items-center gap-1 rounded-2xl border border-slate-200 bg-slate-50 p-1.5">
+                    <img src="/prep/nis.png" alt="" className="h-8 w-8 object-contain" />
+                    <img src="/prep/bil.png" alt="" className="h-8 w-8 object-contain" />
+                    <img src="/prep/rfmsh.png" alt="" className="h-8 w-8 object-contain" />
+                    <span className="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-amber-400 to-orange-500 text-sm font-extrabold text-white shadow">67</span>
+                  </span>
                   <span className="min-w-0">
                     <span className="block text-lg font-extrabold leading-tight">67 формула</span>
                     <span className="mt-1 block text-sm text-slate-500">Математика формулалары · іздеу бар</span>
