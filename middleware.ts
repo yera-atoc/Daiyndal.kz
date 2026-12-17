@@ -24,7 +24,7 @@ async function logStaffAction(req: NextRequest) {
   }).catch(() => {})
 }
 
-const SKIP_LOG = ['/api/nis-english', '/api/admin/login', '/api/teacher/login', '/api/log', '/api/ielts/attempt', '/api/bilim-test/submit']
+const SKIP_LOG = ['/api/nis-english', '/api/atoc/progress', '/api/admin/login', '/api/teacher/login', '/api/log', '/api/ielts/attempt', '/api/bilim-test/submit']
 
 export async function middleware(req: NextRequest, event: NextFetchEvent) {
   const { pathname } = req.nextUrl

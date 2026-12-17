@@ -5,29 +5,30 @@
 export const NIS_ENGLISH_URL = (process.env.NIS_ENGLISH_URL || 'https://nis-english.vercel.app').replace(/\/$/, '')
 const TTL = 60 * 60 * 24 * 150 // 150 күн: емтиханға дейін жетеді
 
-function secret() {
+function secret(ns = 'nis-english') {
   const s = process.env.NIS_ENGLISH_SECRET || process.env.BILIM_TEST_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!s) throw new Error('NIS_ENGLISH_SECRET орнатылмаған')
-  return 'nis-english:' + s
+  return ns + ':' + s
 }
 
-async function hmac(message: string) {
-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret()), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+async function hmac(message: string, ns = 'nis-english') {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret(ns)), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
   const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(message))
   return Buffer.from(new Uint8Array(sig)).toString('base64url')
 }
 
 export type NeToken = { sid: string; gid: string; n: string; exp: number }
 
-export async function signNeToken(p: Omit<NeToken, 'exp'>, now = Date.now()): Promise<string> {
+/** ns — қай сайттың токені (nis-english | atoc): бір сайттың токені екіншісіне жарамайды */
+export async function signNeToken(p: Omit<NeToken, 'exp'>, now = Date.now(), ns = 'nis-english'): Promise<string> {
   const body = Buffer.from(JSON.stringify({ ...p, exp: Math.floor(now / 1000) + TTL })).toString('base64url')
-  return `${body}.${await hmac(body)}`
+  return `${body}.${await hmac(body, ns)}`
 }
 
-export async function verifyNeToken(token: string | null | undefined, now = Date.now()): Promise<NeToken | null> {
+export async function verifyNeToken(token: string | null | undefined, now = Date.now(), ns = 'nis-english'): Promise<NeToken | null> {
   if (!token) return null
   const [body, sig] = token.split('.')
-  if (!body || !sig || sig !== (await hmac(body))) return null
+  if (!body || !sig || sig !== (await hmac(body, ns))) return null
   try {
     const p = JSON.parse(Buffer.from(body, 'base64url').toString()) as NeToken
     if (!p.sid || typeof p.exp !== 'number' || p.exp * 1000 < now) return null

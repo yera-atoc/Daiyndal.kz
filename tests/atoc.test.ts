@@ -15,3 +15,15 @@ describe('isAtocGroup', () => {
     expect(isAtocGroup('a1a2', 'English A1–A2')).toBe(false)
   })
 })
+
+import { signNeToken, verifyNeToken } from '@/lib/nisEnglish'
+describe('AtoC токені', () => {
+  it('nis-english токені AtoC-қа жарамайды және керісінше', async () => {
+    process.env.NIS_ENGLISH_SECRET = 'test-secret'
+    const t = await signNeToken({ sid: '1', gid: 'eng9', n: 'A' }, Date.now(), 'atoc')
+    expect((await verifyNeToken(t, Date.now(), 'atoc'))?.sid).toBe('1')
+    expect(await verifyNeToken(t)).toBeNull()
+    const ne = await signNeToken({ sid: '1', gid: 'nzm', n: 'A' })
+    expect(await verifyNeToken(ne, Date.now(), 'atoc')).toBeNull()
+  })
+})

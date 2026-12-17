@@ -30,16 +30,31 @@ try { S = { ...blank(), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } ca
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} SYNC.push(); };
 
 /* ---------- Белес аккаунты ----------
-   Сайт Белестің өз доменінде (/atoc/) тұр, сондықтан оқушы Белес кабинетіне кірген болса,
-   прогресс оның аккаунтына сақталады: мұғалім әкімші бетінен көреді, басқа құрылғыдан да ашылады. */
-const API = '/api/atoc/progress';
+   Екі режим: сайт Белестің ішінде (/atoc/) болса — Белес cookie-і жеткілікті;
+   бөлек доменде болса — Белес кабинетіндегі «Өту» батырмасы #sso=<токен> береді, прогресс токенмен сақталады. */
+const BELES = 'https://daiyndal-kz.vercel.app';
+const INSIDE = location.pathname.startsWith('/atoc');
+const API = (INSIDE ? '' : BELES) + '/api/atoc/progress';
+const SSO_KEY = 'atoc-sso';
 const SYNC = {
-  token: false, name: '', state: 'off', timer: null,
-  init() { this.pull(); },
+  token: false, bearer: null, name: '', state: 'off', timer: null,
+  init() {
+    try {
+      const m = /^#sso=([^&]+)/.exec(location.hash);
+      if (m) { localStorage.setItem(SSO_KEY, decodeURIComponent(m[1])); history.replaceState(null, '', location.pathname + '#home'); }
+      this.bearer = INSIDE ? null : localStorage.getItem(SSO_KEY);
+    } catch (e) {}
+    if (INSIDE || this.bearer) this.pull(); else { this.state = 'guest'; }
+  },
+  opts(extra = {}) {
+    const h = { ...(extra.headers || {}) };
+    if (this.bearer) h.Authorization = 'Bearer ' + this.bearer;
+    return { ...extra, headers: h, credentials: INSIDE ? 'same-origin' : 'omit', cache: 'no-store' };
+  },
   async pull() {
     try {
-      const r = await fetch(API, { credentials: 'same-origin', cache: 'no-store' });
-      if (!r.ok) { this.token = false; this.state = r.status === 401 ? 'guest' : 'off'; go(); return; }
+      const r = await fetch(API, this.opts());
+      if (!r.ok) { this.token = false; this.state = r.status === 401 ? 'guest' : 'off'; if (r.status === 401 && this.bearer) { this.bearer = null; try { localStorage.removeItem(SSO_KEY); } catch (e) {} } go(); return; }
       const j = await r.json();
       this.token = true; this.name = j.name || '';
       this.state = j.error ? 'off' : 'ok';
@@ -54,7 +69,7 @@ const SYNC = {
     clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       const summary = { lessons: LESSONS.filter(l => lessonState(l).done).map(l => l.n), solved: Object.values(S.done).filter(r => r.ok).length, mocks: S.mocks.map(m => ({ v: m.v, score: m.score, d: m.d })) };
-      fetch(API, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state: { done: S.done, mocks: S.mocks }, summary }), keepalive: true })
+      fetch(API, this.opts({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state: { done: S.done, mocks: S.mocks }, summary }), keepalive: true }))
         .then(r => { this.state = r.ok ? 'ok' : 'off'; if (r.status === 401) this.token = false; }).catch(() => { this.state = 'off'; });
     }, delay);
   }
@@ -197,7 +212,7 @@ function Course() {
       <p class="eyebrow">AtoC · IELTS from Zero · 7–10-сынып</p>
       <h1>Pre-IELTS<br><span class="hl">A</span> → <span class="hl">C</span></h1>
       <p class="lead">${LESSONS.length} сабақ: 21 желтоқсан – 28 мамыр, аптасына 3 рет. Reading · Grammar · Vocabulary. Қорытынды сынаққа <b class="num">${left}</b> күн.</p>
-      ${SYNC.token ? `<p class="acct">👋 ${esc(SYNC.name || S.name || 'Оқушы')} · прогресс Белес аккаунтыңызға сақталады</p>` : SYNC.state === 'guest' ? `<p class="acct">Прогресс мұғалімге көрінуі үшін <a href="/bilim-test">Белес кабинетіне кіріңіз</a></p>` : ''}
+      ${SYNC.token ? `<p class="acct">👋 ${esc(SYNC.name || S.name || 'Оқушы')} · прогресс Белес аккаунтыңызға сақталады</p>` : SYNC.state === 'guest' ? `<p class="acct">Прогресс мұғалімге көрінуі үшін <a href="${BELES}/bilim-test">Белес кабинетіне кіріңіз</a></p>` : ''}
       <p class="author">Курс авторы және мұғалімі — <b>Белгібаев Ернар</b></p>
       <div class="ch-prog"><div class="meter"><i style="width:${pct(doneN, LESSONS.length)}%"></i></div><span class="small"><b class="num">${doneN}</b> / ${LESSONS.length} сабақ өтілді</span></div>
     </div>
@@ -493,7 +508,7 @@ function Cabinet() {
         <h3 style="margin-top:32px">Сынақ тарихы</h3>
         ${S.mocks.length ? `<table class="hist"><tbody>${S.mocks.slice().reverse().map(m => `<tr><td>${dmy(m.d)}</td><td>${m.v}-нұсқа</td><td class="num"><b>${m.score}</b> / ${EXAM.max}</td><td class="num muted">${mmss(m.used)}</td></tr>`).join('')}</tbody></table>` : '<p class="small muted">Сынақ әлі тапсырылмаған.</p>'}</div>
     </div>
-    <p class="small muted" style="margin-top:32px">${SYNC.token ? `Прогресс Белес аккаунтыңызға (${esc(SYNC.name)}) сақталады — мұғалім көреді, басқа телефоннан да ашылады.` : 'Прогресс осы браузерде сақталады. <a href="/bilim-test">Белес кабинетіне</a> кіріп, «AtoC → Өту» батырмасын бассаңыз, прогресс мұғаліміңізге көрінеді.'} <button class="link" id="reset">Прогресті тазалау</button></p>
+    <p class="small muted" style="margin-top:32px">${SYNC.token ? `Прогресс Белес аккаунтыңызға (${esc(SYNC.name)}) сақталады — мұғалім көреді, басқа телефоннан да ашылады.` : 'Прогресс осы браузерде сақталады. <a href="' + BELES + '/bilim-test">Белес кабинетіне</a> кіріп, «AtoC → Өту» батырмасын бассаңыз, прогресс мұғаліміңізге көрінеді.'} <button class="link" id="reset">Прогресті тазалау</button></p>
   </section>`, () => {
     $('#nameForm').addEventListener('submit', e => { e.preventDefault(); S.name = $('#nm').value.trim(); save(); go(); });
     $('#reset').addEventListener('click', e => {

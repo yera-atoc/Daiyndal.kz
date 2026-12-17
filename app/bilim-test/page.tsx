@@ -44,7 +44,7 @@ import MistakeDrill, { mistakeCount } from '@/components/bilim/MistakeDrill'
 import { DailyCard, DailyRunner, useDaily } from '@/components/bilim/Daily'
 import { LevelBanner, LevelUpTab, invalidateLevelUp } from '@/components/bilim/LevelUp'
 import { isNishGroup } from '@/lib/levelUp'
-import { ATOC_URL, isAtocGroup } from '@/lib/atoc'
+import { ATOC_GO, isAtocGroup } from '@/lib/atoc'
 import { coachAllowed } from '@/lib/coach'
 import Coach from '@/components/bilim/Coach'
 import { dailyTrack } from '@/lib/daily'
@@ -709,7 +709,7 @@ function NisEnglishCard() {
 /** Серіктес платформалар: бір қатарда шағын плиткалар (үлкен карточкалар бірінің астына бірі тізілмейді) */
 function PlatformLinks({ science, math, english, atoc }: { science?: boolean; math?: boolean; english?: boolean; atoc?: boolean }) {
   const items = [
-    atoc && { href: ATOC_URL, icon: 'A→C', name: 'AtoC · Pre-IELTS', sub: 'Ағылшын тілі · 64 сабақ, ай сайын сынақ', bg: 'linear-gradient(135deg,#05070f,#1f4fe0)' },
+    atoc && { href: ATOC_GO, icon: 'A→C', name: 'AtoC · Pre-IELTS', sub: 'Ағылшын тілі · 64 сабақ, ай сайын сынақ', bg: 'linear-gradient(135deg,#05070f,#1f4fe0)' },
     english && { href: NIS_ENGLISH_URL, icon: '📖', name: 'Ағылшын тілі', sub: 'Daiyndal.English · 42 сабақ, 6 сынақ', bg: 'linear-gradient(135deg,#5a0f1c,#9b1c31)' },
     math && { href: ZHOLTAY_URL, icon: '📐', name: 'Математика', sub: 'Zholtay.Math · сандық сипаттама', bg: 'linear-gradient(135deg,#4a3fd2,#2a52d8)' },
     science && { href: DISTUDY_URL, icon: '🧬', name: 'Жаратылыстану', sub: 'DiStudy · биология', bg: 'linear-gradient(135deg,#0B2F36,#1B998B)' },
