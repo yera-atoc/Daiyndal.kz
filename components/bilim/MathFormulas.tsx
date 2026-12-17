@@ -4,6 +4,9 @@ import { useState, type ReactNode } from 'react'
 import { MATH_FORMULAS, TIPS, type MF } from '@/lib/mathFormulas'
 import { FIGS } from '@/components/bilim/MathFigures'
 import { rich } from '@/components/bilim/richText'
+import PhotoBanner from '@/components/bilim/PhotoBanner'
+
+const PHOTO_SLOTS = [11, 12, 13, 14, 15, 16, 22, 40]
 
 // Формула ма (чип) әлде сөйлем бе (жай мәтін)
 const isFormula = (p: string) => /[=⇔≠≈]/.test(p) && p.length < 90 || /^[0-9A-Za-z\[\]_{}^().,+−·:;|¦ ]+$/.test(p)
@@ -27,7 +30,7 @@ function Lines({ f }: { f: MF }) {
   )
 }
 
-function Item({ f }: { f: MF }) {
+function Item({ f, print }: { f: MF; print?: boolean }) {
   const fig = FIGS[f.n]
   return (
     <div className="bt-block break-inside-avoid px-4 py-5">
@@ -52,6 +55,7 @@ function Item({ f }: { f: MF }) {
           </div>
         )}
         {f.small?.map((l, i) => <p key={i} className="mt-2 text-[13.5px] leading-relaxed text-slate-500">{rich(l, `m${f.n}-${i}`)}</p>)}
+        {!print && PHOTO_SLOTS.includes(f.n) && <PhotoBanner n={f.n} />}
         {fig?.()}
         {TIPS[f.n] && (
           <div className="mt-3 rounded-xl border-l-4 border-emerald-400 bg-emerald-50 px-3.5 py-3 text-emerald-900">
@@ -97,7 +101,7 @@ export default function MathFormulas({ print }: { print?: boolean }) {
           <section key={s.title}>
             <h3 className="mb-2 rounded-lg bg-blue-50 px-3 py-2 text-sm font-bold text-blue-900">{s.title}</h3>
             <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
-              {s.items.map((f) => <Item key={f.n} f={f} />)}
+              {s.items.map((f) => <Item key={f.n} f={f} print={print} />)}
             </div>
           </section>
         ))}
