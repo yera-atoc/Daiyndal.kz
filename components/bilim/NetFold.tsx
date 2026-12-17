@@ -17,7 +17,7 @@ export default function NetFold({ a, b, c, cube, cap }: { a: number; b: number; 
   const apply = () => {
     if (!box.current) return
     const p = foldRef.current
-    box.current.style.transform = `rotateX(${-28 * p + off.current.dy}deg) rotateY(${-38 * p + off.current.dx}deg)`
+    box.current.style.transform = `rotateX(${-28 * p + off.current.dy * p}deg) rotateY(${-38 * p + off.current.dx * p}deg)`
   }
   useEffect(() => { foldRef.current = fold; apply() }, [fold])
 
