@@ -316,6 +316,20 @@ function Home({ c, onLogout, reload }: { c: Cabinet; onLogout: () => void; reloa
           </section>
         )}
 
+        {/* DiStudy платформасы (NEXT_PUBLIC_DISTUDY_SSO=1 болғанда ғана көрінеді) */}
+        {process.env.NEXT_PUBLIC_DISTUDY_SSO === '1' && (
+        <section className="mt-5">
+          <a href="/api/distudy" className="flex items-center gap-3 rounded-2xl border bg-white p-4" style={{ borderColor: LINE }}>
+            <span className="h-10 w-1.5 shrink-0 rounded-full" style={{ background: '#14795A' }} />
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold">DiStudy платформасы</span>
+              <span className="block truncate text-[13px]" style={{ color: MUTED }}>Жаратылыстану мен биология: презентациялар, тесттер, үй жұмысы</span>
+            </span>
+            <span style={{ color: MUTED }}>›</span>
+          </a>
+        </section>
+        )}
+
         {/* Сынақтар */}
         {exams.length > 0 && (
           <section className="mt-5">
