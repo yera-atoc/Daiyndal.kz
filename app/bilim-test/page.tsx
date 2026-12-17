@@ -684,7 +684,7 @@ function ZholtayCard() {
 }
 
 // НЗМ дайындық · Ағылшын тілі: Daiyndal.English платформасына сілтеме
-const ENGLISH_URL = 'https://daiyndal-english.vercel.app'
+const ENGLISH_URL = 'https://nis-english.vercel.app'
 const hasEnglish = (subjects?: string[]) => !!subjects?.some((x) => /ағылшын|english|англ/i.test(x))
 function EnglishCard() {
   return (
