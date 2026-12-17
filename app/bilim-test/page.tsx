@@ -672,10 +672,10 @@ const hasMathQuant = (subjects?: string[]) => !!subjects?.some((x) => /мате�
 function ZholtayCard() {
   return (
     <a href={ZHOLTAY_URL} target="_blank" rel="noopener" className="relative mb-4 block overflow-hidden rounded-3xl p-4 text-white shadow-md shadow-blue-900/20 transition active:scale-[.99]" style={{ background: 'linear-gradient(135deg,#4a3fd2 0%,#2a52d8 50%,#2f68f2 100%)' }}>
-      <span aria-hidden className="pointer-events-none absolute -bottom-9 -right-1 select-none font-serif text-[120px] font-bold leading-none text-white/10">Σ</span>
+      <span aria-hidden className="pointer-events-none absolute -bottom-9 -right-1 select-none text-[130px] font-black leading-none text-white/10">Ж</span>
       <span aria-hidden className="pointer-events-none absolute -top-3 right-16 select-none font-serif text-[64px] italic leading-none text-white/10">√</span>
       <span className="relative flex items-center gap-3">
-        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/15 font-serif text-2xl italic ring-1 ring-white/25">∑</span>
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/20 text-[28px] font-black leading-none ring-1 ring-white/30">Ж</span>
         <span className="min-w-0 flex-1">
           <span className="block text-[11px] font-bold uppercase tracking-widest text-white/70">Zholtay.Math</span>
           <span className="block text-lg font-extrabold leading-tight">Математика және сандық сипаттама</span>
