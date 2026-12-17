@@ -36,17 +36,15 @@ export function StudentCrosswords({ ids, student }: { ids: string[]; student: st
   if (!p) return null
   return (
     <section className="space-y-4">
+      {list.length > 1 && (
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <h2 className="text-2xl leading-tight">🧩 Сканворд</h2>
-        <p className="mt-1 text-sm text-slate-600">Суретке қарап, сөзді ағылшынша жаз. Ұяшықты немесе суретті бас — сөз белгіленеді. Бітірген соң «Тексеру» бас.</p>
-        {list.length > 1 && (
-          <div className="mt-3 flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-1.5">
             {list.map((x) => (
               <button key={x.id} onClick={() => setPid(x.id)} className={`rounded-full px-3.5 py-1.5 text-sm font-medium ${pid === x.id ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}`}>{x.words.length} сөз</button>
             ))}
           </div>
-        )}
       </div>
+      )}
       <Puzzle key={p.id} p={p} student={student} />
     </section>
   )
@@ -81,49 +79,58 @@ function Puzzle({ p, student }: { p: CwPuzzle; student?: string }) {
   }, [store, val])
   const [mode, setMode] = useState<Mode>('play')
   const [active, setActive] = useState<Placed | null>(null)
-  const refs = useRef<Record<string, HTMLInputElement | null>>({})
+  const inputRef = useRef<HTMLInputElement | null>(null)
 
   const cellsOf = (w: Placed) => Array.from({ length: w.word.length }, (_, i) => [w.row + (w.dir === 'down' ? i : 0), w.col + (w.dir === 'across' ? i : 0)] as const)
-  const focus = (r: number, c: number) => refs.current[`${r},${c}`]?.focus()
   const inActive = (r: number, c: number) => !!active && cellsOf(active).some(([a, b]) => a === r && b === c)
+  const lettersOf = (w: Placed) => cellsOf(w).map(([r, c]) => val[`${r},${c}`] ?? '')
+  const select = (w: Placed) => {
+    setActive(w)
+    if (mode !== 'answers') setTimeout(() => inputRef.current?.focus({ preventScroll: false }), 30)
+  }
   const pick = (r: number, c: number) => {
     const ws = grid[r][c]?.words ?? []
     if (!ws.length) return
     // Сол ұяшықты қайта басса — бағыт ауысады
-    const next = active && ws.includes(active) && ws.length > 1 ? ws.find((w) => w !== active)! : ws.find((w) => w === active) ?? ws[0]
-    setActive(next)
+    select(active && ws.includes(active) && ws.length > 1 ? ws.find((w) => w !== active)! : ws.find((w) => w === active) ?? ws[0])
   }
-  const type = (r: number, c: number, ch: string) => {
-    const v = ch.toUpperCase().replace(/[^A-Z]/g, '').slice(-1)
-    setVal((x) => ({ ...x, [`${r},${c}`]: v }))
+  const write = (w: Placed, raw: string) => {
+    const t = raw.toUpperCase().replace(/[^A-Z]/g, '').slice(0, w.word.length)
+    setVal((x) => {
+      const n = { ...x }
+      cellsOf(w).forEach(([r, c], i) => {
+        const k = `${r},${c}`
+        if (i < t.length) n[k] = t[i]
+        else if ((grid[r][c]?.words.length ?? 1) === 1) n[k] = '' // қиылыспайтын ұяшық қана өшіріледі
+      })
+      return n
+    })
     if (mode === 'check') setMode('play')
-    if (v && active) {
-      const cs = cellsOf(active)
-      const i = cs.findIndex(([a, b]) => a === r && b === c)
-      if (i >= 0 && i < cs.length - 1) focus(cs[i + 1][0], cs[i + 1][1])
-    }
   }
-  const back = (r: number, c: number) => {
-    if (val[`${r},${c}`] || !active) return
-    const cs = cellsOf(active)
-    const i = cs.findIndex(([a, b]) => a === r && b === c)
-    if (i > 0) focus(cs[i - 1][0], cs[i - 1][1])
+  const order = L.placed
+  const go = (d: 1 | -1) => {
+    if (!active) return select(order[0])
+    const i = order.indexOf(active)
+    for (let k = 1; k <= order.length; k++) {
+      const w = order[(i + d * k + order.length * 2) % order.length]
+      if (!solved(w) || k === order.length) return select(w)
+    }
   }
   const total = grid.flat().filter(Boolean).length
   const right = grid.flatMap((row, r) => row.map((cell, c) => (cell && val[`${r},${c}`] === cell.ch ? 1 : 0))).reduce<number>((a, b) => a + b, 0)
   const solved = (w: Placed) => cellsOf(w).every(([r, c]) => val[`${r},${c}`] === grid[r][c]!.ch)
   const across = L.placed.filter((w) => w.dir === 'across')
   const down = L.placed.filter((w) => w.dir === 'down')
-  const size = `min(34px, calc((100vw - 80px) / ${L.cols}))`
+  const size = `max(18px, min(36px, calc((100vw - 66px) / ${L.cols})))`
 
   return (
     <div className="space-y-4">
       {!student && <PrintSheet p={p} grid={grid} cols={L.cols} rows={L.rows} across={across} down={down} answers={mode === 'answers'} />}
-      <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm">
+      <div className="rounded-2xl border border-zinc-200 bg-white p-3 shadow-sm sm:p-4">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
-            <h2 className="text-2xl leading-tight">Crossword · {p.title}</h2>
-            <p className="text-sm text-zinc-500">Level {p.level} · Look at the pictures and write the words.</p>
+            <h2 className="text-2xl leading-tight">{student ? '🧩 ' : 'Crossword · '}{p.title}</h2>
+            <p className="text-sm text-zinc-500">{student ? 'Торды немесе суретті бас, сөзді төмендегі өріске жаз. Бітірген соң «Тексеру» бас.' : `Level ${p.level} · Look at the pictures and write the words.`}</p>
                       </div>
           <div className="flex flex-wrap gap-1.5">
             <button onClick={() => setMode('check')} className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white">Тексеру</button>
@@ -136,7 +143,7 @@ function Puzzle({ p, student }: { p: CwPuzzle; student?: string }) {
         {mode === 'check' && <p className="mt-2 text-sm font-semibold text-blue-700">{right === total ? 'Бәрі дұрыс! 🎉 Well done!' : `${right} / ${total} әріп дұрыс`}</p>}
 
         {/* Тор */}
-        <div className="mt-4 overflow-x-auto p-1">
+        <div className="mt-4 overflow-x-auto p-px">
           <div className="mx-auto grid w-max" style={{ gridTemplateColumns: `repeat(${L.cols}, ${size})`, gridAutoRows: size }}>
             {grid.flatMap((row, r) =>
               row.map((cell, c) => {
@@ -148,33 +155,64 @@ function Puzzle({ p, student }: { p: CwPuzzle; student?: string }) {
                 return (
                   <div key={k} className={`relative -ml-px -mt-px border border-zinc-800 ${inActive(r, c) ? 'bg-yellow-100' : good ? 'bg-emerald-100' : bad ? 'bg-red-100' : 'bg-white'}`}>
                     {cell.num && <span className="pointer-events-none absolute left-[2px] top-0 text-[9px] font-bold leading-none text-zinc-700 sm:text-[10px]">{cell.num}</span>}
-                    <input
-                      ref={(el) => { refs.current[k] = el }}
-                      value={v}
-                      readOnly={mode === 'answers'}
-                      onFocus={() => (!active || !cell.words.includes(active)) && setActive(cell.words[0])}
+                    <button
+                      type="button"
                       onClick={() => pick(r, c)}
-                      onChange={(e) => type(r, c, e.target.value)}
-                      onKeyDown={(e) => e.key === 'Backspace' && back(r, c)}
-                      inputMode="text"
-                      autoCapitalize="characters"
-                      autoComplete="off"
-                      maxLength={2}
-                      aria-label={`${r + 1}-қатар ${c + 1}-баған`}
-                      className={`h-full w-full bg-transparent pt-[3px] text-center font-bold uppercase outline-none ${mode === 'answers' ? 'text-blue-700' : bad ? 'text-red-600' : ''}`}
-                      style={{ fontSize: `calc(${size} * 0.5)` }}
-                    />
+                      aria-label={`${cell.num ? cell.num + ' · ' : ''}${r + 1}-қатар ${c + 1}-баған`}
+                      className={`flex h-full w-full items-center justify-center pt-[3px] font-bold ${mode === 'answers' ? 'text-blue-700' : bad ? 'text-red-600' : ''}`}
+                      style={{ fontSize: `calc(${size} * 0.52)` }}
+                    >
+                      {v}
+                    </button>
                   </div>
                 )
               })
             )}
           </div>
         </div>
-        {active && (
-          <div className="mt-3 flex items-center gap-3 rounded-xl bg-yellow-50 px-3 py-2">
-            <span className="text-3xl">{info(active).pic}</span>
-            <span className="text-sm"><b>{active.num} {active.dir === 'across' ? 'Across' : 'Down'}:</b> {info(active).clue} <span className="text-zinc-500">({active.word.length})</span></span>
+        {/* Сөз панелі: сурет, тапсырма, үлкен әріптер және сөзді тұтас жазатын бір өріс */}
+        {active ? (
+          <div className="mt-4 rounded-2xl bg-yellow-50 p-3 ring-1 ring-yellow-200">
+            <div className="flex items-center gap-3">
+              <span className="text-[44px] leading-none">{info(active).pic}</span>
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-bold uppercase tracking-wide text-amber-700">{active.num} {active.dir === 'across' ? 'Across →' : 'Down ↓'} · {active.word.length} letters</div>
+                <div className="text-[15px] font-semibold leading-snug">{info(active).clue}</div>
+              </div>
+            </div>
+            <div className="mt-3 flex flex-wrap justify-center gap-1.5">
+              {cellsOf(active).map(([r, c], i) => {
+                const ch = mode === 'answers' ? active.word[i] : val[`${r},${c}`] ?? ''
+                const bad = mode === 'check' && ch && ch !== active.word[i]
+                return (
+                  <span key={i} className={`grid h-11 w-10 place-items-center rounded-lg border-2 text-xl font-extrabold ${bad ? 'border-red-400 bg-red-50 text-red-600' : ch ? 'border-zinc-800 bg-white' : 'border-zinc-300 bg-white/70'}`}>{ch}</span>
+                )
+              })}
+            </div>
+            {mode !== 'answers' && (
+              <div className="mt-3 flex gap-2">
+                <button onClick={() => go(-1)} className="grid w-11 shrink-0 place-items-center rounded-xl bg-white text-lg font-bold ring-1 ring-zinc-200" aria-label="Алдыңғы сөз">‹</button>
+                <input
+                  key={`${active.num}${active.dir}`}
+                  ref={inputRef}
+                  defaultValue={lettersOf(active).every(Boolean) ? lettersOf(active).join('') : ''}
+                  onChange={(e) => write(active, e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); go(1) } }}
+                  maxLength={active.word.length}
+                  placeholder="Сөзді осында жаз…"
+                  autoCapitalize="characters"
+                  autoCorrect="off"
+                  autoComplete="off"
+                  spellCheck={false}
+                  enterKeyHint="next"
+                  className="min-w-0 flex-1 rounded-xl border-2 border-zinc-300 bg-white px-3 py-2.5 text-center text-lg font-bold uppercase tracking-[0.3em] outline-none focus:border-blue-500"
+                />
+                <button onClick={() => go(1)} className="shrink-0 rounded-xl bg-zinc-900 px-4 text-sm font-bold text-white">Келесі ›</button>
+              </div>
+            )}
           </div>
+        ) : (
+          <button onClick={() => go(1)} className="mt-4 w-full rounded-2xl bg-yellow-50 p-3 text-sm font-semibold text-amber-800 ring-1 ring-yellow-200">Бастау: торды немесе төмендегі суретті бас 👆</button>
         )}
       </div>
 
@@ -186,7 +224,7 @@ function Puzzle({ p, student }: { p: CwPuzzle; student?: string }) {
             <ul className="space-y-1.5">
               {list.map((w) => (
                 <li key={`${w.num}${w.dir}`}>
-                  <button onClick={() => { setActive(w); focus(w.row, w.col) }} className={`flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left ${active === w ? 'bg-yellow-100' : 'hover:bg-zinc-50'} ${mode !== 'answers' && solved(w) ? 'opacity-50' : ''}`}>
+                  <button onClick={() => select(w)} className={`flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left ${active === w ? 'bg-yellow-100' : 'hover:bg-zinc-50'} ${mode !== 'answers' && solved(w) ? 'opacity-50' : ''}`}>
                     <span className="w-6 shrink-0 text-right text-sm font-bold text-zinc-500">{w.num}</span>
                     <span className="text-[28px] leading-none">{info(w).pic}</span>
                     <span className="text-sm leading-snug">{info(w).clue} <span className="text-zinc-400">({w.word.length})</span>{mode === 'answers' && <b className="ml-1 text-blue-700">{w.word}</b>}</span>
