@@ -63,6 +63,16 @@ export default function PrepResults({ group, onOpenExam }: { group: string; onOp
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <a href={`/admin/bilim-test/prep-report?group=${encodeURIComponent(group)}`} className="rounded-lg px-3 py-1.5 text-sm font-semibold text-white" style={{ background: BRAND.blue }}>
+          PDF · барлық пән
+        </a>
+        {active && (
+          <a href={`/admin/bilim-test/prep-report?group=${encodeURIComponent(group)}&kind=${active}`} className="rounded-lg border px-3 py-1.5 text-sm font-semibold" style={{ borderColor: BRAND.blue, color: BRAND.blue }}>
+            PDF · осы пән
+          </a>
+        )}
+      </div>
       <div className="-mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0">
         {kinds.map((k) => {
           const on = k.kind === active
