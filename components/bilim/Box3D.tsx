@@ -4,13 +4,11 @@ import { useEffect, useRef, useState } from 'react'
 
 // Нағыз 3D параллелепипед: өзі айналады, саусақпен кез келген жаққа бұруға болады.
 // Өлшемі a=4, b=3, c=2 бірлік. Режимдер: толық бет, бүйір бет, қырлар, көлем (бірлік кубиктер).
-export type BoxMode = 'surface' | 'lateral' | 'edges' | 'volume'
-const U = 36
-const W = 4 * U, D = 3 * U, H = 2 * U // a (x), b (тереңдік), c (биіктік)
+export type BoxMode = 'surface' | 'lateral' | 'edges' | 'volume' | 'cube'
 const COL = { a: '#2563eb', b: '#16a34a', c: '#dc2626' }
 
 type Face = { key: string; w: number; h: number; t: string; label: string; kind: 'ac' | 'ab' | 'bc' }
-const FACES: Face[] = [
+const mkFaces = (W: number, D: number, H: number): Face[] => [
   { key: 'front', w: W, h: H, t: `translateZ(${D / 2}px)`, label: 'ac', kind: 'ac' },
   { key: 'back', w: W, h: H, t: `rotateY(180deg) translateZ(${D / 2}px)`, label: 'ac', kind: 'ac' },
   { key: 'right', w: D, h: H, t: `rotateY(90deg) translateZ(${W / 2}px)`, label: 'bc', kind: 'bc' },
@@ -19,7 +17,10 @@ const FACES: Face[] = [
   { key: 'bottom', w: W, h: D, t: `rotateX(-90deg) translateZ(${H / 2}px)`, label: 'ab', kind: 'ab' },
 ]
 
-export default function Box3D({ mode, cap }: { mode: BoxMode; cap?: string }) {
+export default function Box3D({ mode, cap, dims = [4, 3, 2] }: { mode: BoxMode; cap?: string; dims?: [number, number, number] }) {
+  const U = mode === 'cube' ? 48 : 36
+  const W = dims[0] * U, D = dims[1] * U, H = dims[2] * U
+  const FACES = mkFaces(W, D, H)
   const rot = useRef({ rx: -22, ry: -32 })
   const box = useRef<HTMLDivElement>(null)
   const drag = useRef<{ x: number; y: number; rx: number; ry: number } | null>(null)
@@ -42,6 +43,10 @@ export default function Box3D({ mode, cap }: { mode: BoxMode; cap?: string }) {
 
   const faceStyle = (f: Face): React.CSSProperties => {
     const base: React.CSSProperties = { position: 'absolute', left: -f.w / 2, top: -f.h / 2, width: f.w, height: f.h, transform: f.t, backfaceVisibility: 'hidden', boxSizing: 'border-box', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 18, color: '#0f172a' }
+    if (mode === 'cube') {
+      const bg = { ac: '#bfdbfe', ab: '#fde68a', bc: '#bbf7d0' }[f.kind]
+      return { ...base, background: bg, border: '2px solid #0f172a', fontSize: 22 }
+    }
     if (mode === 'surface') {
       const bg = { ac: '#bfdbfe', ab: '#fde68a', bc: '#bbf7d0' }[f.kind]
       return { ...base, background: bg, border: '2px solid #0f172a' }
@@ -72,7 +77,8 @@ export default function Box3D({ mode, cap }: { mode: BoxMode; cap?: string }) {
     surface: [['#bfdbfe', 'ac — алдыңғы және артқы (2 жақ)'], ['#fde68a', 'ab — үсті және асты (2 жақ)'], ['#bbf7d0', 'bc — екі бүйір (2 жақ)']],
     lateral: [['#fcd34d', 'бүйір беті: 4 жақ (сары)'], ['#f1f5f9', 'үсті мен асты — бүйір бетке кірмейді']],
     edges: [[COL.a, '4 қыр a (көк)'], [COL.b, '4 қыр b (жасыл)'], [COL.c, '4 қыр c (қызыл)']],
-    volume: [['#dbeafe', 'a · b · c = 4 · 3 · 2 = 24 бірлік кубик']],
+    volume: [['#dbeafe', `a · b · c = ${dims[0]} · ${dims[1]} · ${dims[2]} = ${dims[0] * dims[1] * dims[2]} бірлік кубик`]],
+    cube: [['#bfdbfe', 'барлық 6 жағы — тең квадрат (a²)'], ['#fde68a', 'S = 6a², V = a³']],
   }[mode]
 
   return (
@@ -86,7 +92,7 @@ export default function Box3D({ mode, cap }: { mode: BoxMode; cap?: string }) {
         onPointerCancel={() => { drag.current = null }}
       >
         <div ref={box} style={{ position: 'absolute', left: '50%', top: '50%', transformStyle: 'preserve-3d', transform: `rotateX(${rot.current.rx}deg) rotateY(${rot.current.ry}deg)` }}>
-          {FACES.map((f) => <div key={f.key} style={faceStyle(f)}>{mode === 'surface' || mode === 'lateral' ? f.label : ''}</div>)}
+          {FACES.map((f) => <div key={f.key} style={faceStyle(f)}>{mode === 'cube' ? 'a²' : mode === 'surface' || mode === 'lateral' ? f.label : ''}</div>)}
           {edges}
         </div>
       </div>

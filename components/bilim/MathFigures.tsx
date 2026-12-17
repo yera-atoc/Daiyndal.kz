@@ -2,6 +2,9 @@
 
 import type { ReactNode } from 'react'
 import Concentration from '@/components/bilim/Concentration'
+import NetFold from '@/components/bilim/NetFold'
+import CubeNets from '@/components/bilim/CubeNets'
+import AnglesLab from '@/components/bilim/AnglesLab'
 import Box3D from '@/components/bilim/Box3D'
 import { rich } from '@/components/bilim/richText'
 import Cube3D from '@/components/bilim/Cube3D'
@@ -307,14 +310,15 @@ function MoveMeet() {
 }
 function MoveChase() {
   return (
-    <Svg w={340} h={160} cap="Қуып жету: артындағы жылдамырақ (v₁ > v₂), арақашықтық әр уақытта v₁ − v₂ кемиді">
-      <Defs /><Road y={70} />
-      <g><Car x={0} y={48} c="#2563eb" /><Anim values="10;186;186" dur="4s" /></g>
-      <g><Car x={0} y={48} c="#dc2626" /><Anim values="112;250;250" dur="4s" /></g>
-      <T x={42} y={30} c={C.blue} s={14}>v₁ →→</T><T x={142} y={30} c={C.red} s={14}>v₂ →</T>
-      <line x1={72} y1={128} x2={112} y2={128} stroke={C.mute} strokeWidth={1.4} /><line x1={72} y1={122} x2={72} y2={134} stroke={C.mute} /><line x1={112} y1={122} x2={112} y2={134} stroke={C.mute} />
-      <T x={92} y={120} s={13}>s</T>
-      <T x={240} y={150} s={13} c={C.green}>t = s : (v₁ − v₂)</T>
+    <Svg w={340} h={170} cap="Қуып жету: артындағы жылдамырақ көлік (v₁ > v₂) алдыңғыға жақындап, соңында қатарласады. Арақашықтық әр уақытта v₁ − v₂ кемиді">
+      <Defs /><Road y={78} />
+      <g><Car x={0} y={40} c="#dc2626" /><Anim values="130;240;240" dur="5s" /></g>
+      <g><Car x={0} y={52} c="#2563eb" /><Anim values="10;240;240" dur="5s" /></g>
+      <T x={42} y={30} c={C.blue} s={14}>v₁ →→</T><T x={170} y={30} c={C.red} s={14}>v₂ →</T>
+      <line x1={72} y1={136} x2={130} y2={136} stroke={C.mute} strokeWidth={1.4} /><line x1={72} y1={130} x2={72} y2={142} stroke={C.mute} /><line x1={130} y1={130} x2={130} y2={142} stroke={C.mute} />
+      <T x={101} y={128} s={13}>s</T>
+      <T x={290} y={30} s={13} c={C.green} w={800}><animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.72;0.8;0.92;1" dur="5s" repeatCount="indefinite" />қуып жетті!</T>
+      <T x={240} y={162} s={13} c={C.green}>t = s : (v₁ − v₂)</T>
     </Svg>
   )
 }
@@ -738,12 +742,15 @@ function Unit1L() {
 export const FIGS: Record<number, () => ReactNode> = {
   2: () => <Box3D mode="surface" cap="Толық бет = 6 жақтың ауданы: алдыңғы мен артқы ac, үсті мен асты ab, екі бүйір bc → S = 2(ab + ac + bc)" />,
   3: () => <Box3D mode="lateral" cap="Бүйір беті — төрт қабырға (сары): 2 жағы ac, 2 жағы bc → S = 2(a + b) · c" />,
+  68: () => <Box3D mode="cube" dims={[3, 3, 3]} cap="Куб — барлық 6 жағы тең квадрат: S = 6a², V = a³." />,
+  69: () => (<div><NetFold a={1} b={1} c={1} cube cap="Кубтың жазбасы: 6 тең квадрат. Сырғытпаны жылжытып жазбаның кубқа қалай жиналатынын көріңіз." /><CubeNets /></div>),
+  70: () => <NetFold a={4} b={3} c={2} cap="Параллелепипедтің жазбасы: ac — алдыңғы және артқы жақ, bc — екі бүйір жақ, ab — үсті мен асты. Сырғытпамен жинап көріңіз." />,
   4: () => <Box3D mode="edges" cap="12 қыр: 4 қыр a (көк), 4 қыр b (жасыл), 4 қыр c (қызыл) → D = 4(a + b + c)" />,
   5: () => <Square />, 6: () => <Rect />, 7: () => <Circle />,
   8: () => <Concentration />, 9: () => <PercentOf />,
   11: () => <MoveSingle />, 12: () => <MoveMeet />, 13: () => <MoveChase />, 14: () => <River />, 15: () => <Bridge />, 16: () => <Work />,
   17: () => <Data mark="mode" />, 18: () => <Data mark="median" />, 19: () => <Data mark="mean" />, 20: () => <Data mark="range" />,
-  21: () => <FactorTree />, 22: () => <Clock />, 23: () => <Angles />, 25: () => <Dist />, 26: () => <Primes />, 27: () => <Opposite />,
+  21: () => <FactorTree />, 22: () => <Clock />, 23: () => <AnglesLab />, 25: () => <Dist />, 26: () => <Primes />, 27: () => <Opposite />,
   31: () => <Cube3D />,
   33: () => <Hectare />, 34: () => <Hectare />, 36: () => <Scale />, 37: () => <Handshake />, 39: () => <Age />,
   40: () => <Trees />, 41: () => <Mid />, 42: () => <Frac />, 43: () => <CoordPlayground />,
