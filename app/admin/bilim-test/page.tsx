@@ -456,6 +456,7 @@ function ReportsMenu({ exam }: { exam: Exam }) {
   const items = [
     { href: `/admin/bilim-test/report?group=${exam.group_id}&exam=${exam.id}`, label: 'Топтың PDF есебі', hint: 'Барлық оқушы бір файлда' },
     ...(!exam.practice && !exam.standalone ? [{ href: `/admin/bilim-test/month?month=${exam.month}`, label: 'Айдың барлық топтары', hint: 'PDF / Excel' }] : []),
+    { href: '/admin/bilim-test/formulas', label: '67 формула PDF', hint: 'Суретті, тек әкімшіге' },
     ...(!exam.practice ? [{ href: `/admin/bilim-test/certificates?exam=${exam.id}`, label: 'Мадақтамалар', hint: 'Үздіктерге' }] : []),
   ]
   return (
