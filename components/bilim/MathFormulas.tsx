@@ -53,7 +53,17 @@ function Item({ f }: { f: MF }) {
         )}
         {f.small?.map((l, i) => <p key={i} className="mt-2 text-[13.5px] leading-relaxed text-slate-500">{rich(l, `m${f.n}-${i}`)}</p>)}
         {fig?.()}
-        {TIPS[f.n] && <p className="mt-3 rounded-xl border-l-4 border-emerald-400 bg-emerald-50 px-3 py-2 text-[14px] leading-relaxed text-emerald-900">{rich(TIPS[f.n], `t${f.n}`)}</p>}
+        {TIPS[f.n] && (
+          <div className="mt-3 rounded-xl border-l-4 border-emerald-400 bg-emerald-50 px-3.5 py-3 text-emerald-900">
+            <div className="text-[12px] font-bold uppercase tracking-wide text-emerald-700">Мысалы</div>
+            <p className="mt-1 text-[15.5px] font-semibold leading-relaxed">{rich(TIPS[f.n][0], `t${f.n}-0`)}</p>
+            <ol className="mt-1.5 space-y-1.5">
+              {TIPS[f.n].slice(1).map((l, i) => (
+                <li key={i} className="rounded-lg bg-white/70 px-3 py-1.5 text-[16px] leading-[2] text-slate-900">{rich(l, `t${f.n}-${i + 1}`)}</li>
+              ))}
+            </ol>
+          </div>
+        )}
       </div>
     </div>
   )
