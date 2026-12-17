@@ -457,6 +457,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
               <button onClick={() => { setPrepSel(null); window.scrollTo({ top: 0 }) }} className="mb-3 text-sm font-semibold text-blue-600">← НЗМ дайындық · пәндер</button>
               {prepSel === 'science' && <DiStudyCard />}
               {(prepSel === 'math' || prepSel === 'quant') && <ZholtayCard />}
+              {prepSel === 'english' && <NisEnglishCard />}
               <PrepSection
                 kind={prepSel}
                 practice={(me.practice ?? []).filter((e) => prepKind(e.id) === prepSel)}
@@ -468,6 +469,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
               <button onClick={() => { setPrepSchool(null); window.scrollTo({ top: 0 }) }} className="mb-3 text-sm font-semibold text-blue-600">← Дайындық</button>
               <h2 className="mb-3 text-xl font-extrabold">НЗМ дайындық</h2>
               <ZholtayCard />
+              <NisEnglishCard />
               <div className="grid grid-cols-2 gap-3">
                 {prepTabs.map((k) => {
                   const n = (me.practice ?? []).filter((e) => prepKind(e.id) === k.kind).length
@@ -682,6 +684,22 @@ function ZholtayCard() {
   )
 }
 
+// НЗМ топтарына: Daiyndal.English курсы (оқу сауаттылығы, аптасына 3 сабақ, наурызға дейін)
+const NIS_ENGLISH_URL = 'https://nis-english.vercel.app'
+function NisEnglishCard() {
+  return (
+    <a href={NIS_ENGLISH_URL} target="_blank" rel="noopener" className="relative mb-4 flex items-center gap-4 overflow-hidden rounded-2xl p-4 text-white shadow-sm transition active:scale-[.99]" style={{ background: 'linear-gradient(135deg,#5a0f1c,#9b1c31 60%,#c2414f)' }}>
+      <span aria-hidden className="pointer-events-none absolute -right-1 -top-4 select-none font-serif text-[80px] italic leading-none text-white/10">Aa</span>
+      <span className="relative grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-white/15 text-2xl ring-1 ring-white/25">📖</span>
+      <span className="relative min-w-0 flex-1">
+        <span className="block text-lg font-bold leading-tight">Daiyndal.English · НЗМ ағылшын тілі</span>
+        <span className="block text-sm text-white/80">Оқу сауаттылығы: аптасына 3 сабақ, сынақтар</span>
+      </span>
+      <span className="relative shrink-0 rounded-xl bg-white px-3 py-2 text-sm font-bold text-[#9b1c31]">Өту →</span>
+    </a>
+  )
+}
+
 function EventCountdown({ ev }: { ev: CabinetEvent }) {
   const target = Date.parse(ev.at)
   const [now, setNow] = useState(() => Date.now())
@@ -795,6 +813,7 @@ function Tests({
       {!weekly && eventsFor(me.group.id, me.group.name).map((ev) => <EventCountdown key={ev.id} ev={ev} />)}
       {!weekly && hasBioScience(me.group.subjects) && <DiStudyCard />}
       {!weekly && hasMathQuant(me.group.subjects) && <ZholtayCard />}
+      {!weekly && isNishGroup(me.group.id, me.group.name) && <NisEnglishCard />}
       {upcomingList.map((u) => (
         <Countdown key={u.id} u={u} skew={me.now ? me.now - Date.now() : 0} onDue={() => onRefresh?.()} />
       ))}
