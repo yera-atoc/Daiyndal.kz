@@ -13,7 +13,6 @@ import {
   LayoutDashboard,
   MoreHorizontal,
   GraduationCap,
-  Sigma,
   Plus,
   Settings2,
   Trophy,
@@ -46,7 +45,6 @@ const NAV: { id: View; label: string; icon: typeof LayoutDashboard; needsExam?: 
   { id: 'rating', label: 'Рейтинг', icon: Trophy },
   { id: 'vocab', label: 'Күнделікті сөздік', icon: BookOpenCheck },
   { id: 'prep', label: 'Дайындық нұсқалары', icon: GraduationCap },
-  { id: 'f67', label: '67 формула', icon: Sigma },
   { id: 'plans', label: 'Апталық жоспарлар', icon: ListChecks },
   { id: 'results', label: 'Нәтижелер', icon: BarChart3, needsExam: true },
   { id: 'key', label: 'Жауап кілті', icon: KeyRound, needsExam: true },
@@ -156,7 +154,7 @@ function Admin() {
   const TITLES: Partial<Record<View, string>> = { groups: 'Топтар', students: 'Оқушылар', rating: 'Рейтинг', vocab: 'Күнделікті сөздік', plans: 'Апталық жоспарлар', f67: '67 формула', prep: 'Дайындық нұсқалары' }
   const title = TITLES[current] ?? (exam ? examTitle : group?.name ?? '')
   const hasPrep = data.exams.some((e) => /_prep-[a-z]+-v\d+$/.test(e.id))
-  const navItems = NAV.filter((n) => n.id !== 'prep' || hasPrep || current === 'prep')
+  const navItems = NAV.filter((n) => n.id !== 'prep' || hasPrep || current === 'prep' || current === 'f67')
 
   const createMonth = async () => {
     if (!group) return
@@ -286,6 +284,12 @@ function Admin() {
 
           {current === 'plans' && <StaffPlanner />}
           {current === 'f67' && <Formulas67 />}
+          {current === 'prep' && (
+            <button onClick={() => nav({ view: 'f67' })} className="mb-4 flex w-full items-center gap-4 rounded-2xl bg-gradient-to-br from-indigo-700 via-blue-700 to-sky-500 p-4 text-left text-white shadow">
+              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-white/15 text-3xl font-black ring-1 ring-white/30">67</span>
+              <span><span className="block text-lg font-extrabold">67 формула</span><span className="block text-sm text-blue-50/90">НЗМ, БИЛ, РФМШ · ашу және PDF жасау</span></span>
+            </button>
+          )}
           {group && current === 'prep' && <PrepResults group={group.id} onOpenExam={(id) => nav({ exam: id, view: 'results' })} />}
           {current === 'vocab' && <VocabResults groupId={group?.id} onGroup={(id) => nav({ group: id, view: 'vocab' })} />}
 
@@ -508,6 +512,7 @@ export default function Page() {
 function Formulas67() {
   return (
     <div>
+      <a href="/admin/bilim-test?view=prep" className="mb-3 block text-sm font-semibold text-blue-600">← Дайындық нұсқалары</a>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-white p-4" style={{ borderColor: BRAND.line }}>
         <div>
           <div className="text-lg font-extrabold">Математика 67 формула</div>

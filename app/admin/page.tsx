@@ -124,10 +124,6 @@ function Crm() {
             <ClipboardList size={17} />
             Білім тексеру
           </a>
-          <a href="/admin/bilim-test?view=f67" className="flex shrink-0 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium md:w-full" style={{ color: BRAND.text }}>
-            <ClipboardList size={17} />
-            67 формула · PDF
-          </a>
           <a href="/ielts/teacher" className="flex shrink-0 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium md:w-full" style={{ color: BRAND.text }}>
             <Headphones size={17} />
             IELTS · TOEFL · ҰБТ
