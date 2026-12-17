@@ -219,6 +219,7 @@ function Admin() {
               current={exam && current !== 'prep' ? data.exams.find((e) => e.id === exam.id) ?? { id: exam.id, title: exam.title, month: exam.month } : null}
               onPick={(id) => nav({ exam: id, view: current === 'prep' || !NAV.find((n) => n.id === current)?.needsExam ? 'results' : current })}
               onPrepAll={() => nav({ view: 'prep' })}
+              onFormulas={() => nav({ view: 'f67' })}
               placeholder={current === 'prep' ? 'Дайындық · жиынтық' : undefined}
             />
             <button disabled={!group} onClick={() => setNewOpen(true)} className="ml-auto flex shrink-0 items-center gap-1 rounded-xl border px-3 py-2 text-sm font-semibold disabled:opacity-40" style={{ borderColor: BRAND.line }} title="Жаңа айлық БТС ашу">
