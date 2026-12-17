@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react'
 import { rich } from '@/components/bilim/richText'
 import Cube3D from '@/components/bilim/Cube3D'
+import CoordPlayground from '@/components/bilim/CoordPlayground'
 
 // «67 формула» суреттері: таза SVG (анимациясы SMIL арқылы — сыртқы кітапхана жоқ)
 const C = { blue: '#2563eb', light: '#dbeafe', mid: '#93c5fd', red: '#dc2626', rl: '#fee2e2', green: '#16a34a', gl: '#dcfce7', amber: '#f59e0b', al: '#fef3c7', ink: '#0f172a', mute: '#64748b', line: '#cbd5e1' }
@@ -704,7 +705,7 @@ export const FIGS: Record<number, () => ReactNode> = {
   21: () => <FactorTree />, 22: () => <Clock />, 23: () => <Angles />, 25: () => <Dist />, 26: () => <Primes />, 27: () => <Opposite />,
   31: () => <Cube3D />,
   33: () => <Hectare />, 34: () => <Hectare />, 36: () => <Scale />, 37: () => <Handshake />, 39: () => <Age />,
-  40: () => <Trees />, 41: () => <Mid />, 42: () => <Frac />, 43: () => <CoordPlane />,
+  40: () => <Trees />, 41: () => <Mid />, 42: () => <Frac />, 43: () => <CoordPlayground />,
   48: () => <Percent />, 49: () => <PercentOf />, 50: () => <Gauss />, 51: () => <Gauss />,
   55: () => <Triangle />,
   56: () => (<div><Box mode="volume" cap="Көлем — бірлік кубиктер саны: a · b · c (мұнда 4 · 3 · 2 = 24 кубик)" /><Unit1L /></div>),
