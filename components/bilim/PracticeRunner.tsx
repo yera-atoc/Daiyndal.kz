@@ -323,20 +323,6 @@ function Review({ data, onRetake }: { data: Data; onRetake: () => void }) {
   const kind = prepKind(exam.id)
   const { answers, key } = data.review!
   const [onlyWrong, setOnlyWrong] = useState(false)
-  // Қате сұрақтардың түсіндірмесін алдын ала дайындап қоямыз
-  useEffect(() => {
-    if (!kind) return
-    // Тек алғашқы 3 қатесі, бірінен соң бірі — ИИ шектеуіне тимейік
-    const wrong = Array.from({ length: subject.questions }, (_, i) => i).filter((i) => key[i] && answers[i] !== key[i] && questions[i]?.text).slice(0, 3)
-    let alive = true
-    ;(async () => {
-      for (const j of wrong) {
-        if (!alive) break
-        await loadSolution(exam.id, subject.id, j + 1).catch(() => null)
-      }
-    })()
-    return () => { alive = false }
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const g = gradeSubject({ ...subject, short: subject.name }, key, answers)
   const stats = topicStats({ ...subject, short: subject.name }, key, answers, questions)
   const weak = weakTopics(stats)
@@ -482,34 +468,28 @@ function basicSolution(kind: PrepKind | null, q: Question): Solution {
 
 // Сократ әдісімен түсіндірме: жетелеуші сұрақтар, жауабы басқанда ашылады (оқушы алдымен өзі ойлансын)
 function Socrates({ examId, subjectId, n, q, kind, options, correct, mine, defaultOpen }: { examId: string; subjectId: string; n: number; q: Question; kind: PrepKind; options: string[]; correct: string; mine: string; defaultOpen: boolean }) {
-  const [open, setOpen] = useState(defaultOpen)
+  // ИИ-ге сұрау тек оқушы «ашу» басқанда (бұрын көрінген бойда өзі сұрайтын — ИИ лимиті тез бітіп, көмекші тоқтап қалды)
+  const [open, setOpen] = useState(false)
   const [sol, setSol] = useState<Solution | null>(null)
   const [basic, setBasic] = useState(false)
   const [shown, setShown] = useState<Set<number>>(new Set())
   const ref = useRef<HTMLDivElement>(null)
-  const [seen, setSeen] = useState(false)
   useEffect(() => {
-    if (!open || seen || !ref.current) return
-    const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && setSeen(true), { rootMargin: '200px' })
-    io.observe(ref.current)
-    return () => io.disconnect()
-  }, [open, seen])
-  useEffect(() => {
-    if (!open || !seen || sol) return
+    if (!open || sol) return
     let alive = true
     loadSolution(examId, subjectId, n)
       .then((s) => alive && setSol(s))
       .catch(() => { if (alive) { setSol(basicSolution(kind, q)); setBasic(true) } })
     return () => { alive = false }
-  }, [open, seen]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
   const letters = 'ABCDE'.slice(0, options.length).split('')
   const wrong = mine && mine !== correct ? mine : ''
   const all = !!sol && shown.size >= sol.steps.length
   return (
     <div ref={ref} className="mt-3 overflow-hidden rounded-xl border border-indigo-100 bg-indigo-50/50">
       <button onClick={() => setOpen(!open)} className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-sm font-semibold text-indigo-800">
-        <span>🤔 Ойланып көр · талдау</span>
-        <span className="text-xs text-indigo-500">{open ? 'жасыру' : 'ашу'}</span>
+        <span>🤔 Ойланып көр · {defaultOpen ? 'қатені талдау' : 'талдау'}</span>
+        <span className="rounded-lg bg-white px-2 py-0.5 text-xs text-indigo-600 ring-1 ring-indigo-100">{open ? 'жасыру' : 'ашу'}</span>
       </button>
       {open && (
         <div className="space-y-2.5 border-t border-indigo-100 px-3 pb-3 pt-2.5 text-[15px] leading-relaxed">
