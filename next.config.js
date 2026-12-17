@@ -12,6 +12,10 @@ const securityHeaders = [
 const nextConfig = {
   poweredByHeader: false,
   experimental: { outputFileTracingIncludes: { '/api/admin/f67-pdf': ['./private/f67.pdf'] } },
+  // AtoC · Pre-IELTS статикалық сайты: public/atoc/index.html
+  async rewrites() {
+    return [{ source: '/atoc', destination: '/atoc/index.html' }]
+  },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }]
   },

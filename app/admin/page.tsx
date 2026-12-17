@@ -133,6 +133,10 @@ function Crm() {
             <BookOpen size={17} />
             Daiyndal.English
           </a>
+          <a href="/admin/atoc" className="flex shrink-0 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium md:w-full" style={{ color: BRAND.text }}>
+            <BookOpen size={17} />
+            AtoC · Pre-IELTS
+          </a>
           </>)}
         </nav>
         <div className="mt-auto hidden px-5 pb-5 md:block">

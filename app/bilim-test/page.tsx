@@ -44,6 +44,7 @@ import MistakeDrill, { mistakeCount } from '@/components/bilim/MistakeDrill'
 import { DailyCard, DailyRunner, useDaily } from '@/components/bilim/Daily'
 import { LevelBanner, LevelUpTab, invalidateLevelUp } from '@/components/bilim/LevelUp'
 import { isNishGroup } from '@/lib/levelUp'
+import { ATOC_URL, isAtocGroup } from '@/lib/atoc'
 import { coachAllowed } from '@/lib/coach'
 import Coach from '@/components/bilim/Coach'
 import { dailyTrack } from '@/lib/daily'
@@ -706,8 +707,9 @@ function NisEnglishCard() {
 }
 
 /** Серіктес платформалар: бір қатарда шағын плиткалар (үлкен карточкалар бірінің астына бірі тізілмейді) */
-function PlatformLinks({ science, math, english }: { science?: boolean; math?: boolean; english?: boolean }) {
+function PlatformLinks({ science, math, english, atoc }: { science?: boolean; math?: boolean; english?: boolean; atoc?: boolean }) {
   const items = [
+    atoc && { href: ATOC_URL, icon: 'A→C', name: 'AtoC · Pre-IELTS', sub: 'Ағылшын тілі · 64 сабақ, ай сайын сынақ', bg: 'linear-gradient(135deg,#05070f,#1f4fe0)' },
     english && { href: NIS_ENGLISH_URL, icon: '📖', name: 'Ағылшын тілі', sub: 'Daiyndal.English · 42 сабақ, 6 сынақ', bg: 'linear-gradient(135deg,#5a0f1c,#9b1c31)' },
     math && { href: ZHOLTAY_URL, icon: '📐', name: 'Математика', sub: 'Zholtay.Math · сандық сипаттама', bg: 'linear-gradient(135deg,#4a3fd2,#2a52d8)' },
     science && { href: DISTUDY_URL, icon: '🧬', name: 'Жаратылыстану', sub: 'DiStudy · биология', bg: 'linear-gradient(135deg,#0B2F36,#1B998B)' },
@@ -719,7 +721,7 @@ function PlatformLinks({ science, math, english }: { science?: boolean; math?: b
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         {items.map((x, i) => (
           <a key={x.sub} href={x.href} target="_blank" rel="noopener" className={`flex items-center gap-3 px-3 py-2.5 active:bg-slate-50 ${i ? 'border-t border-slate-100' : ''}`}>
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-lg text-white" style={{ background: x.bg }}>{x.icon}</span>
+            <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl text-white ${x.icon.length > 2 ? 'text-[11px] font-extrabold' : 'text-lg'}`} style={{ background: x.bg }}>{x.icon}</span>
             <span className="min-w-0 flex-1">
               <span className="block text-[15px] font-bold leading-tight">{x.name}</span>
               <span className="block text-xs text-slate-500">{x.sub}</span>
@@ -843,7 +845,7 @@ function Tests({
         </div>
       )}
       {!weekly && eventsFor(me.group.id, me.group.name).map((ev) => <EventCountdown key={ev.id} ev={ev} />)}
-      {!weekly && <PlatformLinks science={hasBioScience(me.group.subjects)} math={hasMathQuant(me.group.subjects)} english={isNishGroup(me.group.id, me.group.name)} />}
+      {!weekly && <PlatformLinks science={hasBioScience(me.group.subjects)} math={hasMathQuant(me.group.subjects)} english={isNishGroup(me.group.id, me.group.name)} atoc={isAtocGroup(me.group.id, me.group.name)} />}
       {upcomingList.map((u) => (
         <Countdown key={u.id} u={u} skew={me.now ? me.now - Date.now() : 0} onDue={() => onRefresh?.()} />
       ))}
