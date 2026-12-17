@@ -1,5 +1,6 @@
 'use client'
 
+import MathFormulas from '@/components/bilim/MathFormulas'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import {
@@ -12,6 +13,7 @@ import {
   LayoutDashboard,
   MoreHorizontal,
   GraduationCap,
+  Sigma,
   Plus,
   Settings2,
   Trophy,
@@ -34,7 +36,7 @@ import { PREP_KINDS, prepKind } from '@/lib/prepTopics'
 import { ChevronDown, FileText } from 'lucide-react'
 import WeekSummary from '@/components/bilim/admin/WeekSummary'
 
-type View = 'overview' | 'rating' | 'vocab' | 'plans' | 'prep' | 'results' | 'key' | 'questions' | 'settings' | 'students' | 'groups'
+type View = 'overview' | 'rating' | 'vocab' | 'plans' | 'prep' | 'f67' | 'results' | 'key' | 'questions' | 'settings' | 'students' | 'groups'
 
 // Телефонда төменгі жолақтағы негізгі 4 бөлім; қалғаны «Тағы» ішінде
 const MOBILE_MAIN: View[] = ['overview', 'results', 'rating', 'students']
@@ -44,6 +46,7 @@ const NAV: { id: View; label: string; icon: typeof LayoutDashboard; needsExam?: 
   { id: 'rating', label: 'Рейтинг', icon: Trophy },
   { id: 'vocab', label: 'Күнделікті сөздік', icon: BookOpenCheck },
   { id: 'prep', label: 'Дайындық нұсқалары', icon: GraduationCap },
+  { id: 'f67', label: '67 формула', icon: Sigma },
   { id: 'plans', label: 'Апталық жоспарлар', icon: ListChecks },
   { id: 'results', label: 'Нәтижелер', icon: BarChart3, needsExam: true },
   { id: 'key', label: 'Жауап кілті', icon: KeyRound, needsExam: true },
@@ -150,7 +153,7 @@ function Admin() {
   const current = !exam && NAV.find((n) => n.id === view)?.needsExam ? 'students' : view
   const examView = !!exam && (current === 'overview' || current === 'results')
   const examTitle = exam ? (/_prep-[a-z]+-v\d+$/.test(exam.id) ? `${PREP_KINDS.find((k) => k.kind === prepKind(exam.id))?.label ?? 'Дайындық'} · ${exam.title}` : exam.title) : ''
-  const TITLES: Partial<Record<View, string>> = { groups: 'Топтар', students: 'Оқушылар', rating: 'Рейтинг', vocab: 'Күнделікті сөздік', plans: 'Апталық жоспарлар', prep: 'Дайындық нұсқалары' }
+  const TITLES: Partial<Record<View, string>> = { groups: 'Топтар', students: 'Оқушылар', rating: 'Рейтинг', vocab: 'Күнделікті сөздік', plans: 'Апталық жоспарлар', f67: '67 формула', prep: 'Дайындық нұсқалары' }
   const title = TITLES[current] ?? (exam ? examTitle : group?.name ?? '')
   const hasPrep = data.exams.some((e) => /_prep-[a-z]+-v\d+$/.test(e.id))
   const navItems = NAV.filter((n) => n.id !== 'prep' || hasPrep || current === 'prep')
@@ -282,14 +285,15 @@ function Admin() {
           )}
 
           {current === 'plans' && <StaffPlanner />}
+          {current === 'f67' && <Formulas67 />}
           {group && current === 'prep' && <PrepResults group={group.id} onOpenExam={(id) => nav({ exam: id, view: 'results' })} />}
           {current === 'vocab' && <VocabResults groupId={group?.id} onGroup={(id) => nav({ group: id, view: 'vocab' })} />}
 
-          {group && !exam && current !== 'students' && current !== 'groups' && current !== 'rating' && current !== 'vocab' && current !== 'plans' && current !== 'prep' && (
+          {group && !exam && current !== 'students' && current !== 'groups' && current !== 'rating' && current !== 'vocab' && current !== 'plans' && current !== 'f67' && current !== 'prep' && (
             <Empty text="Бұл топта әзірге сынақ жоқ. Жоғарыдан айды таңдап, «Ай ашу» басыңыз." />
           )}
 
-          {group && exam && draft && rk && current !== 'vocab' && current !== 'plans' && current !== 'prep' && (
+          {group && exam && draft && rk && current !== 'vocab' && current !== 'plans' && current !== 'f67' && current !== 'prep' && (
             <>
               {current === 'overview' && seasonFor(group.id, group.name) && <div className="mb-5"><ExamCountdown cfg={seasonFor(group.id, group.name)!} compact /></div>}
               {current === 'overview' && <WeekSummary group={group.id} />}
@@ -497,5 +501,21 @@ export default function Page() {
         <Admin />
       </Suspense>
     </>
+  )
+}
+
+// 67 формула: оқушыдағыдай толық бет + PDF жүктеу түймесі (әкімшіге)
+function Formulas67() {
+  return (
+    <div>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-white p-4" style={{ borderColor: BRAND.line }}>
+        <div>
+          <div className="text-lg font-extrabold">Математика 67 формула</div>
+          <div className="text-sm" style={{ color: BRAND.muted }}>Оқушының «Дайындық» бөліміндегі бет. НЗМ, БИЛ, РФМШ үшін ортақ.</div>
+        </div>
+        <a href="/admin/bilim-test/formulas" className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white">⬇ PDF жасау</a>
+      </div>
+      <MathFormulas />
+    </div>
   )
 }
