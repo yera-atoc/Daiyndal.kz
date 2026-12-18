@@ -651,7 +651,7 @@ function StartGate({ examId, subject, onCancel, onStart }: { examId: string; sub
 }
 
 // Жаратылыстану / Биология топтарына: DiStudy курсына (презентациялар, тесттер, үй жұмысы) сілтеме
-const DISTUDY_URL = 'https://distudy.vercel.app'
+const DISTUDY_URL = '/api/distudy' // логинсіз кіру: DiStudy-ге оқушының сессиясымен өтеді
 const hasBioScience = (subjects?: string[]) => !!subjects?.some((x) => /жаратылыстану|биология|science|biology/i.test(x))
 function DiStudyCard() {
   return (
