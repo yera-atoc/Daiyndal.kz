@@ -1,6 +1,6 @@
 import { logServerError } from '@/lib/serverLog'
 import { NextRequest, NextResponse } from 'next/server'
-import { liveSubjects, normAnswer } from '@/lib/bilimTest'
+import { liveSubjects, normAnswer, subjectFor } from '@/lib/bilimTest'
 import { addSubmission, getExam, replaceSubmission, timerPeek } from '@/lib/bilimTestStore'
 import { currentStudent } from '@/lib/bilimTestAuth'
 import { timeExpired } from '@/lib/bilimTimer'
@@ -13,7 +13,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => null)
     const exam = await getExam(String(body?.examId ?? ''), false)
     const cfg = exam?.subjects.find((s) => s.id === String(body?.subject ?? ''))
-    if (!exam || !cfg || exam.group_id !== me.group_id) {
+    if (!exam || !cfg || exam.group_id !== me.group_id || !subjectFor(cfg, me.full_name)) {
       return NextResponse.json({ error: 'Сынақ табылмады' }, { status: 404 })
     }
     // Кешкі тест 23:00-де жабылады; таймері жүріп тұрғандар үшін 25 минут қосымша

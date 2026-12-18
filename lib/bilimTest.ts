@@ -19,6 +19,8 @@ export type SubjectConfig = {
   // ҰБТ форматы: осы нөмірден бастап сұрақтарда 6 нұсқадан 2–3 жауап таңдалады (1-ден есептегенде, мыс. 31).
   // Толық дұрыс — 2 ұпай, бір қате не бір жауап жетіспесе — 1 ұпай. Жауап «BCE» түрінде сақталады.
   multiFrom?: number
+  // Тек осы оқушыларға (толық аты-жөні бойынша) көрінеді — жеке тапсырма. Бос не жоқ болса — бүкіл топқа.
+  only?: string[]
 }
 
 // Бір сұрақтың мазмұны (міндетті емес): мәтіні, суреті, тақырыбы.
@@ -376,3 +378,8 @@ export function weakTopics(stats: { topic: string; correct: number; total: numbe
     .sort((a, b) => a.correct / a.total - b.correct / b.total)
     .map((t) => t.topic)
 }
+
+/** Пән осы оқушыға ашық па (жеке тапсырма `only` тізімі бойынша) */
+export const subjectFor = (s: Pick<SubjectConfig, 'only'>, name: string) => !s.only?.length || s.only.includes(name)
+/** Сынақта осы оқушыға арналған кемі бір пән бар ма */
+export const examFor = (e: { subjects: Pick<SubjectConfig, 'only'>[] }, name: string) => e.subjects.some((s) => subjectFor(s, name))

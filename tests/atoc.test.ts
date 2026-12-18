@@ -42,3 +42,13 @@ describe('atocCourse', () => {
     expect(atocPath('pre')).toBe('/')
   })
 })
+
+import { examFor, subjectFor } from '@/lib/bilimTest'
+describe('жеке тапсырма (only)', () => {
+  it('тек аталған оқушыға көрінеді', () => {
+    expect(subjectFor({ only: ['Asylbek'] }, 'Asylbek')).toBe(true)
+    expect(subjectFor({ only: ['Asylbek'] }, 'Azhar')).toBe(false)
+    expect(subjectFor({}, 'Azhar')).toBe(true)
+    expect(examFor({ subjects: [{ only: ['Asylbek'] }] }, 'Azhar')).toBe(false)
+  })
+})

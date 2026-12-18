@@ -5,7 +5,7 @@ import { currentStudent } from '@/lib/bilimTestAuth'
 import { listExams, listGroups, listStudents, listSubmissionsMany, saveExam, finalizeExpiredDrafts } from '@/lib/bilimTestStore'
 import { eveningVocabEnabled, eveningVocabExam, eveningVocabId, isEveningVocabId } from '@/lib/eveningVocab'
 import { almatyDay, dailyVocabKind, dailyVocabExam, dailyVocabId, isDailyVocabId } from '@/lib/vocabDaily'
-import { DEFAULT_SUBJECTS, liveSubjects, opensLater, examTitle, gradeSubject, ranking, rowTotal, shortName } from '@/lib/bilimTest'
+import { DEFAULT_SUBJECTS, examFor, liveSubjects, opensLater, examTitle, gradeSubject, ranking, rowTotal, shortName } from '@/lib/bilimTest'
 import { resultSummary } from '@/lib/bilimTestResults'
 import { seasonView } from '@/lib/bilimSeasonServer'
 import { seasonFor } from '@/lib/bilimSeason'
@@ -19,7 +19,8 @@ export async function GET() {
   try {
     const me = await currentStudent()
     if (!me) return NextResponse.json({ error: 'Кіру керек' }, { status: 401 })
-    const [groups, all, peers] = await Promise.all([listGroups(), listExams(me.group_id, 'all'), listStudents(me.group_id)])
+    const [groups, allRaw, peers] = await Promise.all([listGroups(), listExams(me.group_id, 'all'), listStudents(me.group_id)])
+    const all = allRaw.filter((e) => examFor(e, me.full_name)) // жеке тапсырмалар тек өз иесіне
     const exams = all.filter((e) => !e.practice && !e.standalone)
     // Күнделікті сөздік (English-Adults, Pre-IELTS): бүгінгі 100 сөз жоқ болса — жасаймыз
     const groupName = groups.find((g) => g.id === me.group_id)?.name

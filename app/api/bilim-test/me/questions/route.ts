@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { currentStudent } from '@/lib/bilimTestAuth'
 import { getExamSubject } from '@/lib/bilimTestStore'
-import { liveSubjects } from '@/lib/bilimTest'
+import { liveSubjects, subjectFor } from '@/lib/bilimTest'
 import { examVariant, personalQuestions } from '@/lib/bilimShuffle'
 
 export const dynamic = 'force-dynamic'
@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
     const subject = req.nextUrl.searchParams.get('subject') ?? ''
     const exam = await getExamSubject(req.nextUrl.searchParams.get('exam') ?? '', subject)
     const cfg = exam?.subjects.find((s) => s.id === subject)
-    if (!exam || !cfg || exam.group_id !== me.group_id || exam.practice || !liveSubjects(exam, Date.now(), 25 * 60_000).includes(subject)) {
+    if (!exam || !cfg || exam.group_id !== me.group_id || !subjectFor(cfg, me.full_name) || exam.practice || !liveSubjects(exam, Date.now(), 25 * 60_000).includes(subject)) {
       return NextResponse.json({ error: 'Сынақ табылмады' }, { status: 404 })
     }
     const qs = exam.questions[subject]
