@@ -1,6 +1,7 @@
 // Қолмен жазылған толық шешімдер (ИИ-ге тәуелсіз). Кілті — сұрақ мәтінінің тазартылған түрі.
 // Жаңа шешім қосу үшін: key(сұрақ мәтіні) → Solution. Сұрақ мәтіні базадағымен бірдей болуы керек.
 import { SOL_VERSION, type Solution } from '@/lib/solutions'
+import { STATIC_ROWS } from '@/lib/staticSolutionsData'
 
 export const normQ = (t: string) => t.toLowerCase().replace(/[\s.,;:!?«»"'()–—−-]+/g, '')
 
@@ -24,4 +25,57 @@ const LIST: [string, Solution][] = [
 ]
 
 const MAP = new Map(LIST)
-export const staticSolution = (text?: string): Solution | null => (text ? MAP.get(normQ(text)) ?? null : null)
+
+// ── Нұсқа деректері (НЗМ 1-күн): пән + № + дұрыс әріп + сұрақтағы цифрлар қолтаңбасы бойынша табылады ──
+const SUP: Record<string, string> = { '²': '2', '³': '3', '₁': '1', '₂': '2', '⁴': '4', '¹': '1', '⁰': '0' }
+const digitsOf = (t: string) => t.replace(/[²³₁₂⁴¹⁰]/g, (c) => SUP[c] ?? '').replace(/[^0-9]/g, '').split('').sort().join('')
+
+// Көпмүшелік (multiset) Dice коэффициенті — сұрақтағы цифрлар қаншалықты сәйкес
+export function digitDice(a: string, b: string): number {
+  if (!a && !b) return 1
+  if (!a || !b) return 0
+  const cnt: Record<string, number> = {}
+  for (const c of a) cnt[c] = (cnt[c] ?? 0) + 1
+  let common = 0
+  for (const c of b) if (cnt[c] > 0) { cnt[c]--; common++ }
+  return (2 * common) / (a.length + b.length)
+}
+
+const toSol = (r: (typeof STATIC_ROWS)[number]): Solution => ({
+  v: SOL_VERSION,
+  topic: r[4],
+  key: [],
+  steps: r[5].map(([line, say]) => ({ line, say })),
+  answer: r[6],
+  traps: {},
+  tip: r[7] || undefined,
+})
+
+const BY_KEY = new Map<string, (typeof STATIC_ROWS)[number][]>()
+for (const r of STATIC_ROWS) {
+  const k = `${r[0]}|${r[1]}|${r[2]}`
+  BY_KEY.set(k, [...(BY_KEY.get(k) ?? []), r])
+}
+
+export type StaticCtx = { subject?: string; n?: number; correct?: string; options?: string[] }
+
+/** Қолмен жазылған шешімді табады: алдымен мәтін бойынша, содан кейін нұсқа деректері бойынша (пән, №, дұрыс әріп, цифрлар). */
+export function staticSolution(text?: string, ctx?: StaticCtx): Solution | null {
+  if (text) {
+    const hit = MAP.get(normQ(text))
+    if (hit) return hit
+  }
+  if (!text || !ctx?.subject || !ctx.n || !ctx.correct) return null
+  const kind = ctx.subject === 'math' ? 'm' : ctx.subject === 'quant' ? 'q' : null
+  if (!kind) return null
+  const cands = BY_KEY.get(`${kind}|${ctx.n}|${ctx.correct.toUpperCase()}`)
+  if (!cands) return null
+  const sig = digitsOf(text + ' ' + (ctx.options ?? []).join(' '))
+  let best: (typeof STATIC_ROWS)[number] | null = null
+  let bestScore = 0
+  for (const r of cands) {
+    const sc = digitDice(sig, r[3])
+    if (sc > bestScore) { best = r; bestScore = sc }
+  }
+  return best && bestScore >= 0.85 ? toSol(best) : null
+}
