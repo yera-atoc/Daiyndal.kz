@@ -472,6 +472,7 @@ function Socrates({ examId, subjectId, n, q, kind, options, correct, mine, defau
   const [open, setOpen] = useState(false)
   const [sol, setSol] = useState<Solution | null>(null)
   const [basic, setBasic] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const [shown, setShown] = useState<Set<number>>(new Set())
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -481,9 +482,10 @@ function Socrates({ examId, subjectId, n, q, kind, options, correct, mine, defau
       .then((s) => alive && setSol(s))
       .catch(() => { if (alive) { setSol(basicSolution(kind, q)); setBasic(true) } })
     return () => { alive = false }
-  }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, attempt]) // eslint-disable-line react-hooks/exhaustive-deps
   const letters = 'ABCDE'.slice(0, options.length).split('')
   const wrong = mine && mine !== correct ? mine : ''
+  const direct = basic || kind === 'math' || kind === 'quant' // есептерде шешім бірден толық көрінеді
   const all = !!sol && shown.size >= sol.steps.length
   return (
     <div ref={ref} className="mt-3 overflow-hidden rounded-xl border border-indigo-100 bg-indigo-50/50">
@@ -500,20 +502,26 @@ function Socrates({ examId, subjectId, n, q, kind, options, correct, mine, defau
               <div className="h-4 w-2/3 animate-pulse rounded bg-indigo-100" />
             </div>
           )}
+          {sol && basic && (
+            <div className="rounded-lg bg-amber-50 p-2.5 text-sm text-amber-900 ring-1 ring-amber-100">
+              Бұл есептің жеке шешімі әлі жүктелмеді — төменде тақырыптың жалпы ережесі.
+              <button onClick={() => { solCache.delete(`${examId}|${subjectId}|${n}`); setBasic(false); setSol(null); setAttempt(attempt + 1) }} className="ml-2 font-bold underline">Қайта жүктеу</button>
+            </div>
+          )}
           {sol && sol.steps.map((st, i) => (
             <div key={i} className="rounded-lg bg-white p-2.5 ring-1 ring-indigo-100">
               <div className="flex gap-2 font-semibold"><span className="shrink-0 text-indigo-500">{i + 1}.</span><span>{renderInline(st.line)}</span></div>
-              {shown.has(i) || basic ? (
+              {shown.has(i) || direct ? (
                 <div className="mt-1.5 border-l-2 border-emerald-300 pl-2.5 text-slate-700">{renderInline(st.say)}</div>
               ) : (
                 <button onClick={() => setShown(new Set(shown).add(i))} className="mt-1.5 text-sm font-semibold text-indigo-600">Ойландым — жауабын көру</button>
               )}
             </div>
           ))}
-          {sol && !basic && !all && sol.steps.length > 1 && (
+          {sol && !direct && !all && sol.steps.length > 1 && (
             <button onClick={() => setShown(new Set(sol.steps.map((_, i) => i)))} className="text-xs font-semibold text-slate-500">Барлығын бірден ашу</button>
           )}
-          {sol && (all || basic) && (
+          {sol && (all || direct) && (
             <>
               {wrong && sol.traps[wrong] && (
                 <div className="rounded-lg bg-red-50 p-2.5 text-red-800 ring-1 ring-red-100"><b>Сен {wrong} таңдадың:</b> {renderMath(sol.traps[wrong])}</div>

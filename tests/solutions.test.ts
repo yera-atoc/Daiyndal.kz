@@ -21,6 +21,6 @@ test('нұсқасы белгіленеді (ескі видео пішімі қ
 test('промптта дұрыс жауап пен мәтін бар', () => {
   const p = solutionPrompt({ kind: 'kazakh', n: 3, ...q, passage: 'Мәтін осында' })
   expect(p).toContain('ДҰРЫС ЖАУАП: A')
-  expect(p).toContain('СОКРАТ')
+  expect(p).toContain('ҚАДАМ-ҚАДАМ')
   expect(p).toContain('Мәтін осында')
 })
