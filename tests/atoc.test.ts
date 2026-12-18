@@ -34,6 +34,8 @@ describe('atocCourse', () => {
     expect(atocCourse('eng4', '4 class - English')).toBe('g4')
     expect(atocCourse('nzm5', 'НЗМ дайындық 1-топ - 5 сынып')).toBe('g5')
     expect(atocCourse('eng9', 'English - 9 class')).toBe('pre')
+    expect(atocCourse('ubt1', '11 сынып ҰБТ-1 топ')).toBe('pre')
+    expect(atocCourse('ubt2', '11 сынып ҰБТ-2 топ')).toBe('pre')
     expect(atocCourse('nzm', 'НЗМ дайындық тобы - 6 сынып')).toBeNull()
     expect(atocCourse('new1', '3 сынып - English')).toBe('g3')
     expect(atocPath('g2')).toBe('/g2/')

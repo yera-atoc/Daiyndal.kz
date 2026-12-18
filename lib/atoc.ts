@@ -11,7 +11,7 @@ export const ATOC_COURSE_NAMES: Record<AtocCourse, string> = { g2: '2-сынып
 /** Белес тобы → AtoC курсы (белгілі топтар нақты, қалғаны атауы бойынша) */
 const BY_ID: Record<string, AtocCourse> = {
   a0g: 'g2', a1g3: 'g3', a1a2: 'g3', eng4: 'g4', eng4b: 'g4', g4t3: 'g4', gmvmoik92: 'g4',
-  eng5g3: 'g5', eng5e: 'g5', nzm5: 'g5', gmx4u1ulz: 'g5', preielts1: 'pre', preielts810: 'pre', eng9: 'pre',
+  eng5g3: 'g5', eng5e: 'g5', nzm5: 'g5', gmx4u1ulz: 'g5', preielts1: 'pre', preielts810: 'pre', eng9: 'pre', ubt1: 'pre', ubt2: 'pre',
 }
 export function atocCourse(groupId: string, name?: string | null): AtocCourse | null {
   if (BY_ID[groupId]) return BY_ID[groupId]
