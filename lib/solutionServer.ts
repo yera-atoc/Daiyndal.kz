@@ -3,6 +3,7 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin'
 import { askLLM, provider } from '@/lib/llm'
 import { logServerError } from '@/lib/serverLog'
 import { SOL_VERSION, parseSolution, solutionPrompt, type Solution } from '@/lib/solutions'
+import { staticSolution } from '@/lib/staticSolutions'
 import { prepKind } from '@/lib/prepTopics'
 import type { Exam } from '@/lib/bilimTest'
 
@@ -17,11 +18,13 @@ const withTimeout = <T,>(p: Promise<T>, ms: number) =>
 
 /** Кэште болса — соны, болмаса ИИ-мен жасап сақтайды. Сәтсіз болса — null (себебі журналға жазылады). */
 export async function makeSolution(exam: Exam, subject: string, n: number, timeoutMs = 45000): Promise<Solution | null> {
+  const qs = exam.questions?.[subject] ?? []
+  const q = qs[n - 1] ?? {}
+  const fixed = staticSolution(q.text) // қолмен жазылған шешім — ең алдымен
+  if (fixed) return fixed
   const hit = await cachedSolution(exam.id, subject, n)
   if (hit) return hit
   if (!provider()) return null
-  const qs = exam.questions?.[subject] ?? []
-  const q = qs[n - 1] ?? {}
   const correct = exam.answer_key[subject]?.[n - 1] ?? ''
   if (!q.text || !q.options?.length || !correct) return null
   const kind = prepKind(exam.id) ?? 'math'
