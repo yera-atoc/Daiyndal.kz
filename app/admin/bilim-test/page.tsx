@@ -313,6 +313,39 @@ function Admin() {
               {current === 'settings' && (
                 <Settings exam={exam} draft={draft} setDraft={setDraft} hasSubs={data.submissions.length > 0} onInstant={(e, note) => save(e, note)} busy={busy} />
               )}
+              {current === 'settings' && (
+                <div className="mt-6 rounded-2xl border bg-white p-4" style={{ borderColor: BRAND.line }}>
+                  <h3 className="font-bold">Басқа топқа көшіру</h3>
+                  <p className="mt-1 text-sm" style={{ color: BRAND.muted }}>«{exam.title}» сынағының пәндері, сұрақтары мен кілті таңдалған топқа көшіріледі. Нәтижелер көшірілмейді.</p>
+                  <select
+                    defaultValue=""
+                    disabled={busy}
+                    onChange={async (ev) => {
+                      const to = ev.target.value
+                      ev.target.value = ''
+                      const g = data.groups.find((x) => x.id === to)
+                      if (!g || !confirm(`«${exam.title}» сынағын «${g.name}» тобына көшіру керек пе?`)) return
+                      setBusy(true)
+                      try {
+                        const j = await post<{ id: string }>({ action: 'copy-exam', exam: exam.id, to_group: to })
+                        flash('Көшірілді')
+                        nav({ group: to, exam: j.id, view: 'settings' })
+                      } catch (err: any) {
+                        flash(err.message)
+                      } finally {
+                        setBusy(false)
+                      }
+                    }}
+                    className="mt-3 rounded-lg border px-3 py-2 text-sm"
+                    style={{ borderColor: BRAND.line }}
+                  >
+                    <option value="">Топты таңдаңыз…</option>
+                    {data.groups.filter((g) => g.id !== group.id).map((g) => (
+                      <option key={g.id} value={g.id}>{g.name}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
               {current === 'settings' && <WeeklyImport groupName={group.name} run={(p) => post({ group: group.id, ...p }).then(async (j: any) => { await refresh(); return j })} />}
               {current === 'settings' && <ExamImport draft={draft} setDraft={setDraft} flash={flash} subs={data.submissions.length} />}
               {current === 'settings' && data.submissions.length > 0 && (

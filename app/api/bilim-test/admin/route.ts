@@ -259,6 +259,18 @@ export async function POST(req: NextRequest) {
       await saveExam(exam)
       return NextResponse.json({ ok: true, id: exam.id })
     }
+    // Сынақты басқа топқа көшіру (сұрақтар, кілт, пәндер). Нәтижелер көшірілмейді, жарияланбаған болып қалады.
+    if (action === 'copy-exam') {
+      const src = await getExam(String(b.exam ?? ''))
+      const to = (await listGroups()).find((g) => g.id === String(b.to_group))
+      if (!src) return bad('Сынақ табылмады', 404)
+      if (!to) return bad('Топ табылмады', 404)
+      if (to.id === src.group_id) return bad('Бұл сынақ сол топта тұр')
+      const blank = newExam(to, src.month)
+      if (await getExam(blank.id)) return bad(`«${to.name}» тобында бұл айдың сынағы бар`, 409)
+      await saveExam({ ...src, id: blank.id, group_id: to.id, published: false })
+      return NextResponse.json({ ok: true, id: blank.id })
+    }
     if (action === 'save') {
       const existing = await getExam(String(b.exam?.id ?? ''))
       if (!existing) return bad('Сынақ табылмады', 404)
