@@ -439,11 +439,22 @@ function TopicHint({ kind, topic, open = false }: { kind: PrepKind; topic?: stri
 
 // Сократ түсіндірмесі: бір сұраққа бір рет сұраймыз (бет ашық тұрғанда есте сақталады)
 const solCache = new Map<string, Promise<Solution>>()
+// Қате сұрақтардың бәрі бірден ашылғанда сервер тұншықпауы үшін: бір мезгілде ең көбі 3 сұраныс
+let solActive = 0
+const solQueue: (() => void)[] = []
+const solRun = <T,>(fn: () => Promise<T>): Promise<T> =>
+  new Promise<T>((res, rej) => {
+    const go = () => {
+      solActive++
+      fn().then(res, rej).finally(() => { solActive--; solQueue.shift()?.() })
+    }
+    solActive < 3 ? go() : solQueue.push(go)
+  })
 function loadSolution(exam: string, subject: string, n: number): Promise<Solution> {
   const k = `${exam}|${subject}|${n}`
   let p = solCache.get(k)
   if (!p) {
-    p = fetch(`/api/bilim-test/me/solution?exam=${encodeURIComponent(exam)}&subject=${encodeURIComponent(subject)}&n=${n}`, { cache: 'no-store' }).then(async (r) => {
+    p = solRun(() => fetch(`/api/bilim-test/me/solution?exam=${encodeURIComponent(exam)}&subject=${encodeURIComponent(subject)}&n=${n}`, { cache: 'no-store' })).then(async (r) => {
       const j = await r.json().catch(() => ({}))
       if (!r.ok || !j.solution) throw new Error(j.error || 'Жүктелмеді')
       return j.solution as Solution
@@ -469,7 +480,7 @@ function basicSolution(kind: PrepKind | null, q: Question): Solution {
 // Сократ әдісімен түсіндірме: жетелеуші сұрақтар, жауабы басқанда ашылады (оқушы алдымен өзі ойлансын)
 function Socrates({ examId, subjectId, n, q, kind, options, correct, mine, defaultOpen }: { examId: string; subjectId: string; n: number; q: Question; kind: PrepKind; options: string[]; correct: string; mine: string; defaultOpen: boolean }) {
   // ИИ-ге сұрау тек оқушы «ашу» басқанда (бұрын көрінген бойда өзі сұрайтын — ИИ лимиті тез бітіп, көмекші тоқтап қалды)
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(defaultOpen) // қате/бос сұрақтың шешімі бірден ашық
   const [sol, setSol] = useState<Solution | null>(null)
   const [basic, setBasic] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -490,7 +501,7 @@ function Socrates({ examId, subjectId, n, q, kind, options, correct, mine, defau
   return (
     <div ref={ref} className="mt-3 overflow-hidden rounded-xl border border-indigo-100 bg-indigo-50/50">
       <button onClick={() => setOpen(!open)} className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-sm font-semibold text-indigo-800">
-        <span>🤔 Ойланып көр · {defaultOpen ? 'қатені талдау' : 'талдау'}</span>
+        <span>{defaultOpen ? '📝 Толық шешу жолы' : '🤔 Ойланып көр · талдау'}</span>
         <span className="rounded-lg bg-white px-2 py-0.5 text-xs text-indigo-600 ring-1 ring-indigo-100">{open ? 'жасыру' : 'ашу'}</span>
       </button>
       {open && (
