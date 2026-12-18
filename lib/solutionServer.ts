@@ -20,7 +20,7 @@ const withTimeout = <T,>(p: Promise<T>, ms: number) =>
 export async function makeSolution(exam: Exam, subject: string, n: number, timeoutMs = 45000): Promise<Solution | null> {
   const qs = exam.questions?.[subject] ?? []
   const q = qs[n - 1] ?? {}
-  const fixed = staticSolution(q.text) // қолмен жазылған шешім — ең алдымен
+  const fixed = staticSolution(q.text, { subject, n, correct: exam.answer_key?.[subject]?.[n - 1], options: q.options }) // қолмен жазылған шешім — ең алдымен
   if (fixed) return fixed
   const hit = await cachedSolution(exam.id, subject, n)
   if (hit) return hit
