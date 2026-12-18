@@ -30,6 +30,16 @@ const MAP = new Map(LIST)
 const SUP: Record<string, string> = { '²': '2', '³': '3', '₁': '1', '₂': '2', '⁴': '4', '¹': '1', '⁰': '0' }
 const digitsOf = (t: string) => t.replace(/[²³₁₂⁴¹⁰]/g, (c) => SUP[c] ?? '').replace(/[^0-9]/g, '').split('').sort().join('')
 
+const lettersOf = (t: string) =>
+  t
+    .toLowerCase()
+    .replace(/қатары/g, '')
+    .replace(/(?<![a-zа-яәіңғүұқөһ])[a-d](?![a-zа-яәіңғүұқөһ])/g, '')
+    .replace(/[^a-zа-яәіңғүұқөһ]/g, '')
+    .split('')
+    .sort()
+    .join('')
+
 // Көпмүшелік (multiset) Dice коэффициенті — сұрақтағы цифрлар қаншалықты сәйкес
 export function digitDice(a: string, b: string): number {
   if (!a && !b) return 1
@@ -70,12 +80,17 @@ export function staticSolution(text?: string, ctx?: StaticCtx): Solution | null 
   if (!kind) return null
   const cands = BY_KEY.get(`${kind}|${ctx.n}|${ctx.correct.toUpperCase()}`)
   if (!cands) return null
-  const sig = digitsOf(text + ' ' + (ctx.options ?? []).join(' '))
+  const all = text + ' ' + (ctx.options ?? []).join(' ')
+  const sig = digitsOf(all)
+  const lt = lettersOf(all)
   let best: (typeof STATIC_ROWS)[number] | null = null
   let bestScore = 0
   for (const r of cands) {
-    const sc = digitDice(sig, r[3])
+    const d = digitDice(sig, r[3])
+    const l = digitDice(lt, r[8])
+    if (d < 0.85 || l < 0.55) continue
+    const sc = d + l
     if (sc > bestScore) { best = r; bestScore = sc }
   }
-  return best && bestScore >= 0.85 ? toSol(best) : null
+  return best ? toSol(best) : null
 }
