@@ -33,3 +33,14 @@ describe('staticSolution', () => {
     expect(digitDice('123', '456')).toBe(0)
   })
 })
+
+describe('қолтаңба бірегейлігі', () => {
+  it('бір пән/№/әріптегі әртүрлі есептердің қолтаңбасы бірдей емес', () => {
+    const by: Record<string, typeof STATIC_ROWS> = {}
+    for (const r of STATIC_ROWS) (by[`${r[0]}|${r[1]}|${r[2]}`] ??= []).push(r)
+    for (const rows of Object.values(by)) for (let i = 0; i < rows.length; i++) for (let j = i + 1; j < rows.length; j++) {
+      if (rows[i][6] === rows[j][6] && rows[i][5][0][1] === rows[j][5][0][1]) continue
+      expect(rows[i][3] + '/' + rows[i][8]).not.toBe(rows[j][3] + '/' + rows[j][8])
+    }
+  })
+})
