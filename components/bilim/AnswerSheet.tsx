@@ -7,7 +7,7 @@ import { useProctor } from '@/components/useProctor'
 import QuestionText from '@/components/bilim/QuestionText'
 import { renderMath } from '@/components/bilim/MathText'
 
-export type SheetSubject = { id: string; name: string; questions: number; options: number; minutes?: number; penalty?: number; per?: number; multiFrom?: number }
+export type SheetSubject = { id: string; name: string; questions: number; options: number; minutes?: number; penalty?: number; per?: number; multiFrom?: number; instant?: boolean }
 
 const draftKey = (exam: string, student: string, subject: string) => `bt_draft:${exam}:${student}:${subject}`
 
@@ -147,8 +147,29 @@ export default function AnswerSheet({
   const filled = answers.filter(Boolean).length
   const blanks = useMemo(() => answers.map((a, i) => (a ? 0 : i + 1)).filter(Boolean), [answers])
 
+  // Бірден тексеру режимі: басқан жауап құлыпталады, сервер дұрыс әріпті айтады
+  const ckey = key + ':c'
+  const [checked, setChecked] = useState<string[]>(() => load<string[]>(ckey, []))
+  useEffect(() => store(ckey, checked), [ckey, checked])
+  const instantCls = (i: number, a: string, l: string): string | undefined => {
+    if (!subject.instant || !a || !checked[i]) return undefined
+    if (checked[i] === l) return 'border-emerald-500 bg-emerald-50'
+    if (a === l) return 'border-red-500 bg-red-50'
+    return 'border-slate-200 opacity-60'
+  }
   const pick = (i: number, l: string) => {
     if (timeUp) return
+    if (subject.instant) {
+      if (answers[i]) return
+      setAnswers((prev) => prev.map((a, j) => (j === i ? l : a)))
+      fetch(`/api/bilim-test/me/check?exam=${encodeURIComponent(examId)}&subject=${encodeURIComponent(subject.id)}&n=${i}`, { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => j?.right && setChecked((prev) => { const c = [...prev]; c[i] = j.right; return c }))
+        .catch(() => {})
+      active.current = i
+      pr.mark(i)
+      return
+    }
     active.current = i
     pr.mark(i)
     setAnswers((prev) =>
@@ -259,10 +280,12 @@ export default function AnswerSheet({
                       key={l}
                       onClick={() => pick(i, l)}
                       aria-label={`${i + 1}-сұрақ, ${l}`}
-                      className={`flex items-center gap-3 rounded-xl border-2 px-3 py-2.5 text-left transition ${isOn(a, l) ? 'border-blue-600 bg-blue-50' : 'border-slate-200 active:border-blue-300'}`}
+                      className={`flex items-center gap-3 rounded-xl border-2 px-3 py-2.5 text-left transition ${instantCls(i, a, l) ?? (isOn(a, l) ? 'border-blue-600 bg-blue-50' : 'border-slate-200 active:border-blue-300')}`}
                     >
                       <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-bold ${isOn(a, l) ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}`}>{l}</span>
                       <span className="text-[15px]">{renderMath(q?.options?.[k] ?? '')}</span>
+                      {subject.instant && checked[i] === l && a && <span className="ml-auto text-lg text-emerald-600">✓</span>}
+                      {subject.instant && checked[i] && a === l && checked[i] !== l && <span className="ml-auto text-lg text-red-600">✗</span>}
                     </button>
                   ))}
                 </div>
