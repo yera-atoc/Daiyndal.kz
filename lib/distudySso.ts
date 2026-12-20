@@ -5,7 +5,7 @@
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export function distudyUrl(): string {
-  return (process.env.DISTUDY_URL || 'https://distudy.vercel.app').replace(/\/$/, '')
+  return (process.env.DISTUDY_URL || 'https://distudy-c5w5.vercel.app').replace(/\/$/, '')
 }
 
 async function hmacHex(secret: string, message: string): Promise<string> {

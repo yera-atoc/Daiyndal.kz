@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
         kind = 'bt'; id = String(bt.id); name = bt.full_name ?? ''
         // НЗМ дайындық тобындағы оқушыларға 6-сынып «Жаратылыстану» пакеті (nat) өздігінен ашылады
         const g = (await listGroups().catch(() => [])).find((x) => x.id === bt.group_id)
-        if (g && (isNishGroup(g.id, g.name) || (g.subjects ?? []).some((s: any) => /жаратылыстану|science/i.test(typeof s === 'string' ? s : (s?.name ?? s?.id ?? ''))))) ent = ['nat']
+        if (g && (isNishGroup(g.id, g.name) || (g.subjects ?? []).some((s: any) => /жаратылыстану|science/i.test(typeof s === 'string' ? s : (s?.name ?? s?.id ?? ''))))) ent = ['nat', 'bio', 'onat', 'obio']
       }
     }
     if (!id) {
