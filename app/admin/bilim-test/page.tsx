@@ -28,6 +28,7 @@ import { ExamCountdown, SeasonMatrix } from '@/components/bilim/Season'
 import { seasonFor } from '@/lib/bilimSeason'
 import { GrantTable } from '@/components/bilim/Grant'
 import VocabResults from '@/components/bilim/admin/Vocab'
+import EnglishResults from '@/components/bilim/admin/EnglishResults'
 import StaffPlanner from '@/components/planner/StaffPlanner'
 import { grantGroup } from '@/lib/nisGrant'
 import { ExamPicker, GroupPicker, Sheet } from '@/components/bilim/admin/Pickers'
@@ -38,7 +39,7 @@ import { PREP_KINDS, prepKind } from '@/lib/prepTopics'
 import { ChevronDown, FileText } from 'lucide-react'
 import WeekSummary from '@/components/bilim/admin/WeekSummary'
 
-type View = 'overview' | 'rating' | 'vocab' | 'plans' | 'prep' | 'f67' | 'results' | 'key' | 'questions' | 'settings' | 'students' | 'groups'
+type View = 'overview' | 'rating' | 'english' | 'vocab' | 'plans' | 'prep' | 'f67' | 'results' | 'key' | 'questions' | 'settings' | 'students' | 'groups'
 
 // Телефонда төменгі жолақтағы негізгі 4 бөлім; қалғаны «Тағы» ішінде
 const MOBILE_MAIN: View[] = ['overview', 'results', 'rating', 'students']
@@ -46,6 +47,7 @@ const MOBILE_MAIN: View[] = ['overview', 'results', 'rating', 'students']
 const NAV: { id: View; label: string; icon: typeof LayoutDashboard; needsExam?: boolean }[] = [
   { id: 'overview', label: 'Шолу', icon: LayoutDashboard, needsExam: true },
   { id: 'rating', label: 'Рейтинг', icon: Trophy },
+  { id: 'english', label: 'Ағылшын тілі', icon: BookOpenCheck },
   { id: 'vocab', label: 'Күнделікті сөздік', icon: BookOpenCheck },
   { id: 'prep', label: 'Дайындық нұсқалары', icon: GraduationCap },
   { id: 'plans', label: 'Апталық жоспарлар', icon: ListChecks },
@@ -296,13 +298,14 @@ function Admin() {
           )}
           {group && current === 'prep' && <PrepResults group={group.id} onOpenExam={(id) => nav({ exam: id, view: 'results' })} />}
           {group && current === 'prep' && isNishG(group.id, group.name) && <NisEnglishResults group={group.id} />}
+          {current === 'english' && (group ? <EnglishResults group={group.id} /> : <p className="text-sm text-slate-500">Жоғарыдан топ таңдаңыз.</p>)}
           {current === 'vocab' && <VocabResults groupId={group?.id} onGroup={(id) => nav({ group: id, view: 'vocab' })} />}
 
-          {group && !exam && current !== 'students' && current !== 'groups' && current !== 'rating' && current !== 'vocab' && current !== 'plans' && current !== 'f67' && current !== 'prep' && (
+          {group && !exam && current !== 'students' && current !== 'groups' && current !== 'rating' && current !== 'english' && current !== 'vocab' && current !== 'plans' && current !== 'f67' && current !== 'prep' && (
             <Empty text="Бұл топта әзірге сынақ жоқ. Жоғарыдан айды таңдап, «Ай ашу» басыңыз." />
           )}
 
-          {group && exam && draft && rk && current !== 'vocab' && current !== 'plans' && current !== 'f67' && current !== 'prep' && (
+          {group && exam && draft && rk && current !== 'english' && current !== 'vocab' && current !== 'plans' && current !== 'f67' && current !== 'prep' && (
             <>
               {current === 'overview' && seasonFor(group.id, group.name) && <div className="mb-5"><ExamCountdown cfg={seasonFor(group.id, group.name)!} compact /></div>}
               {current === 'overview' && <WeekSummary group={group.id} />}
