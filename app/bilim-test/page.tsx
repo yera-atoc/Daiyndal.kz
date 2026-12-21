@@ -43,6 +43,7 @@ import FullAnalysis from '@/components/bilim/FullAnalysis'
 import MistakeDrill, { mistakeCount } from '@/components/bilim/MistakeDrill'
 import { DailyCard, DailyRunner, useDaily } from '@/components/bilim/Daily'
 import { LevelBanner, LevelUpTab, invalidateLevelUp } from '@/components/bilim/LevelUp'
+import ChampionPath from '@/components/bilim/ChampionPath'
 import { isNishGroup } from '@/lib/levelUp'
 import { ATOC_COURSE_NAMES, ATOC_GO, atocCourse, type AtocCourse } from '@/lib/atoc'
 import { coachAllowed } from '@/lib/coach'
@@ -370,6 +371,9 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
           <div className="mb-5">
             <ExamCountdown cfg={seasonFor(me.group.id, me.group.name)!} compact />
           </div>
+        )}
+        {!sheet && !drill && !daily && !detail && !gate && tab === 'tests' && me.season && seasonFor(me.group.id, me.group.name) && (
+          <ChampionPath season={me.season} cfg={seasonFor(me.group.id, me.group.name)!} results={me.results} nish={nish} />
         )}
         {!sheet && !drill && !daily && !detail && tab === 'tests' && (
           <div className="mb-5">
