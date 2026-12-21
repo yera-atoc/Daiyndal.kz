@@ -85,9 +85,11 @@ export function rankOf(total: number) {
 }
 
 /** Мақсат: әлі жетпеген ең жақын НЗМ гранты шегі (ең төменнен бастап), бәрі жетсе — ең жоғарғысы */
-export function targetOf(total: number) {
+export function targetOf(total: number, goal?: number) {
   const schools = [...NIS_GRANT_2026].sort((a, b) => a.min - b.min)
-  const s = schools.find((x) => x.min > total) ?? schools[schools.length - 1]
+  // goal — мұғалім белгілеген мектеп (NIS_GRANT_2026 тізіміндегі реттік нөмір, 1-ден)
+  const chosen = goal ? NIS_GRANT_2026[goal - 1] : undefined
+  const s = chosen ?? schools.find((x) => x.min > total) ?? schools[schools.length - 1]
   return { name: s.name, min: s.min, gap: Math.max(0, s.min - total) }
 }
 
@@ -199,7 +201,7 @@ export function buildLevelUp(input: LevelUpInput): LevelUp | null {
     xpBar: { total: input.xp?.total ?? 0, into: lv.into, need: lv.need, today: input.xp?.today ?? 0 },
     hasExam: subjects.length > 0,
     rank: rankOf(total),
-    target: targetOf(total),
+    target: targetOf(total, input.points?.goal),
     efficiency,
     effDelta,
     totalDelta,

@@ -19,3 +19,14 @@ describe('Чемпион жолы', () => {
     expect(steps[2]).toMatchObject({ kind: 'week', name: 'Апталық тест №1 · 20.11' })
   })
 })
+
+import { targetOf } from '@/lib/levelUp'
+import { NIS_GRANT_2026 } from '@/lib/nisGrant'
+describe('мақсат мектебі', () => {
+  it('мұғалім белгілеген мектеп (goal) ең жақын шектің орнына', () => {
+    const i = NIS_GRANT_2026.findIndex((s) => s.name === 'Қостанай') + 1
+    expect(i).toBe(20)
+    expect(targetOf(560, i)).toEqual({ name: 'Қостанай', min: 897, gap: 337 })
+    expect(targetOf(560).name).not.toBe('')
+  })
+})
