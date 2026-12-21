@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { currentStudent } from '@/lib/bilimTestAuth'
 import { listExams, listGroups, listStudents } from '@/lib/bilimTestStore'
 import { examDaily, pickExam } from '@/lib/examDaily'
+import { nzmBankDaily } from '@/lib/nzmBank'
 import { formulaQuiz } from '@/lib/formulaQuiz'
 import { shortName } from '@/lib/bilimTest'
 import { TRACK_NAMES, dailyTrack, dayKey, pickIndices, streak, type DailyTrack } from '@/lib/daily'
@@ -19,9 +20,12 @@ async function todays(track: DailyTrack, day: string, groupId: string, groupName
   if (track === 'nzm') {
     const formulas: PoolRow[] = formulaQuiz(day).map((q) => ({ ...q, section: 'Математика формулалары' }))
     if (!isNish(groupId, groupName)) return formulas
-    // НИШ: + Білім тексеру сынағының (қазан) сұрақтарынан әр пәннен 5-тен
+    // НИШ: + Білім тексеру сынағының (қазан) сұрақтарынан әр пәннен 5-тен.
+    // Қазақ, орыс, ағылшын тілдері үшін күндік қор бар: сынақтан тек қалған пәндер алынады.
+    const bank = nzmBankDaily(day)
     const exam = pickExam(await listExams(groupId, 'none', true))
-    return exam ? [...formulas, ...examDaily(exam, day)] : formulas
+    const fromExam = exam ? examDaily(exam, day).filter((q) => !bank.length || !/^(english|kazakh|russian)/.test(String(q.id))) : []
+    return [...formulas, ...fromExam, ...bank]
   }
   const { data, error } = await supabaseAdmin
     .from('bt_daily_pool')
