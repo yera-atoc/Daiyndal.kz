@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { NIS_GRANT_2026 } from '@/lib/nisGrant'
 import { currentStudent } from '@/lib/bilimTestAuth'
 import { listGroups } from '@/lib/bilimTestStore'
 import { isNishGroup, levelEvent } from '@/lib/levelUp'
@@ -43,6 +44,18 @@ export async function POST(req: NextRequest) {
     const state = await loadState(me.id)
     if (!state) return NextResponse.json({ error: 'Деңгей кестесі әлі жоқ: Supabase-те 20261104_03_levelup.sql іске қосу керек' }, { status: 503 })
     const body = await req.json().catch(() => null)
+    // 'goal' — оқушы мақсат мектебін өзі таңдайды (0 — автоматты: ең жақын грант шегі)
+    if (body?.action === 'goal') {
+      const goal = Number(body?.goal)
+      if (!Number.isInteger(goal) || goal < 0 || goal > NIS_GRANT_2026.length) return NextResponse.json({ error: 'Мектеп қате' }, { status: 400 })
+      const pts = { ...(state.points ?? {}) }
+      if (goal) pts.goal = goal
+      else delete pts.goal
+      const st: State = { ...state, points: pts }
+      await saveState(me.id, st)
+      const out = await computeLevelUp(me, st)
+      return NextResponse.json({ name: me.full_name, ...out, event: null, stored: true })
+    }
     const { data } = await computeLevelUp(me, state)
     if (!data) return NextResponse.json({ error: 'Нәтиже әлі жоқ' }, { status: 400 })
     const next: State = { ...state, points: { ...(state.points ?? {}) } }
@@ -55,7 +68,7 @@ export async function POST(req: NextRequest) {
       if (data.points.free <= 0) return NextResponse.json({ error: 'Бос ұпай жоқ. Келесі деңгейде тағы беріледі' }, { status: 400 })
       next.points[sub] = (next.points[sub] ?? 0) + 1
     } else if (body?.action === 'reset') {
-      next.points = {}
+      next.points = state.points?.goal ? { goal: state.points.goal } : {}
     } else return NextResponse.json({ error: 'Белгісіз әрекет' }, { status: 400 })
     await saveState(me.id, next)
     const out = await computeLevelUp(me, next)

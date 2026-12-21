@@ -106,7 +106,7 @@ describe('system: points, penalty, focus, titles, events', () => {
       xp: { total: 8500, today: 0 }, // Lv 26 → 25 ұпай
     })!
     expect(d.total).toBe(1250)
-    expect(d.points).toEqual({ total: 25, free: 21, spent: { russian: 3, math: 1 }, focus: 'russian' })
+    expect(d.points).toEqual({ total: 25, free: 21, spent: { russian: 3, math: 1 }, focus: 'russian', goal: 0 })
     expect(d.penalty).toBe(true)
     expect(d.quests[0]).toMatchObject({ id: 'penalty', done: true })
     expect(d.quests.find((q) => q.id === 'focus')).toMatchObject({ done: true, xp: 40 })

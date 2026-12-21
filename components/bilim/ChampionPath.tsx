@@ -5,7 +5,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { countdown, type SeasonConfig, type SeasonView } from '@/lib/bilimSeason'
 import { isWeeklyId, dayLabel } from '@/lib/weeklyTest'
-import { loadLevelUp } from '@/components/bilim/LevelUp'
+import { loadLevelUp, invalidateLevelUp } from '@/components/bilim/LevelUp'
+import { NIS_GRANT_2026 } from '@/lib/nisGrant'
 
 type WeeklyResult = { examId: string; title: string; score: number | null; max: number; place: number | null; of: number }
 type Growth = { id: string; name: string; topic: string | null; gain: number }
@@ -14,6 +15,7 @@ type LU = {
   total: number
   max: number
   target: { name: string; min: number; gap: number }
+  points?: { goal?: number }
   growth: Growth[]
   skills: Skill[]
   subjects: { id: string; name: string; score: number; max: number; pct: number; delta: number | null }[]
@@ -64,6 +66,23 @@ export default function ChampionPath({ season, cfg, results, nish }: { season: S
       .then((r) => setLu((r.data as unknown as LU) ?? null))
       .catch(() => setLu(null))
   }, [nish])
+  const [goal, setGoal] = useState<number>(0)
+  const [saving, setSaving] = useState(false)
+  useEffect(() => setGoal(lu?.points?.goal ?? 0), [lu?.points?.goal])
+  const pickGoal = async (g: number) => {
+    setSaving(true)
+    try {
+      const r = await fetch('/api/bilim-test/levelup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'goal', goal: g }) })
+      const j = await r.json()
+      if (r.ok && j.data) {
+        invalidateLevelUp()
+        setLu(j.data as LU)
+      }
+    } finally {
+      setSaving(false)
+    }
+  }
+  const auto = !goal
   const days = countdown(new Date(), new Date(cfg.examDate)).totalDays
   const done = steps.filter((s) => s.kind === 'month' && s.state === 'done').length
   const months = steps.filter((s) => s.kind === 'month').length
@@ -152,7 +171,22 @@ export default function ChampionPath({ season, cfg, results, nish }: { season: S
           <div className="text-xs text-slate-500">{cfg.examLabel}</div>
           {lu?.target && (
             <div className="mt-1 text-sm">
-              Мақсат: <b>{lu.target.name}</b> — {lu.target.min} балл.{' '}
+              Мақсат:{' '}
+              <select
+                aria-label="Мақсат мектебі"
+                value={goal}
+                disabled={saving}
+                onChange={(e) => pickGoal(Number(e.target.value))}
+                className="rounded-md border border-amber-300 bg-white px-1.5 py-0.5 text-sm font-bold"
+              >
+                <option value={0}>{auto && lu.target ? `${lu.target.name} (автоматты)` : 'Автоматты — ең жақын шек'}</option>
+                {NIS_GRANT_2026.map((x, i) => ({ ...x, i: i + 1 }))
+                  .sort((a, b) => b.min - a.min)
+                  .map((x) => (
+                    <option key={x.i} value={x.i}>{x.name} — {x.min}</option>
+                  ))}
+              </select>{' '}
+              — {lu.target.min} балл.{' '}
               {lu.target.gap > 0 ? (
                 <>Қазір <b>{lu.total}</b>, жетпейтіні: <b className="text-red-600">{lu.target.gap}</b> балл.</>
               ) : (

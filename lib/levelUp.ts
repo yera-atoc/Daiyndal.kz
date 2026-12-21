@@ -62,7 +62,7 @@ export type LevelUp = {
   xp: { got: number; of: number }
   streak: number
   tip: { subject: string; subjectName: string; text: string }
-  points: { total: number; free: number; spent: Record<string, number>; focus: string | null }
+  points: { total: number; free: number; spent: Record<string, number>; focus: string | null; goal: number }
   penalty: boolean
   titles: Title[]
 }
@@ -213,7 +213,7 @@ export function buildLevelUp(input: LevelUpInput): LevelUp | null {
     xp,
     streak: input.streak,
     tip,
-    points: { total: ptsTotal, free: Math.max(0, ptsTotal - used), spent, focus },
+    points: { total: ptsTotal, free: Math.max(0, ptsTotal - used), spent, focus, goal: input.points?.goal ?? 0 },
     penalty,
     titles: titlesFor({ subjects, streak: input.streak, totalDelta, total, accuracy }),
   }
