@@ -77,7 +77,20 @@ export default function AnswerSheet({
   useEffect(() => {
     fetch(`/api/bilim-test/me/timer?exam=${encodeURIComponent(examId)}&subject=${encodeURIComponent(subject.id)}`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : { timer: null }))
-      .then((j) => j.timer && setEndAt(Date.now() + j.timer.left * 1000))
+      .then((j) => {
+        if (!j.timer) return
+        // Мұғалім тестті қайта ашса (таймер жаңадан басталды) — осы құрылғыдағы ескі жауаптарды тазалаймыз
+        const skey = key + ':s'
+        const at = j.timer.at ? String(j.timer.at) : ''
+        const prev = load<string>(skey, '')
+        if (at && prev && prev !== at) {
+          setAnswers(Array.from({ length: subject.questions }, () => ''))
+          setChecked([])
+          times.current = times.current.map(() => 0)
+        }
+        if (at) store(skey, at)
+        setEndAt(Date.now() + j.timer.left * 1000)
+      })
       .catch(() => {})
   }, [examId, subject.id])
   useEffect(() => {

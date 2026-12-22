@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
   const started = await timerStart(exam.id, me.full_name, subject).catch(() => null)
   if (!started) return NextResponse.json({ timer: null }, { headers: { 'Cache-Control': 'no-store' } })
   const left = Math.max(0, Math.round((new Date(started).getTime() + cfg.minutes * 60000 - Date.now()) / 1000))
-  return NextResponse.json({ timer: { minutes: cfg.minutes, left } }, { headers: { 'Cache-Control': 'no-store' } })
+  return NextResponse.json({ timer: { minutes: cfg.minutes, left, at: started } }, { headers: { 'Cache-Control': 'no-store' } })
 }
 
 // Жауаптардың серверлік көшірмесі: оқушы бетті жауып кетсе, уақыт біткенде осы жауаптар тапсырылады
