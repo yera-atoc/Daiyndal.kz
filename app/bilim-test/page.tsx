@@ -31,6 +31,7 @@ import {
 import type { StudentResult } from '@/lib/bilimTestResults'
 import ProgressChart, { type ChartPoint } from '@/components/bilim/ProgressChart'
 import QuoteCard from '@/components/bilim/QuoteCard'
+import FestiveBanner, { Garland, Snowfall } from '@/components/bilim/Festive'
 import { buildForecast } from '@/lib/bilimTestForecast'
 import { UbtTrend } from '@/components/ielts/UbtGrowth'
 import { monthName } from '@/lib/bilimTest'
@@ -321,6 +322,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
   return (
     <>
       <Watermark name={me.student.name} />
+      <Snowfall />
       {popup && (
         <div className="fixed inset-0 z-[100] grid place-items-center bg-slate-900/60 p-6">
           <div className="w-full max-w-xs rounded-3xl bg-white p-6 text-center shadow-2xl">
@@ -374,9 +376,11 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
             ))}
           </nav>
         )}
+        <Garland />
       </header>
 
       <main className="mx-auto max-w-3xl px-4 pb-32 pt-5">
+        {!sheet && !drill && !daily && !detail && !gate && tab === 'tests' && <FestiveBanner name={me.student.name} />}
         {!sheet && !drill && !daily && !detail && !gate && tab === 'tests' && nish && (
           <div className="mb-4">
             <LevelBanner onOpen={() => { setTab('level'); window.scrollTo({ top: 0 }) }} />
