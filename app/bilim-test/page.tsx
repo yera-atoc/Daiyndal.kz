@@ -79,7 +79,7 @@ type Summary = {
   standalone?: boolean
   month?: string
   rows?: { id: string; name: string; short: string; score: number | null; max: number }[]
-  table?: { place: number; name: string; me: boolean; scores: Record<string, number>; total: number }[]
+  table?: { place: number; name: string; me: boolean; scores: Record<string, number>; total: number; tag?: string }[]
 }
 type Practice = {
   id: string
@@ -1428,9 +1428,11 @@ function MonthRating({ list }: { list: Summary[] }) {
   const leg = list.find((r) => r.examId === examId && r.legacy)
   const { data: live, err } = useResult(leg ? null : examId)
   // Сайтқа дейінгі ай: кесте кабинет деректерінде дайын
-  const data = leg
+  const data0 = leg
     ? { exam: { subjects: (leg.rows ?? []).map((x) => ({ id: x.id, short: x.short })) }, table: leg.table ?? [] }
     : live
+  // Жеке пәндері бар ай (мыс. A1 және A2 тест): барлық бағанды көрсетеміз, атының қасында — тест деңгейі
+  const data = data0 && (data0 as any).allSubjects ? { ...data0, exam: { ...data0.exam, subjects: (data0 as any).allSubjects as { id: string; short: string }[] } } : data0
   if (!list.length) return <Empty title="Рейтинг әлі жоқ" text="Мұғалім нәтижені жариялағанда осында шығады." />
   return (
     <>
@@ -1457,7 +1459,7 @@ function MonthRating({ list }: { list: Summary[] }) {
               {data.table.map((r, i) => (
                 <tr key={i} className={`border-b border-slate-100 last:border-0 ${r.me ? 'bg-blue-50 font-semibold' : ''}`}>
                   <td className="px-3 py-2 tabular-nums text-slate-500">{r.place}</td>
-                  <td className="whitespace-nowrap px-3 py-2">{r.name}{r.me && <span className="ml-1.5 rounded bg-blue-600 px-1.5 text-xs text-white">сен</span>}</td>
+                  <td className="whitespace-nowrap px-3 py-2">{r.name}{(r as any).tag && <span className="ml-1.5 rounded bg-amber-100 px-1.5 text-xs font-bold text-amber-800">{(r as any).tag} тест</span>}{r.me && <span className="ml-1.5 rounded bg-blue-600 px-1.5 text-xs text-white">сен</span>}</td>
                   {data.exam.subjects.map((s) => <td key={s.id} className="px-2 py-2 text-right tabular-nums">{r.scores[s.id] ?? '—'}</td>)}
                   <td className="px-3 py-2 text-right font-bold tabular-nums">{r.total}</td>
                 </tr>

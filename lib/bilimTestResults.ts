@@ -2,6 +2,7 @@
 import {
   examMax,
   gradeSubject,
+  subjectFor,
   ranking,
   rowTotal,
   shortName,
@@ -14,7 +15,22 @@ import type { HistPoint } from './bilimTestForecast'
 import { personalizeFor } from './bilimShuffle'
 import { computeAwards } from './bilimAwards'
 
-export type RankRow = { place: number | null; name: string; me: boolean; scores: ScoreRow; total: number | null }
+/** Сынақтың тек осы оқушыға арналған пәндері (only бойынша); ондай бөлу жоқ болса — сынақ өзгеріссіз */
+export function forStudent(exam: Exam, student: string | undefined): Exam {
+  if (!student || !exam.subjects.some((s) => s.only?.length)) return exam
+  const subjects = exam.subjects.filter((s) => subjectFor(s, student))
+  return subjects.length && subjects.length < exam.subjects.length ? { ...exam, subjects } : exam
+}
+
+export type RankRow = { place: number | null; name: string; me: boolean; scores: ScoreRow; total: number | null; tag?: string }
+
+/** Жеке пәндері бар сынақта оқушы қай деңгейдегі тест тапсырды (мыс. «A1»): рейтингте атының қасында көрсетіледі */
+function testTag(exam: Exam, student: string): string | undefined {
+  if (!exam.subjects.some((s) => s.only?.length)) return undefined
+  const mine = exam.subjects.filter((s) => s.only?.length && s.only.includes(student))
+  if (!mine.length) return undefined
+  return mine.map((s) => s.short.match(/\b([ABC][12](?:[–-][ABC][12])?)\b/)?.[1] ?? s.short).join(' · ')
+}
 
 export type StudentResult = {
   exam: Exam
@@ -25,6 +41,8 @@ export type StudentResult = {
   rank: { place: number; of: number } | null
   table: RankRow[]
   history: HistPoint[]
+  /** Жеке пәндері бар сынақ: рейтинг кестесінің бағандары (барлық пән) */
+  allSubjects?: { id: string; short: string }[]
 }
 
 export async function studentResult(exam: Exam, student: string, opts: { fullNames: boolean }): Promise<StudentResult> {
@@ -45,11 +63,12 @@ export async function studentResult(exam: Exam, student: string, opts: { fullNam
       me: s.full_name === student,
       scores: rk.scores[s.full_name] ?? {},
       total: rowTotal(rk.scores[s.full_name]),
+      ...(testTag(exam, s.full_name) ? { tag: testTag(exam, s.full_name) } : {}),
     }))
     .filter((r) => r.total !== null)
     .sort((a, b) => (a.place ?? 999) - (b.place ?? 999))
   // Жеке нұсқа: оқушы өз парағындағы нөмірлер мен әріптерді көреді (балл, орын өзгермейді)
-  const mine = personalizeFor(exam, subs.filter((s) => s.student_name === student), student)
+  const mine = personalizeFor(forStudent(exam, student), subs.filter((s) => s.student_name === student), student)
   return {
     exam: mine.exam,
     groupName: groups.find((g) => g.id === exam.group_id)?.name ?? '',
@@ -59,11 +78,14 @@ export async function studentResult(exam: Exam, student: string, opts: { fullNam
     rank: rk.place[student] ? { place: rk.place[student], of: rk.of } : null,
     table,
     history: hist[student] ?? [],
+    ...(exam.subjects.some((s) => s.only?.length) ? { allSubjects: exam.subjects.map((s) => ({ id: s.id, short: s.short })) } : {}),
   }
 }
 
 // «Нәтижелерім» тізіміндегі қысқаша карточка
-export function resultSummary(exam: Exam, mine: Submission[], place: number | null, of: number) {
+export function resultSummary(exam0: Exam, mine: Submission[], place: number | null, of: number) {
+  // Жеке пәндер (only): оқушыға тек өз пәндері саналады (мыс. бір айда A1 және A2 деңгейлі екі түрлі тест)
+  const exam = forStudent(exam0, mine[0]?.student_name)
   let correct = 0
   let wrong = 0
   let blank = 0
