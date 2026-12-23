@@ -156,7 +156,7 @@ export async function prepView(me: Student, ax?: AtocxView): Promise<PrepView> {
   const plan: PlanItem[] = []
   if (!p && !view.open) plan.push({ id: 'placement', icon: '🎯', title: 'Деңгей тестін тапсыр', sub: 'Жоспар сенің деңгейіңе қарай құрылады', minutes: 30, done: false, action: { type: 'placement' } })
   if (view.srs.learning > 0) plan.push({ id: 'review', icon: '🔁', title: 'Қателермен жұмыс', sub: view.srs.due ? `${Math.min(15, view.srs.due)} сұрақ бүгін қайталанады` : 'Бүгінгі қайталау бітті', minutes: 5, done: view.srs.due === 0, action: { type: 'review' } })
-  if (v) plan.push({ id: 'vocab', icon: '📚', title: `Daily Vocabulary · ${v.today.level}`, sub: `${v.today.total} жаңа сөз`, minutes: 4, done: v.today.done, action: { type: 'vocab' } })
+  if (v) plan.push({ id: 'vocab', icon: '📚', title: `Daily Vocabulary ${v.today.level}`, sub: `${v.today.total} жаңа сөз`, minutes: 4, done: v.today.done, action: { type: 'vocab' } })
   if (p) {
     // Ең әлсіз «негіз» дағдысы: Grammar / Vocabulary / сөйлем құрау (күн сайын кезектесіп, ең әлсізі жиірек)
     const base = (['grammar', 'vocab', 'sentence'] as const).slice().sort((a, b) => lvIdx(p.skills[a].level) - lvIdx(p.skills[b].level))
@@ -164,29 +164,29 @@ export async function prepView(me: Student, ax?: AtocxView): Promise<PrepView> {
     const pick = base[[0, 1, 0, 2][dayN % 4]]
     const names = { grammar: 'Grammar', vocab: 'Vocabulary', sentence: 'Сөйлем құрау' }
     const lvl = p.skills[pick].level ?? 'A1'
-    plan.push({ id: 'drill', icon: '🧩', title: `${names[pick]} жаттығуы · ${lvl}`, sub: 'Қатесі «Қателермен жұмысқа» түседі', minutes: 6, done: done.includes('drill'), action: { type: 'drill', skill: pick, item: 'drill' } })
+    plan.push({ id: 'drill', icon: '🧩', title: `${names[pick]} жаттығуы, ${lvl}`, sub: 'Қатесі «Қателермен жұмысқа» түседі', minutes: 6, done: done.includes('drill'), action: { type: 'drill', skill: pick, item: 'drill' } })
     // Емтихан дағдысы: ең әлсізі; Listening/Speaking әлі тексерілмесе — соларға басымдық
     const ranked = [...EXAM_SKILLS].sort((a, b) => (est.skills[a].idx ?? -1) - (est.skills[b].idx ?? -1))
     const sk = ranked[dayN % 2 === 0 ? 0 : 1]
     if (sk === 'writing' || sk === 'speaking') {
       const w = sk === 'writing'
-      plan.push({ id: 'skill', icon: w ? '✍️' : '🎙️', title: w ? 'Writing · ИИ тексереді' : 'Speaking · ИИ тексереді', sub: w ? 'Жаз — бағаң, қателерің және жақсартылған нұсқа бірден шығады' : 'Сұраққа дауыстап жауап бер — ИИ бағалайды', minutes: w ? 20 : 10, done: done.includes('skill'), action: { type: 'ai', kind: sk } })
+      plan.push({ id: 'skill', icon: w ? '✍️' : '🎙️', title: w ? 'Writing: ИИ тексереді' : 'Speaking: ИИ тексереді', sub: w ? 'Бағаң, қателерің және жақсартылған нұсқа бірден шығады' : 'Сұраққа дауыстап жауап бер, ИИ бағалайды', minutes: w ? 20 : 10, done: done.includes('skill'), action: { type: 'ai', kind: sk } })
     } else if (sk === 'listening') {
       // Listening — кабинеттің ішінде: браузер сөз бен сөйлемді дауыстап оқиды
-      plan.push({ id: 'skill', icon: '🎧', title: `Listening жаттығуы · ${p.overall}`, sub: 'Тыңда: сөздің аудармасын таңда, сөйлемді құрастыр', minutes: 8, done: done.includes('skill'), action: { type: 'drill', skill: 'listening', item: 'skill' } })
+      plan.push({ id: 'skill', icon: '🎧', title: `Listening жаттығуы, ${p.overall}`, sub: 'Тыңда: сөздің аудармасын таңда, сөйлемді құрастыр', minutes: 8, done: done.includes('skill'), action: { type: 'drill', skill: 'listening', item: 'skill' } })
     } else {
       const t = SKILL_TASK[sk](exam)
       plan.push({ id: 'skill', icon: t.icon, title: t.title, sub: t.sub, minutes: t.minutes, done: done.includes('skill'), action: { type: 'link', href: t.href, manual: true } })
     }
     if (exam === 'det')
-      plan.push({ id: 'det', icon: '🦉', title: 'Duolingo тапсырмалары', sub: 'Read and Select · Complete the Words', minutes: 6, done: done.includes('det'), action: { type: 'drill', skill: 'det', item: 'det' } })
+      plan.push({ id: 'det', icon: '🦉', title: 'Duolingo тапсырмалары', sub: 'Read and Select, Complete the Words', minutes: 6, done: done.includes('det'), action: { type: 'drill', skill: 'det', item: 'det' } })
     // Сенбі: толық mock (соңғы 21 күнде тапсырмаса)
     const sat = new Date(Date.parse(today)).getUTCDay() === 6
     const oldMock = !mock || Date.now() - Date.parse(mock.at) > 21 * 86400000
     if (sat && oldMock && exam === 'det')
-      plan.push({ id: 'mock', icon: '🏁', title: 'Duolingo mock · толық тест', sub: 'Аптасына бір рет: Reading, Listening, Writing, Speaking — 10–160 балл', minutes: 30, done: done.includes('mock'), action: { type: 'detmock' } })
+      plan.push({ id: 'mock', icon: '🏁', title: 'Duolingo mock, толық тест', sub: 'Аптасына бір рет: Reading, Listening, Writing, Speaking — 10–160 балл', minutes: 30, done: done.includes('mock'), action: { type: 'detmock' } })
     if (sat && oldMock && exam !== 'det')
-      plan.push({ id: 'mock', icon: '🏁', title: `${E.short} mock · толық тест`, sub: 'Аптасына бір рет — нақты емтихан форматында', minutes: 120, done: done.includes('mock'), action: { type: 'link', href: E.portal ?? '/ielts', manual: true } })
+      plan.push({ id: 'mock', icon: '🏁', title: `${E.short} mock, толық тест`, sub: 'Аптасына бір рет, нақты емтихан форматында', minutes: 120, done: done.includes('mock'), action: { type: 'link', href: E.portal ?? '/ielts', manual: true } })
   }
 
   const skills = {} as NonNullable<PrepView['estimate']>['skills']

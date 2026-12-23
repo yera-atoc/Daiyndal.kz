@@ -3,6 +3,7 @@
 // AtoC English: деңгей тесті → нәтиже (4 дағды) → қателермен жұмыс (аралықпен қайталау)
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { speechSupported, startSpeech, type SpeechCtl } from '@/lib/speechRec'
+import Dashboard from './Dashboard'
 import type { Cefr } from '@/lib/cefr'
 
 type Skill = 'vocab' | 'grammar' | 'reading' | 'sentence' | 'listening' | 'det'
@@ -14,8 +15,8 @@ type Q =
   | (QB & { kind: 'ctest'; parts: (string | { pre: string; n: number })[] })
   | (QB & { kind: 'type' })
 type SkillResult = { level: Cefr | null; label: string; correct: number; total: number }
-type Result = { overall: Cefr; label: string; skills: Record<Skill, SkillResult>; weak: { skill: Skill; topic: string; level: Cefr }[] }
-type View = {
+export type Result = { overall: Cefr; label: string; skills: Record<Skill, SkillResult>; weak: { skill: Skill; topic: string; level: Cefr }[] }
+export type View = {
   enabled: boolean
   last: (Result & { at: string }) | null
   history: { at: string; overall: Cefr; label: string }[]
@@ -63,6 +64,8 @@ export default function AtocxTab({ data, reload, onVocab }: { data: View | null;
   const [aiKind, setAiKind] = useState<'writing' | 'speaking'>('writing')
   const [drill, setDrill] = useState<{ skill: string; item: string }>({ skill: 'grammar', item: 'drill' })
   const [fresh, setFresh] = useState<Result | null>(null)
+  const [goalEdit, setGoalEdit] = useState(false)
+  const [goalSkip, setGoalSkip] = useState(false)
   const prep = usePrep(!!data?.enabled)
   const back = () => { setMode('home'); reload(); prep.reload(); window.scrollTo({ top: 0 }) }
   if (!data) return <div className="mx-auto h-64 max-w-xl animate-pulse rounded-3xl bg-slate-100" />
@@ -80,160 +83,20 @@ export default function AtocxTab({ data, reload, onVocab }: { data: View | null;
   if (mode === 'detmock') return <DetMock onExit={back} />
   const onTest = () => { setFresh(null); setMode('test'); window.scrollTo({ top: 0 }) }
   const onReview = () => { setMode('review'); window.scrollTo({ top: 0 }) }
-  return (
-    <>
-      {prep.data?.enabled && (
-        <Prep
-          p={prep.data}
-          reload={prep.reload}
-          act={(it) => {
-            const a = it.action
-            if (a.type === 'placement') onTest()
-            else if (a.type === 'review') onReview()
-            else if (a.type === 'vocab') onVocab?.()
-            else if (a.type === 'detmock') { setMode('detmock'); window.scrollTo({ top: 0 }) }
-            else if (a.type === 'ai') { setAiKind(a.kind); setMode('ai'); window.scrollTo({ top: 0 }) }
-            else if (a.type === 'drill') { setDrill({ skill: a.skill, item: a.item }); setMode('drill'); window.scrollTo({ top: 0 }) }
-          }}
-        />
-      )}
-      <Home data={data} fresh={fresh} onTest={onTest} onReview={onReview} />
-    </>
-  )
-}
-
-// ─── Басты бет ───
-function Home({ data, fresh, onTest, onReview }: { data: View; fresh: Result | null; onTest: () => void; onReview: () => void }) {
-  const r = fresh ?? data.last
-  return (
-    <div className="mx-auto max-w-xl">
-      <section className="overflow-hidden rounded-3xl bg-[#05070f] p-6 text-white shadow-sm">
-        <div className="text-xs font-bold uppercase tracking-[.2em] text-[#8fb0ff]">AtoC English · A → C</div>
-        {!r ? (
-          <>
-            <h1 className="mt-2 text-3xl font-extrabold leading-tight">Деңгейіңді анықта</h1>
-            <p className="mt-2 text-sm text-white/75">5 бөлім: Vocabulary, Grammar, Reading, Listening, сөйлем құрау. Тест сенің деңгейіңе бейімделеді: оңай сұрақтан басталып, қиындай береді. Шамамен 20–40 минут.</p>
-            <div className="mt-4 grid grid-cols-5 gap-1.5 text-center text-[11px]">
-              {SKILLS.map((s) => (
-                <div key={s} className="rounded-xl bg-white/10 px-1 py-2">
-                  <div className="text-xl">{SK[s].icon}</div>
-                  <div className="mt-0.5 font-semibold">{SK[s].name}</div>
-                </div>
-              ))}
-            </div>
-            <button onClick={onTest} className="mt-5 w-full rounded-2xl bg-[#3b6cff] py-3.5 text-lg font-extrabold active:scale-[.99]">
-              {data.open ? 'Тестті жалғастыру →' : 'Деңгей тестін бастау →'}
-            </button>
-          </>
-        ) : (
-          <>
-            <div className="mt-3 flex items-center gap-4">
-              <div className={`grid h-20 w-20 shrink-0 place-items-center rounded-2xl text-3xl font-black ${LC[r.overall]}`}>{r.label === 'A1-ден төмен' ? 'A0' : r.overall}</div>
-              <div>
-                <div className="text-sm text-white/70">Жалпы деңгейің</div>
-                <div className="text-2xl font-extrabold">{r.label === 'A1-ден төмен' ? 'A1-ге дейін' : `${r.overall} деңгейі`}</div>
-                {data.last && <div className="text-xs text-white/60">Тест: {fmtDay(data.last.at)}</div>}
-              </div>
-            </div>
-            <div className="mt-5 space-y-2.5">
-              {SKILLS.map((s) => {
-                const x = r.skills[s]
-                if (!x) return null
-                const i = x.level ? CEFR.indexOf(x.level) + 1 : 0
-                return (
-                  <div key={s}>
-                    <div className="flex items-baseline justify-between text-sm">
-                      <span className="font-semibold">{SK[s].icon} {SK[s].name}</span>
-                      <span className="font-bold">{x.level ?? '—'}</span>
-                    </div>
-                    <div className="mt-1 grid grid-cols-6 gap-1">
-                      {CEFR.map((l, k) => <div key={l} className={`h-2 rounded-full ${k < i ? LC[l] : 'bg-white/15'}`} />)}
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-            {data.outdated && !fresh && (
-              <button onClick={onTest} className="mt-4 w-full rounded-xl bg-[#3b6cff] px-3 py-2.5 text-sm font-bold">Тест жаңартылды — нақтырақ деңгей үшін қайта тапсыр →</button>
-            )}
-            {fresh && <p className="mt-4 rounded-xl bg-white/10 px-3 py-2 text-sm">🎉 Тест аяқталды! Қателерің «Қателермен жұмыс» бөліміне түсті — бүгіннен бастап қайталай бер.</p>}
-          </>
-        )}
-      </section>
-
-      {/* Қателермен жұмыс */}
-      {(data.srs.learning > 0 || data.srs.mastered > 0) && (
-        <section className="mt-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-extrabold">Қателермен жұмыс</h2>
-              <p className="text-sm text-slate-500">Қате кеткен сұрақ 1, 3, 7 күннен кейін қайта шығады. 3 рет қатарынан дұрыс — меңгерілді ✓</p>
-            </div>
-            <span className="shrink-0 text-3xl">🔁</span>
-          </div>
-          <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-            <Stat v={data.srs.due} l="бүгін" tone={data.srs.due ? 'text-blue-700' : ''} />
-            <Stat v={data.srs.learning} l="үйренуде" />
-            <Stat v={data.srs.mastered} l="меңгерілді" tone="text-emerald-600" />
-          </div>
-          <button disabled={!data.srs.due} onClick={onReview} className="mt-4 w-full rounded-2xl bg-blue-600 py-3 text-lg font-extrabold text-white disabled:bg-slate-200 disabled:text-slate-500">
-            {data.srs.due ? `Бастау · ${Math.min(15, data.srs.due)} сұрақ →` : 'Бүгінгісі бітті ✓ Ертең жалғастыр'}
-          </button>
-        </section>
-      )}
-
-      {/* Әлсіз тақырыптар */}
-      {data.srs.weak.length > 0 && (
-        <section className="mt-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-lg font-extrabold">Назар аудар</h2>
-          <p className="text-sm text-slate-500">Қатесі көп тақырыптар</p>
-          <div className="mt-3 space-y-2">
-            {data.srs.weak.map((w, i) => (
-              <div key={i} className="flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-2">
-                <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[11px] font-black text-white ${LC[w.level]}`}>{w.level}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold">{w.topic}</span>
-                  <span className="text-xs text-slate-500">{SK[w.skill].icon} {SK[w.skill].name}</span>
-                </span>
-                <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">{w.n}</span>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Қайта тексеру */}
-      {data.last && (
-        <section className="mt-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-lg font-extrabold">Деңгейді қайта тексеру</h2>
-          {data.history.length > 1 && (
-            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-sm">
-              {data.history.map((h, i) => (
-                <span key={i} className="flex items-center gap-1.5">
-                  {i > 0 && <span className="text-slate-300">→</span>}
-                  <span className={`rounded-lg px-2 py-0.5 text-xs font-black text-white ${LC[h.overall]}`}>{h.overall}</span>
-                </span>
-              ))}
-            </div>
-          )}
-          {data.retakeAt && !data.open ? (
-            <p className="mt-2 text-sm text-slate-500">Келесі тест <b>{fmtDay(data.retakeAt)}</b> ашылады. Оған дейін қателермен жұмыс жаса — деңгейің өседі.</p>
-          ) : (
-            <button onClick={onTest} className="mt-3 w-full rounded-2xl border-2 border-blue-600 py-3 font-extrabold text-blue-700">{data.open ? 'Тестті жалғастыру →' : 'Деңгей тестін қайта тапсыру →'}</button>
-          )}
-        </section>
-      )}
-    </div>
-  )
-}
-
-function Stat({ v, l, tone = '' }: { v: number; l: string; tone?: string }) {
-  return (
-    <div className="rounded-xl bg-slate-50 py-2">
-      <div className={`text-2xl font-extrabold tabular-nums ${tone}`}>{v}</div>
-      <div className="text-[11px] text-slate-500">{l}</div>
-    </div>
-  )
+  const act = (it: PlanItem) => {
+    const a = it.action
+    if (a.type === 'placement') onTest()
+    else if (a.type === 'review') onReview()
+    else if (a.type === 'vocab') onVocab?.()
+    else if (a.type === 'detmock') { setMode('detmock'); window.scrollTo({ top: 0 }) }
+    else if (a.type === 'ai') { setAiKind(a.kind); setMode('ai'); window.scrollTo({ top: 0 }) }
+    else if (a.type === 'drill') { setDrill({ skill: a.skill, item: a.item }); setMode('drill'); window.scrollTo({ top: 0 }) }
+  }
+  const p = prep.data
+  // Емтиханға дайындық тобы: мақсат таңдалмаса (не өзгертсе) — алдымен мақсат
+  if (p?.enabled && (goalEdit || (!p.goal && data.last && !goalSkip)))
+    return <GoalForm p={p} onSaved={() => { setGoalEdit(false); prep.reload() }} onCancel={() => { setGoalEdit(false); setGoalSkip(true) }} />
+  return <Dashboard data={data} prep={p} fresh={fresh} onTest={onTest} onReview={onReview} act={act} reloadPrep={prep.reload} editGoal={() => setGoalEdit(true)} />
 }
 
 // ─── Сұрақ карточкасы ───
@@ -500,8 +363,9 @@ function Placement({ onExit, onDone }: { onExit: () => void; onDone: (r: Result)
       {/* Бөлімдер */}
       <div className="mt-3 grid grid-cols-5 gap-1">
         {SKILLS.map((s, k) => (
-          <div key={s} className={`rounded-xl px-1 py-1.5 text-center text-[11px] font-bold ${k < skillIdx ? 'bg-emerald-100 text-emerald-700' : k === skillIdx ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-400'}`}>
-            {SK[s].icon} {SK[s].name}
+          <div key={s} className={`rounded-xl px-0.5 py-1.5 text-center text-[10.5px] font-bold leading-tight ${k < skillIdx ? 'bg-emerald-100 text-emerald-700' : k === skillIdx ? 'bg-[#0F1B3D] text-white' : 'bg-slate-100 text-slate-400'}`}>
+            <div className="text-base leading-none">{k < skillIdx ? '✓' : SK[s].icon}</div>
+            <div className="mt-0.5 truncate">{s === 'sentence' ? 'Сөйлем' : s === 'vocab' ? 'Vocab' : SK[s].name}</div>
           </div>
         ))}
       </div>
@@ -547,15 +411,15 @@ function Review({ onExit, getUrl = '/api/atocx/review', postUrl = '/api/atocx/re
   if (!qs) return <div className="mx-auto h-72 max-w-xl animate-pulse rounded-3xl bg-slate-100" />
   if (!q)
     return (
-      <div className="mx-auto max-w-xl rounded-3xl bg-gradient-to-br from-emerald-500 to-teal-600 p-6 text-center text-white">
+      <div className="mx-auto max-w-xl rounded-[28px] bg-white p-6 text-center shadow-[0_1px_0_#DDE3EE,0_12px_32px_-18px_rgba(15,27,61,.35)]" style={{ color: '#0F1B3D' }}>
         <div className="text-5xl">🏁</div>
-        <h2 className="mt-2 text-2xl font-extrabold">{score.all ? 'Бүгінгі қайталау бітті!' : 'Бүгін қайталайтын сұрақ жоқ'}</h2>
+        <h2 className="mt-2 font-display text-2xl font-extrabold">{score.all ? 'Бүгінгісі бітті' : 'Бүгін қайталайтын сұрақ жоқ'}</h2>
         {score.all > 0 && (
-          <p className="mt-1 text-white/90">
+          <p className="mt-1 text-[#5C6880]">
             {score.ok} / {score.all} дұрыс{score.mastered ? ` · ${score.mastered} сұрақ меңгерілді ✓` : ''}
           </p>
         )}
-        <button onClick={onExit} className="mt-5 rounded-2xl bg-white px-6 py-3 font-extrabold text-emerald-700">Жарайсың! →</button>
+        <button onClick={onExit} className="mt-5 rounded-2xl bg-[#2A5BD7] px-6 py-3 font-bold text-white">Жоспарға оралу</button>
       </div>
     )
   const send = async () => {
@@ -631,7 +495,7 @@ export function AtocxBanner({ data, onOpen }: { data: View | null; onOpen: () =>
 // ─── Емтиханға дайындық: мақсат, болжам, бүгінгі жоспар ───
 type ExamId = 'ielts' | 'toefl' | 'det'
 type ExamSkill = 'reading' | 'listening' | 'writing' | 'speaking'
-type PlanItem = {
+export type PlanItem = {
   id: string
   icon: string
   title: string
@@ -640,7 +504,7 @@ type PlanItem = {
   done: boolean
   action: { type: 'ai'; kind: 'writing' | 'speaking' } | { type: 'detmock' } | { type: 'review' } | { type: 'vocab' } | { type: 'drill'; skill: string; item: string } | { type: 'link'; href: string; manual: true } | { type: 'placement' }
 }
-type PrepData = {
+export type PrepData = {
   enabled: boolean
   goal: { exam: ExamId; target: number; exam_date: string | null } | null
   exam?: { name: string; short: string; targets: number[]; min: number; max: number; step: number }
@@ -670,113 +534,6 @@ export function usePrep(on: boolean) {
   return { data, reload: load }
 }
 
-export function Prep({ p, reload, act }: { p: PrepData; reload: () => void; act: (it: PlanItem) => void }) {
-  const [edit, setEdit] = useState(false)
-  if (!p.goal || edit) return <GoalForm p={p} onSaved={() => { setEdit(false); reload() }} onCancel={p.goal ? () => setEdit(false) : undefined} />
-  const est = p.estimate
-  const cur = est?.overallScore ?? null
-  const tgt = p.target!.score
-  const min = p.exam!.min
-  const pct = cur === null ? 0 : Math.max(3, Math.min(100, ((cur - min) / (tgt - min)) * 100))
-  const total = p.plan.reduce((a, x) => a + x.minutes, 0)
-  const doneN = p.plan.filter((x) => x.done).length
-  return (
-    <div className="mx-auto mb-4 max-w-xl">
-      {/* Мақсат және дайындық */}
-      <section className="rounded-3xl bg-gradient-to-br from-[#0b1430] to-[#1d3a8a] p-5 text-white shadow-sm">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <div className="text-xs font-bold uppercase tracking-[.18em] text-[#9db8ff]">Мақсатым</div>
-            <div className="mt-1 text-2xl font-extrabold">{p.exam!.short} {tgt}</div>
-            <div className="text-sm text-white/75">{p.target!.cefr} деңгейі{p.goal.exam_date ? ` · ${fmtDay(p.goal.exam_date)}` : ''}</div>
-          </div>
-          <button onClick={() => setEdit(true)} className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold">Өзгерту</button>
-        </div>
-        <div className="mt-4 flex items-end justify-between">
-          <div>
-            <div className="text-xs text-white/60">Қазіргі болжам</div>
-            <div className="text-3xl font-black">{cur ?? '—'}</div>
-          </div>
-          <div className="text-right text-sm">
-            {p.pace?.ready ? (
-              <span className="rounded-full bg-emerald-400 px-3 py-1 font-bold text-emerald-950">Мақсатқа жеттің! 🎉</span>
-            ) : p.pace?.weeks != null ? (
-              <>
-                <div className="font-bold">{p.pace.weeks} апта қалды</div>
-                {p.pace.minutesPerDay && <div className={`text-xs ${p.pace.minutesPerDay > 120 ? 'text-amber-300' : 'text-white/70'}`}>күніне ~{p.pace.minutesPerDay} мин{p.pace.minutesPerDay > 120 ? ' · мерзім тым қысқа' : ''}</div>}
-              </>
-            ) : (
-              <div className="text-xs text-white/60">Емтихан күнін қос — қарқынды есептейміз</div>
-            )}
-          </div>
-        </div>
-        <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-white/15">
-          <div className="h-full rounded-full bg-gradient-to-r from-[#5b86ff] to-emerald-400" style={{ width: `${pct}%` }} />
-        </div>
-        {est && (
-          <div className="mt-4 grid grid-cols-2 gap-2">
-            {(Object.keys(ES) as ExamSkill[]).map((k) => {
-              const x = est.skills[k]
-              return (
-                <div key={k} className="rounded-xl bg-white/10 px-3 py-2">
-                  <div className="text-xs text-white/70">{ES[k]}</div>
-                  <div className="text-lg font-extrabold">{x.score ?? '?'}{x.cefr && <span className="ml-1 text-xs font-bold text-white/60">{x.cefr}</span>}</div>
-                  <div className="text-[10px] text-white/50">{x.source === 'mock' ? 'mock бойынша' : x.source === 'ai' ? 'ИИ-баға бойынша' : x.source === 'placement' ? 'деңгей тесті бойынша' : 'әлі тексерілмеген'}</div>
-                </div>
-              )
-            })}
-          </div>
-        )}
-        <p className="mt-3 text-[11px] leading-snug text-white/50">Болжам: деңгей тесті, Vocabulary, жоспардағы Writing/Speaking (ИИ бағасы) және соңғы mock бойынша. Listening-ті mock нақтылайды.</p>
-      </section>
-
-      {/* Бүгінгі жоспар */}
-      <section className="mt-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="flex items-baseline justify-between">
-          <h2 className="text-lg font-extrabold">Бүгінгі жоспар</h2>
-          <span className="text-sm text-slate-500">{doneN}/{p.plan.length} · ~{total} мин{p.streak ? ` · 🔥 ${p.streak}` : ''}</span>
-        </div>
-        <div className="mt-3 space-y-2">
-          {p.plan.map((it, i) => (
-            <PlanRow key={i} it={it} act={act} reload={reload} />
-          ))}
-        </div>
-        {p.goal.exam === 'det' && !p.plan.some((x) => x.action.type === 'detmock') && (
-          <button onClick={() => act({ id: 'mock', icon: '🏁', title: '', sub: '', minutes: 30, done: false, action: { type: 'detmock' } })} className="mt-3 w-full rounded-2xl border-2 border-blue-600 py-2.5 text-sm font-extrabold text-blue-700">🏁 Duolingo mock · толық тест (≈30 мин) →</button>
-        )}
-        {p.plan.length > 0 && doneN === p.plan.length && <p className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">Бүгінгі жоспар орындалды! Ертең жаңасы дайын болады 💪</p>}
-      </section>
-    </div>
-  )
-}
-
-function PlanRow({ it, act, reload }: { it: PlanItem; act: (it: PlanItem) => void; reload: () => void }) {
-  const [opened, setOpened] = useState(false)
-  const link = it.action.type === 'link' ? it.action : null
-  const mark = async () => {
-    await post('/api/atocx/prep', { done: it.id }).catch(() => null)
-    reload()
-  }
-  return (
-    <div className={`flex items-center gap-3 rounded-2xl border p-3 ${it.done ? 'border-emerald-200 bg-emerald-50/60' : 'border-slate-200'}`}>
-      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl text-xl ${it.done ? 'bg-emerald-500 text-white' : 'bg-slate-100'}`}>{it.done ? '✓' : it.icon}</span>
-      <span className="min-w-0 flex-1">
-        <span className={`block text-[15px] font-bold ${it.done ? 'text-emerald-800' : ''}`}>{it.title}</span>
-        <span className="block text-xs text-slate-500">{it.sub} · {it.minutes} мин</span>
-      </span>
-      {it.done ? null : link ? (
-        opened ? (
-          <button onClick={mark} className="shrink-0 rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white">Орындадым ✓</button>
-        ) : (
-          <a href={link.href} target="_blank" rel="noopener" onClick={() => setOpened(true)} className="shrink-0 rounded-full bg-blue-600 px-3 py-1.5 text-xs font-bold text-white">Ашу →</a>
-        )
-      ) : (
-        <button onClick={() => act(it)} className="shrink-0 rounded-full bg-blue-600 px-3 py-1.5 text-xs font-bold text-white">Бастау →</button>
-      )}
-    </div>
-  )
-}
-
 function GoalForm({ p, onSaved, onCancel }: { p: PrepData; onSaved: () => void; onCancel?: () => void }) {
   const [exam, setExam] = useState<ExamId>(p.goal?.exam ?? 'ielts')
   const ex = EXAMS.find((e) => e.id === exam)!
@@ -801,38 +558,42 @@ function GoalForm({ p, onSaved, onCancel }: { p: PrepData; onSaved: () => void; 
       setBusy(false)
     }
   }
+  const INK = '#0F1B3D'
+  const BLUE = '#2A5BD7'
+  const RULE = '#DDE3EE'
   return (
-    <section className="mx-auto mb-4 max-w-xl rounded-3xl bg-gradient-to-br from-[#0b1430] to-[#1d3a8a] p-5 text-white shadow-sm">
-      <div className="text-xs font-bold uppercase tracking-[.18em] text-[#9db8ff]">Емтиханға дайындық</div>
-      <h2 className="mt-1 text-2xl font-extrabold">Мақсатыңды таңда</h2>
-      <p className="mt-1 text-sm text-white/75">Жүйе күн сайын жоспар құрады: ең әлсіз дағдыңа көбірек уақыт береді, қатеңді қайталатады және балыңды болжайды.</p>
-      <div className="mt-4 text-xs font-bold uppercase tracking-wide text-white/60">Емтихан</div>
-      <div className="mt-2 grid grid-cols-3 gap-2">
-        {EXAMS.map((e) => (
-          <button key={e.id} onClick={() => pickExam(e.id)} className={`rounded-xl px-2 py-2.5 text-sm font-bold ${exam === e.id ? 'bg-white text-[#0b1430]' : 'bg-white/10'}`}>
+    <section className="mx-auto max-w-xl overflow-hidden rounded-[28px] bg-white shadow-[0_1px_0_#DDE3EE,0_12px_32px_-18px_rgba(15,27,61,.35)]" style={{ color: INK }}>
+      <div className="px-5 pt-5">
+        <h2 className="font-display text-[26px] font-extrabold leading-tight">Қай емтиханға дайындаласың?</h2>
+        <p className="mt-1 text-[15px] text-[#5C6880]">Мақсатың бойынша жүйе күн сайын жоспар құрады және балыңды болжайды. Кейін өзгертуге болады.</p>
+      </div>
+      <div className="mt-4 grid grid-cols-3 border-y" style={{ borderColor: RULE }}>
+        {EXAMS.map((e, k) => (
+          <button key={e.id} onClick={() => pickExam(e.id)} className={`px-2 py-3.5 text-[14px] font-bold ${k ? 'border-l' : ''}`} style={{ borderColor: RULE, background: exam === e.id ? INK : '#fff', color: exam === e.id ? '#fff' : INK }}>
             {e.name}
           </button>
         ))}
       </div>
-      <div className="mt-4 text-xs font-bold uppercase tracking-wide text-white/60">Қажетті балл</div>
-      <div className="mt-2 flex flex-wrap gap-1.5">
-        {ex.targets.map((t) => (
-          <button key={t} onClick={() => setTarget(t)} className={`min-w-[52px] rounded-xl px-2.5 py-2 text-sm font-extrabold ${target === t ? 'bg-[#5b86ff]' : 'bg-white/10'}`}>
-            {t}
-          </button>
-        ))}
-      </div>
-      <div className="mt-4 text-xs font-bold uppercase tracking-wide text-white/60">Емтихан күні (міндетті емес)</div>
-      <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="mt-2 w-full rounded-xl border-0 bg-white/10 px-3 py-2.5 text-white [color-scheme:dark]" />
-      {err && <p className="mt-3 rounded-xl bg-red-500/20 px-3 py-2 text-sm">{err}</p>}
-      <div className="mt-5 flex gap-2">
-        {onCancel && <button onClick={onCancel} className="rounded-2xl bg-white/10 px-4 py-3 font-bold">Болдырмау</button>}
-        <button disabled={busy} onClick={save} className="flex-1 rounded-2xl bg-[#5b86ff] py-3 text-lg font-extrabold disabled:opacity-60">{busy ? '…' : 'Сақтау →'}</button>
+      <div className="px-5 py-4">
+        <div className="text-[14px] font-semibold">Қажетті балл</div>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {ex.targets.map((t) => (
+            <button key={t} onClick={() => setTarget(t)} className="min-w-[50px] rounded-xl border-2 px-2.5 py-2 font-display text-[15px] font-extrabold tabular-nums" style={target === t ? { background: BLUE, borderColor: BLUE, color: '#fff' } : { borderColor: RULE }}>
+              {t}
+            </button>
+          ))}
+        </div>
+        <label className="mt-4 block text-[14px] font-semibold" htmlFor="examdate">Емтихан күні, егер белгілі болса</label>
+        <input id="examdate" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="mt-2 w-full rounded-xl border-2 px-3 py-2.5" style={{ borderColor: RULE }} />
+        {err && <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{err}</p>}
+        <div className="mt-5 flex gap-2">
+          {onCancel && <button onClick={onCancel} className="rounded-2xl border-2 px-4 py-3 font-bold" style={{ borderColor: RULE }}>Кейін</button>}
+          <button disabled={busy} onClick={save} className="flex-1 rounded-2xl py-3 text-[17px] font-bold text-white disabled:opacity-60" style={{ background: BLUE }}>{busy ? 'Сақталуда…' : 'Мақсатты сақтау'}</button>
+        </div>
       </div>
     </section>
   )
 }
-
 
 // ─── Writing / Speaking: ИИ бағалайды (мақсаттағы емтихан форматында) ───
 type AiRes = { band: number; scores: Record<string, number>; summary: string; strengths: string[]; improve: string[]; fixes: { from: string; to: string; why: string }[]; better?: string; words?: number; wpm?: number; note?: string }
