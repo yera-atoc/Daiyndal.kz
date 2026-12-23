@@ -6,8 +6,8 @@ import { READING_BANK } from '../lib/atocx/readingBank'
 const CE = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const
 
 describe('atocx banks', () => {
-  it('grammar: 24 per level, answers valid, options distinct', () => {
-    for (const l of CE) expect(GRAMMAR_BANK.filter((g) => g.level === l)).toHaveLength(24)
+  it('grammar: 40 per level, answers valid, options distinct', () => {
+    for (const l of CE) expect(GRAMMAR_BANK.filter((g) => g.level === l)).toHaveLength(40)
     for (const g of GRAMMAR_BANK) {
       expect(new Set(g.options).size).toBe(4)
       expect(g.q).toContain('___')
@@ -15,15 +15,15 @@ describe('atocx banks', () => {
     }
     expect(new Set(GRAMMAR_BANK.map((g) => g.id)).size).toBe(GRAMMAR_BANK.length)
   })
-  it('reading: two texts per level, 3 questions each', () => {
-    for (const l of CE) expect(READING_BANK.filter((r) => r.level === l).map((r) => r.q.length)).toEqual([3, 3])
-    expect(new Set(READING_BANK.map((r) => r.id)).size).toBe(12)
+  it('reading: four texts per level, 3 questions each', () => {
+    for (const l of CE) expect(READING_BANK.filter((r) => r.level === l).map((r) => r.q.length)).toEqual([3, 3, 3, 3])
+    expect(new Set(READING_BANK.map((r) => r.id)).size).toBe(24)
   })
 })
 
 describe('atocx engine', () => {
   it('every block question can be checked; right answer is accepted', () => {
-    for (const sk of ['vocab', 'grammar', 'reading', 'sentence'] as const)
+    for (const sk of ['vocab', 'grammar', 'reading', 'listening', 'sentence'] as const)
       for (const l of CE) {
         const qs = placementBlock(sk, l)
         expect(qs.length).toBeGreaterThan(0)
@@ -43,13 +43,14 @@ describe('atocx engine', () => {
     expect(nextStep([])).toEqual({ skill: 'vocab', level: 'A1' })
     expect(nextStep([b('vocab', 'A1', 6, 6)])).toEqual({ skill: 'vocab', level: 'A2' })
     expect(nextStep([b('vocab', 'A1', 6, 6), b('vocab', 'A2', 2, 6)])).toEqual({ skill: 'grammar', level: 'A1' })
-    const all = [b('vocab', 'A1', 6, 6), b('vocab', 'A2', 5, 6), b('vocab', 'B1', 1, 6), b('grammar', 'A1', 4, 4), b('grammar', 'A2', 1, 4), b('reading', 'A1', 3, 3), b('reading', 'A2', 2, 3), b('reading', 'B1', 0, 3), b('sentence', 'A1', 0, 3)]
+    const all = [b('vocab', 'A1', 6, 6), b('vocab', 'A2', 5, 6), b('vocab', 'B1', 1, 6), b('grammar', 'A1', 4, 4), b('grammar', 'A2', 1, 4), b('reading', 'A1', 3, 3), b('reading', 'A2', 2, 3), b('reading', 'B1', 0, 3), b('listening', 'A1', 6, 6), b('listening', 'A2', 1, 6), b('sentence', 'A1', 0, 3)]
     expect(nextStep(all)).toBeNull()
     const r = placementResult(all)
     expect(r.skills.vocab.level).toBe('A2')
     expect(r.skills.grammar.level).toBe('A1')
     expect(r.skills.sentence.level).toBeNull()
-    expect(r.overall).toBe('A1') // (1+0+1-1)/4 = 0.25 → A1
+    expect(r.skills.listening.level).toBe('A1')
+    expect(r.overall).toBe('A1') // (1+0+0+0-1)/5 = 0 → A1
   })
   it('srs: wrong → tomorrow, 3 correct in a row → mastered', () => {
     let s = srsAfter(null, false, '2026-12-23')
@@ -85,7 +86,7 @@ describe('atocx v2 accuracy', () => {
     const ls = drillSet('listening', 'A2')
     expect(ls).toHaveLength(8)
     for (const q of ls) {
-      expect(q.say).toBeTruthy()
+      expect(q.say || q.audio).toBeTruthy()
       const c = check(q.id, '')!
       expect(c.skill).toBe('listening')
       expect(check(q.id, q.kind === 'mc' ? c.option! : c.right)!.correct).toBe(true)
@@ -106,5 +107,14 @@ describe('atocx v2 accuracy', () => {
         expect(q.parts.some((p) => typeof p === 'string' && /^['-]/.test(p))).toBe(false)
       }
     }
+  })
+})
+
+describe('listening bank', () => {
+  it('two items per level, 3 questions, distinct options', async () => {
+    const { LISTENING_BANK } = await import('../lib/atocx/listeningBank')
+    for (const l of CE) expect(LISTENING_BANK.filter((x) => x.level === l)).toHaveLength(2)
+    for (const x of LISTENING_BANK) for (const q of x.q) expect(new Set(q.slice(1)).size).toBe(4)
+    expect(placementBlock('listening', 'B2')).toHaveLength(6)
   })
 })

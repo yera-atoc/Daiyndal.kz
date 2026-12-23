@@ -20,7 +20,7 @@ type Row = {
   planDays7: number
 }
 const LC: Record<Lv, string> = { A1: 'bg-emerald-500', A2: 'bg-teal-500', B1: 'bg-sky-500', B2: 'bg-blue-600', C1: 'bg-violet-600', C2: 'bg-fuchsia-600' }
-const SK: [string, string][] = [['vocab', 'Vocab'], ['grammar', 'Grammar'], ['reading', 'Reading'], ['sentence', 'Сөйлем']]
+const SK: [string, string][] = [['vocab', 'Vocab'], ['grammar', 'Grammar'], ['reading', 'Reading'], ['listening', 'Listening'], ['sentence', 'Сөйлем']]
 const Badge = ({ l }: { l: Lv | null }) => (l ? <span className={`inline-block rounded-md px-1.5 py-0.5 text-xs font-black text-white ${LC[l]}`}>{l}</span> : <span className="text-slate-300">—</span>)
 const day = (s: string | null) => (s ? new Date(s).toLocaleDateString('kk-KZ', { day: 'numeric', month: 'short' }) : '—')
 

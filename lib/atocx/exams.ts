@@ -68,15 +68,17 @@ export type ExamSkill = 'reading' | 'listening' | 'writing' | 'speaking'
 export const EXAM_SKILLS: ExamSkill[] = ['reading', 'listening', 'writing', 'speaking']
 export const EXAM_SKILL_NAMES: Record<ExamSkill, string> = { reading: 'Reading', listening: 'Listening', writing: 'Writing', speaking: 'Speaking' }
 
-export type SkillSource = 'mock' | 'placement' | 'none'
+export type SkillSource = 'mock' | 'ai' | 'placement' | 'none'
 export type SkillEst = { idx: number | null; source: SkillSource }
 export type Inputs = {
   /** Деңгей тестінің дағдылары (CEFR деңгейі, null — A1-ден төмен; undefined — тапсырмаған) */
-  placement?: { vocab: Cefr | null; grammar: Cefr | null; reading: Cefr | null; sentence: Cefr | null; at: string } | null
+  placement?: { vocab: Cefr | null; grammar: Cefr | null; reading: Cefr | null; sentence: Cefr | null; listening?: Cefr | null; at: string } | null
   /** Vocabulary бөліміндегі қазіргі деңгей және келесіге өту үлесі (0…1) */
   vocab?: { level: Cefr; progress: number } | null
   /** Соңғы mock: дағды → CEFR индексі (IELTS/TOEFL band-тан айналдырылған) */
   mock?: { at: string; idx: Partial<Record<ExamSkill, number>> } | null
+  /** Күнделікті Writing / Speaking (ИИ бағалаған, соңғы бірнешеуінің орташасы) */
+  ai?: Partial<Record<'writing' | 'speaking', { idx: number; at: string }>> | null
 }
 
 const mid = (l: Cefr | null | undefined) => (l === undefined ? null : l === null ? 0.3 : CEFR.indexOf(l) + 0.5)
@@ -92,14 +94,17 @@ export function estimate(inp: Inputs): { skills: Record<ExamSkill, SkillEst>; ov
   const mockNewer = !!inp.mock && (!p || inp.mock.at >= p.at)
   const fromPlacement: Record<ExamSkill, number | null> = {
     reading: p ? avg([mid(p.reading), vocabIdx]) : vocabIdx,
-    listening: null,
+    listening: p ? mid(p.listening) : null,
     writing: p ? avg([mid(p.grammar), mid(p.sentence)]) : null,
     speaking: null,
   }
   const skills = {} as Record<ExamSkill, SkillEst>
   for (const s of EXAM_SKILLS) {
     const m = inp.mock?.idx[s]
-    if (typeof m === 'number' && (mockNewer || fromPlacement[s] === null)) skills[s] = { idx: m, source: 'mock' }
+    const ai = s === 'writing' || s === 'speaking' ? inp.ai?.[s] : undefined
+    // Жаңасы бірінші: mock пен ИИ-бағаның қайсысы кейін болса — сол; әйтпесе деңгей тесті
+    if (typeof m === 'number' && (!ai || inp.mock!.at >= ai.at) && (mockNewer || fromPlacement[s] === null)) skills[s] = { idx: m, source: 'mock' }
+    else if (ai) skills[s] = { idx: ai.idx, source: 'ai' }
     else if (fromPlacement[s] !== null) skills[s] = { idx: fromPlacement[s], source: 'placement' }
     else skills[s] = { idx: null, source: 'none' }
   }

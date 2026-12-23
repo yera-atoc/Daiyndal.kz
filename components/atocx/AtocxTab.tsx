@@ -1,16 +1,18 @@
 'use client'
 
 // AtoC English: деңгей тесті → нәтиже (4 дағды) → қателермен жұмыс (аралықпен қайталау)
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { speechSupported, startSpeech, type SpeechCtl } from '@/lib/speechRec'
 import type { Cefr } from '@/lib/cefr'
 
 type Skill = 'vocab' | 'grammar' | 'reading' | 'sentence' | 'listening' | 'det'
-type QB = { id: string; skill: Skill; level: Cefr; topic: string; prompt: string; hint?: string; say?: string }
+type QB = { id: string; skill: Skill; level: Cefr; topic: string; prompt: string; hint?: string; say?: string; audio?: ['A' | 'B', string][] }
 type Q =
   | (QB & { kind: 'mc'; passage?: { title: string; text: string }; options: string[] })
   | (QB & { kind: 'build'; tiles: string[] })
   | (QB & { kind: 'select'; words: string[] })
   | (QB & { kind: 'ctest'; parts: (string | { pre: string; n: number })[] })
+  | (QB & { kind: 'type' })
 type SkillResult = { level: Cefr | null; label: string; correct: number; total: number }
 type Result = { overall: Cefr; label: string; skills: Record<Skill, SkillResult>; weak: { skill: Skill; topic: string; level: Cefr }[] }
 type View = {
@@ -24,7 +26,7 @@ type View = {
 }
 
 const CEFR: Cefr[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']
-const SKILLS: Skill[] = ['vocab', 'grammar', 'reading', 'sentence']
+const SKILLS: Skill[] = ['vocab', 'grammar', 'reading', 'listening', 'sentence']
 const SK: Record<Skill, { name: string; icon: string }> = {
   vocab: { name: 'Vocabulary', icon: '📚' },
   grammar: { name: 'Grammar', icon: '🧩' },
@@ -57,7 +59,8 @@ export function useAtocx(on: boolean) {
 }
 
 export default function AtocxTab({ data, reload, onVocab }: { data: View | null; reload: () => void; onVocab?: () => void }) {
-  const [mode, setMode] = useState<'home' | 'test' | 'review' | 'drill'>('home')
+  const [mode, setMode] = useState<'home' | 'test' | 'review' | 'drill' | 'ai' | 'detmock'>('home')
+  const [aiKind, setAiKind] = useState<'writing' | 'speaking'>('writing')
   const [drill, setDrill] = useState<{ skill: string; item: string }>({ skill: 'grammar', item: 'drill' })
   const [fresh, setFresh] = useState<Result | null>(null)
   const prep = usePrep(!!data?.enabled)
@@ -73,6 +76,8 @@ export default function AtocxTab({ data, reload, onVocab }: { data: View | null;
       />
     )
   if (mode === 'review') return <Review onExit={back} />
+  if (mode === 'ai') return <AiTask kind={aiKind} onExit={back} />
+  if (mode === 'detmock') return <DetMock onExit={back} />
   const onTest = () => { setFresh(null); setMode('test'); window.scrollTo({ top: 0 }) }
   const onReview = () => { setMode('review'); window.scrollTo({ top: 0 }) }
   return (
@@ -86,6 +91,8 @@ export default function AtocxTab({ data, reload, onVocab }: { data: View | null;
             if (a.type === 'placement') onTest()
             else if (a.type === 'review') onReview()
             else if (a.type === 'vocab') onVocab?.()
+            else if (a.type === 'detmock') { setMode('detmock'); window.scrollTo({ top: 0 }) }
+            else if (a.type === 'ai') { setAiKind(a.kind); setMode('ai'); window.scrollTo({ top: 0 }) }
             else if (a.type === 'drill') { setDrill({ skill: a.skill, item: a.item }); setMode('drill'); window.scrollTo({ top: 0 }) }
           }}
         />
@@ -105,8 +112,8 @@ function Home({ data, fresh, onTest, onReview }: { data: View; fresh: Result | n
         {!r ? (
           <>
             <h1 className="mt-2 text-3xl font-extrabold leading-tight">Деңгейіңді анықта</h1>
-            <p className="mt-2 text-sm text-white/75">4 бөлім: Vocabulary, Grammar, Reading, сөйлем құрау. Тест сенің деңгейіңе бейімделеді: оңай сұрақтан басталып, қиындай береді. Шамамен 20–40 минут.</p>
-            <div className="mt-4 grid grid-cols-4 gap-2 text-center text-xs">
+            <p className="mt-2 text-sm text-white/75">5 бөлім: Vocabulary, Grammar, Reading, Listening, сөйлем құрау. Тест сенің деңгейіңе бейімделеді: оңай сұрақтан басталып, қиындай береді. Шамамен 20–40 минут.</p>
+            <div className="mt-4 grid grid-cols-5 gap-1.5 text-center text-[11px]">
               {SKILLS.map((s) => (
                 <div key={s} className="rounded-xl bg-white/10 px-1 py-2">
                   <div className="text-xl">{SK[s].icon}</div>
@@ -131,6 +138,7 @@ function Home({ data, fresh, onTest, onReview }: { data: View; fresh: Result | n
             <div className="mt-5 space-y-2.5">
               {SKILLS.map((s) => {
                 const x = r.skills[s]
+                if (!x) return null
                 const i = x.level ? CEFR.indexOf(x.level) + 1 : 0
                 return (
                   <div key={s}>
@@ -243,12 +251,15 @@ function QCard({ q, value, onChange, locked, feedback }: { q: Q; value: string; 
         </div>
       )}
       <div className="text-xs font-semibold uppercase tracking-wide text-slate-400">{q.hint}</div>
+      {q.audio && <Dialog lines={q.audio} auto={q.id.endsWith(':0')} key={'d' + q.id} />}
       {q.say ? (
         <Speak text={q.say} key={q.id} />
       ) : (
         <div className={`mt-1 font-extrabold leading-snug ${q.skill === 'vocab' && q.kind === 'mc' && !q.prompt.includes(' — ') ? 'text-3xl' : 'text-xl'}`}>{q.prompt}</div>
       )}
-      {q.kind === 'select' ? (
+      {q.kind === 'type' ? (
+        <textarea disabled={locked} value={value} onChange={(e) => onChange(e.target.value)} rows={3} autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="Естігеніңді ағылшынша жаз…" className="mt-4 w-full rounded-2xl border-2 border-slate-200 p-3 text-[16px] outline-none focus:border-blue-600" />
+      ) : q.kind === 'select' ? (
         <SelectWords q={q} value={value} onChange={onChange} locked={locked} />
       ) : q.kind === 'ctest' ? (
         <CTest q={q} value={value} onChange={onChange} locked={locked} />
@@ -311,7 +322,51 @@ function Build({ q, value, onChange, locked }: { q: Extract<Q, { kind: 'build' }
 }
 
 const complete = (q: Q, v: string) =>
-  q.kind === 'mc' ? !!v : q.kind === 'build' ? v.split(' ').filter(Boolean).length === q.tiles.length : q.kind === 'select' ? true : v.split('|').filter((x) => x.trim()).length === q.parts.filter((p) => typeof p !== 'string').length
+  q.kind === 'mc' ? !!v : q.kind === 'type' ? !!v.trim() : q.kind === 'build' ? v.split(' ').filter(Boolean).length === q.tiles.length : q.kind === 'select' ? true : v.split('|').filter((x) => x.trim()).length === q.parts.filter((p) => typeof p !== 'string').length
+
+// ─── Диалог: екі дауыспен кезекпен оқылады ───
+function Dialog({ lines, auto }: { lines: ['A' | 'B', string][]; auto: boolean }) {
+  const [playing, setPlaying] = useState(false)
+  const [n, setN] = useState(0)
+  const play = (rate = 0.92) => {
+    try {
+      speechSynthesis.cancel()
+      const vs = speechSynthesis.getVoices().filter((x) => /^en(-|_)/i.test(x.lang))
+      const female = vs.find((v) => /female|samantha|karen|moira|serena|libby|sonia|zira|google uk english female/i.test(v.name)) ?? vs[0]
+      const male = vs.find((v) => v !== female && /male|daniel|alex|fred|ryan|thomas|david|google uk english male/i.test(v.name)) ?? vs.find((v) => v !== female) ?? female
+      setPlaying(true)
+      lines.forEach(([who, text], i) => {
+        const u = new SpeechSynthesisUtterance(text)
+        u.lang = 'en-GB'
+        u.rate = rate
+        const v = who === 'A' ? female : male
+        if (v) u.voice = v
+        if (!male || male === female) u.pitch = who === 'A' ? 1.15 : 0.8
+        if (i === lines.length - 1) u.onend = () => setPlaying(false)
+        speechSynthesis.speak(u)
+      })
+      setN((x) => x + 1)
+    } catch {
+      setPlaying(false)
+    }
+  }
+  useEffect(() => {
+    if (!auto) return
+    const t = setTimeout(() => play(), 400)
+    return () => { clearTimeout(t); try { speechSynthesis.cancel() } catch {} }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="mb-4 rounded-2xl border border-blue-200 bg-blue-50 p-3">
+      <div className="flex gap-2">
+        <button onClick={() => (playing ? (speechSynthesis.cancel(), setPlaying(false)) : play())} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 font-extrabold text-white">
+          {playing ? '■ Тоқтату' : n ? '🔊 Қайта тыңдау' : '🔊 Тыңдау'}
+        </button>
+        <button onClick={() => play(0.7)} className="rounded-xl border-2 border-blue-600 px-3 text-sm font-bold text-blue-700">🐢</button>
+      </div>
+      <div className="mt-2 text-center text-xs text-blue-800/70">{lines.length > 1 ? `Диалог · ${lines.length} реплика` : 'Хабарландыру / дәріс'} · мәтін көрсетілмейді, тек тыңда</div>
+    </div>
+  )
+}
 
 // ─── Дауыстап оқу (браузердің ағылшын дауысы) ───
 function Speak({ text }: { text: string }) {
@@ -443,7 +498,7 @@ function Placement({ onExit, onDone }: { onExit: () => void; onDone: (r: Result)
         <span className="text-sm font-semibold text-slate-500">Деңгей тесті</span>
       </div>
       {/* Бөлімдер */}
-      <div className="mt-3 grid grid-cols-4 gap-1.5">
+      <div className="mt-3 grid grid-cols-5 gap-1">
         {SKILLS.map((s, k) => (
           <div key={s} className={`rounded-xl px-1 py-1.5 text-center text-[11px] font-bold ${k < skillIdx ? 'bg-emerald-100 text-emerald-700' : k === skillIdx ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-400'}`}>
             {SK[s].icon} {SK[s].name}
@@ -583,7 +638,7 @@ type PlanItem = {
   sub: string
   minutes: number
   done: boolean
-  action: { type: 'review' } | { type: 'vocab' } | { type: 'drill'; skill: string; item: string } | { type: 'link'; href: string; manual: true } | { type: 'placement' }
+  action: { type: 'ai'; kind: 'writing' | 'speaking' } | { type: 'detmock' } | { type: 'review' } | { type: 'vocab' } | { type: 'drill'; skill: string; item: string } | { type: 'link'; href: string; manual: true } | { type: 'placement' }
 }
 type PrepData = {
   enabled: boolean
@@ -666,13 +721,13 @@ export function Prep({ p, reload, act }: { p: PrepData; reload: () => void; act:
                 <div key={k} className="rounded-xl bg-white/10 px-3 py-2">
                   <div className="text-xs text-white/70">{ES[k]}</div>
                   <div className="text-lg font-extrabold">{x.score ?? '?'}{x.cefr && <span className="ml-1 text-xs font-bold text-white/60">{x.cefr}</span>}</div>
-                  <div className="text-[10px] text-white/50">{x.source === 'mock' ? 'mock бойынша' : x.source === 'placement' ? 'деңгей тесті бойынша' : 'әлі тексерілмеген'}</div>
+                  <div className="text-[10px] text-white/50">{x.source === 'mock' ? 'mock бойынша' : x.source === 'ai' ? 'ИИ-баға бойынша' : x.source === 'placement' ? 'деңгей тесті бойынша' : 'әлі тексерілмеген'}</div>
                 </div>
               )
             })}
           </div>
         )}
-        <p className="mt-3 text-[11px] leading-snug text-white/50">Болжам: деңгей тесті, Vocabulary және соңғы mock нәтижелері бойынша. Listening пен Speaking-ті mock тапсырған соң нақтылаймыз.</p>
+        <p className="mt-3 text-[11px] leading-snug text-white/50">Болжам: деңгей тесті, Vocabulary, жоспардағы Writing/Speaking (ИИ бағасы) және соңғы mock бойынша. Listening-ті mock нақтылайды.</p>
       </section>
 
       {/* Бүгінгі жоспар */}
@@ -686,6 +741,9 @@ export function Prep({ p, reload, act }: { p: PrepData; reload: () => void; act:
             <PlanRow key={i} it={it} act={act} reload={reload} />
           ))}
         </div>
+        {p.goal.exam === 'det' && !p.plan.some((x) => x.action.type === 'detmock') && (
+          <button onClick={() => act({ id: 'mock', icon: '🏁', title: '', sub: '', minutes: 30, done: false, action: { type: 'detmock' } })} className="mt-3 w-full rounded-2xl border-2 border-blue-600 py-2.5 text-sm font-extrabold text-blue-700">🏁 Duolingo mock · толық тест (≈30 мин) →</button>
+        )}
         {p.plan.length > 0 && doneN === p.plan.length && <p className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">Бүгінгі жоспар орындалды! Ертең жаңасы дайын болады 💪</p>}
       </section>
     </div>
@@ -772,5 +830,319 @@ function GoalForm({ p, onSaved, onCancel }: { p: PrepData; onSaved: () => void; 
         <button disabled={busy} onClick={save} className="flex-1 rounded-2xl bg-[#5b86ff] py-3 text-lg font-extrabold disabled:opacity-60">{busy ? '…' : 'Сақтау →'}</button>
       </div>
     </section>
+  )
+}
+
+
+// ─── Writing / Speaking: ИИ бағалайды (мақсаттағы емтихан форматында) ───
+type AiRes = { band: number; scores: Record<string, number>; summary: string; strengths: string[]; improve: string[]; fixes: { from: string; to: string; why: string }[]; better?: string; words?: number; wpm?: number; note?: string }
+type AiTaskData = { available: boolean; exam: ExamId; kind: 'writing' | 'speaking'; bank: { task: string; title: string; hint: string; minWords?: number; seconds?: number; prep?: number }; topic: { id: string; text: string; target?: string }; used: { writing: number; speaking: number }; limits: { writing: number; speaking: number } }
+const SCALE: Record<ExamId, string> = { ielts: '/ 9', toefl: '/ 6', det: '/ 160' }
+const CRIT: Record<string, string> = { ta: 'Task', cc: 'Coherence', lr: 'Vocabulary', gra: 'Grammar', fc: 'Fluency', p: 'Pronunciation', score: 'Score', cefr: 'CEFR' }
+
+function AiTask({ kind, onExit }: { kind: 'writing' | 'speaking'; onExit: () => void }) {
+  const [d, setD] = useState<AiTaskData | null>(null)
+  const [text, setText] = useState('')
+  const [secs, setSecs] = useState(0)
+  const [rec, setRec] = useState<'idle' | 'prep' | 'rec'>('idle')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const [res, setRes] = useState<AiRes | null>(null)
+  const ctl = useRef<SpeechCtl | null>(null)
+  const t0 = useRef(0)
+  const tick = useRef<any>(null)
+  useEffect(() => {
+    fetch(`/api/atocx/ai?kind=${kind}`, { cache: 'no-store' }).then((r) => r.json()).then(setD).catch(() => setErr('Жүктелмеді'))
+    return () => { clearInterval(tick.current); ctl.current?.stop().catch(() => null) }
+  }, [kind])
+  // Writing: уақыт есептегіші
+  useEffect(() => {
+    if (kind !== 'writing' || res) return
+    const t = setInterval(() => setSecs((x) => x + 1), 1000)
+    return () => clearInterval(t)
+  }, [kind, res])
+  if (!d) return <div className="mx-auto h-72 max-w-xl animate-pulse rounded-3xl bg-slate-100" />
+  const words = text.trim().split(/\s+/).filter(Boolean).length
+  const left = d.limits[kind] - d.used[kind]
+  const startRec = () => {
+    setErr('')
+    const begin = () => {
+      const c = startSpeech((t) => setText(t))
+      if (!c) { setErr('Бұл браузер сөйлеуді танымайды. Chrome не Safari-ді қолданып көр.'); setRec('idle'); return }
+      ctl.current = c
+      t0.current = Date.now()
+      setSecs(0)
+      setRec('rec')
+      clearInterval(tick.current)
+      tick.current = setInterval(() => {
+        const s = Math.round((Date.now() - t0.current) / 1000)
+        setSecs(s)
+        if (d.bank.seconds && s >= d.bank.seconds + 30) stopRec()
+      }, 500)
+    }
+    if (d.bank.prep) {
+      setRec('prep')
+      let p = d.bank.prep
+      setSecs(p)
+      clearInterval(tick.current)
+      tick.current = setInterval(() => { p--; setSecs(p); if (p <= 0) { clearInterval(tick.current); begin() } }, 1000)
+    } else begin()
+  }
+  const stopRec = async () => {
+    clearInterval(tick.current)
+    const t = (await ctl.current?.stop().catch(() => '')) ?? ''
+    ctl.current = null
+    if (t) setText(t)
+    setRec('idle')
+  }
+  const send = async () => {
+    setBusy(true)
+    setErr('')
+    try {
+      const j = await post<{ result: AiRes }>('/api/atocx/ai', { kind, task: d.bank.task, topicId: d.topic.id, answer: text, seconds: secs })
+      setRes(j.result)
+      window.scrollTo({ top: 0 })
+    } catch (e: any) {
+      setErr(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="mx-auto max-w-xl">
+      <div className="flex items-center justify-between">
+        <button onClick={onExit} className="text-sm font-semibold text-slate-500">✕ Шығу</button>
+        <span className="text-sm font-semibold text-slate-500">{kind === 'writing' ? '✍️ Writing' : '🎙️ Speaking'} · {d.bank.title}</span>
+      </div>
+      {res ? (
+        <div className="mt-4 space-y-4">
+          <div className="flex items-end justify-between rounded-3xl bg-[#0b1430] p-5 text-white">
+            <div>
+              <div className="text-xs text-white/60">ИИ бағасы (алдын ала)</div>
+              <div className="text-4xl font-black">{res.band}<span className="text-base font-semibold text-white/50"> {SCALE[d.exam]}</span></div>
+            </div>
+            <div className="text-right text-xs text-white/70">
+              {Object.entries(res.scores).map(([k, v]) => <div key={k}>{CRIT[k] ?? k}: <b className="text-white">{v}</b></div>)}
+            </div>
+          </div>
+          {res.summary && <p className="rounded-2xl bg-slate-50 p-4 text-[15px] leading-relaxed">{res.summary}</p>}
+          {res.fixes.length > 0 && (
+            <section className="rounded-2xl border border-slate-200 bg-white p-4">
+              <h3 className="font-extrabold">Қателер және түзету</h3>
+              <div className="mt-2 space-y-2">
+                {res.fixes.map((f, i) => (
+                  <div key={i} className="text-sm">
+                    <span className="rounded bg-red-50 px-1 text-red-700 line-through">{f.from}</span> → <span className="rounded bg-emerald-50 px-1 font-semibold text-emerald-800">{f.to}</span>
+                    <div className="text-xs text-slate-500">{f.why}</div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+          {res.improve.length > 0 && (
+            <section className="rounded-2xl border border-slate-200 bg-white p-4">
+              <h3 className="font-extrabold">Келесі жолы</h3>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">{res.improve.map((x, i) => <li key={i}>{x}</li>)}</ul>
+            </section>
+          )}
+          {res.better && (
+            <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+              <h3 className="font-extrabold text-emerald-900">Жақсартылған нұсқа</h3>
+              <p className="mt-1 text-[15px] italic text-emerald-900">{res.better}</p>
+            </section>
+          )}
+          {res.note && <p className="text-xs text-slate-500">{res.note}</p>}
+          <button onClick={onExit} className="w-full rounded-2xl bg-blue-600 py-3 text-lg font-extrabold text-white">Жоспарға оралу →</button>
+        </div>
+      ) : (
+        <>
+          <section className="mt-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="text-xs font-semibold uppercase tracking-wide text-slate-400">{d.bank.hint}</div>
+            <p className="mt-2 whitespace-pre-line text-[16px] font-semibold leading-relaxed">{d.topic.text}</p>
+          </section>
+          {!d.available && <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">ИИ-бағалау әзірге қосылмаған — мұғаліміңе айт.</p>}
+          {kind === 'writing' ? (
+            <>
+              <textarea value={text} onChange={(e) => setText(e.target.value)} rows={12} placeholder="Жауабыңды ағылшынша жаз…" className="mt-4 w-full rounded-2xl border-2 border-slate-200 p-4 text-[16px] leading-relaxed outline-none focus:border-blue-600" spellCheck={false} autoCorrect="off" />
+              <div className="mt-1 flex justify-between text-xs text-slate-500">
+                <span>{words} сөз{d.bank.minWords ? ` · кемінде ${d.bank.minWords}` : ''}</span>
+                <span>⏱ {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, '0')}</span>
+              </div>
+            </>
+          ) : (
+            <section className="mt-4 rounded-3xl border border-slate-200 bg-white p-5 text-center">
+              {rec === 'prep' ? (
+                <><div className="text-sm text-slate-500">Дайындал</div><div className="text-5xl font-black tabular-nums">{secs}</div></>
+              ) : rec === 'rec' ? (
+                <>
+                  <div className="text-sm font-bold text-red-600">● Жазылып жатыр · {secs} с{d.bank.seconds ? ` / ${d.bank.seconds}` : ''}</div>
+                  <button onClick={stopRec} className="mt-3 w-full rounded-2xl bg-red-600 py-4 text-lg font-extrabold text-white">■ Тоқтату</button>
+                </>
+              ) : (
+                <button onClick={startRec} disabled={!speechSupported()} className="w-full rounded-2xl bg-blue-600 py-4 text-lg font-extrabold text-white disabled:opacity-40">🎙️ {text ? 'Қайта жазу' : 'Жауап беруді бастау'}</button>
+              )}
+              {text && <p className="mt-3 rounded-xl bg-slate-50 p-3 text-left text-sm text-slate-700">{text}</p>}
+              {!speechSupported() && <p className="mt-2 text-xs text-slate-500">Бұл браузерде дауысты тану жоқ. Chrome не Safari-де аш.</p>}
+            </section>
+          )}
+          {err && <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{err}</p>}
+          <button disabled={busy || rec !== 'idle' || !text.trim() || !d.available || left <= 0} onClick={send} className="mt-4 w-full rounded-2xl bg-blue-600 py-3 text-lg font-extrabold text-white disabled:opacity-40">
+            {busy ? 'ИИ тексеріп жатыр… (≈30 с)' : left <= 0 ? 'Бүгінгі шек бітті' : 'Тексеруге жіберу →'}
+          </button>
+          <p className="mt-2 text-center text-xs text-slate-400">Бүгін қалды: {Math.max(0, left)} · баға алдын ала, мұғалім нақтылай алады</p>
+        </>
+      )}
+    </div>
+  )
+}
+
+
+// ─── Duolingo English Test · толық mock ───
+type DetStart = { id: string; questions: Q[]; writing: { title: string; hint: string; minWords?: number; topic: { id: string; text: string } }; speaking: { title: string; hint: string; seconds?: number; prep?: number; topic: { id: string; text: string } }; ai: boolean }
+type DetRes = { overall: number; sections: Record<'reading' | 'listening' | 'writing' | 'speaking', { score: number | null }>; correct: number; total: number; ai: { writing?: AiRes; speaking?: AiRes } }
+
+function DetMock({ onExit }: { onExit: () => void }) {
+  const [st, setSt] = useState<DetStart | null>(null)
+  const [stage, setStage] = useState<'intro' | 'q' | 'write' | 'speak' | 'busy' | 'done'>('intro')
+  const [i, setI] = useState(0)
+  const [ans, setAns] = useState<Record<string, string>>({})
+  const [wText, setWText] = useState('')
+  const [sText, setSText] = useState('')
+  const [secs, setSecs] = useState(0)
+  const [rec, setRec] = useState(false)
+  const [res, setRes] = useState<DetRes | null>(null)
+  const [err, setErr] = useState('')
+  const ctl = useRef<SpeechCtl | null>(null)
+  const t0 = useRef(0)
+  useEffect(() => {
+    if (stage !== 'write' && !(stage === 'speak' && rec)) return
+    t0.current = t0.current || Date.now()
+    const t = setInterval(() => setSecs(Math.round((Date.now() - t0.current) / 1000)), 500)
+    return () => clearInterval(t)
+  }, [stage, rec])
+  const start = async () => {
+    setErr('')
+    try {
+      const j = await post<DetStart>('/api/atocx/detmock', { action: 'start' })
+      setSt(j)
+      setStage('q')
+    } catch (e: any) {
+      setErr(e.message)
+    }
+  }
+  const finish = async (speakSecs: number) => {
+    if (!st) return
+    setStage('busy')
+    try {
+      const j = await post<{ result: DetRes }>('/api/atocx/detmock', {
+        action: 'finish',
+        id: st.id,
+        answers: st.questions.map((q) => ({ id: q.id, answer: ans[q.id] ?? '' })),
+        writing: { text: wText, seconds: wSecs.current },
+        speaking: { text: sText, seconds: speakSecs },
+      })
+      setRes(j.result)
+      setStage('done')
+      window.scrollTo({ top: 0 })
+    } catch (e: any) {
+      setErr(e.message)
+      setStage('speak')
+    }
+  }
+  const wSecs = useRef(0)
+  if (stage === 'intro')
+    return (
+      <div className="mx-auto max-w-xl">
+        <button onClick={onExit} className="text-sm font-semibold text-slate-500">✕ Шығу</button>
+        <section className="mt-3 rounded-3xl bg-[#0b1430] p-6 text-white">
+          <div className="text-xs font-bold uppercase tracking-[.18em] text-[#9db8ff]">Duolingo English Test · mock</div>
+          <h1 className="mt-1 text-2xl font-extrabold">Толық сынақ · ≈30 минут</h1>
+          <ul className="mt-3 space-y-1.5 text-sm text-white/80">
+            <li>📖 Read and Select · Complete the Words · Interactive Reading</li>
+            <li>🎧 Listen and Type · диалог</li>
+            <li>✍️ Writing Sample (5 мин) · 🎙️ Speaking Sample (1–3 мин)</li>
+          </ul>
+          <p className="mt-3 text-xs text-white/60">Нәтиже: 10–160 шкаласында жалпы балл және 4 бөлім. Writing пен Speaking-ті ИИ бағалайды. Тест кезінде дұрыс жауап көрсетілмейді.</p>
+          {err && <p className="mt-3 rounded-xl bg-red-500/20 px-3 py-2 text-sm">{err}</p>}
+          <button onClick={start} className="mt-5 w-full rounded-2xl bg-[#5b86ff] py-3.5 text-lg font-extrabold">Бастау →</button>
+        </section>
+      </div>
+    )
+  if (!st) return null
+  if (stage === 'q') {
+    const q = st.questions[i]
+    const v = ans[q.id] ?? ''
+    return (
+      <div className="mx-auto max-w-xl">
+        <div className="flex items-center justify-between text-sm font-semibold text-slate-500">
+          <span>🦉 Duolingo mock</span>
+          <span>{i + 1} / {st.questions.length + 2}</span>
+        </div>
+        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-blue-600" style={{ width: `${(i / (st.questions.length + 2)) * 100}%` }} /></div>
+        <div className="mt-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+          <QCard key={q.id} q={q} value={v} onChange={(x) => setAns({ ...ans, [q.id]: x })} />
+        </div>
+        <button disabled={!complete(q, v)} onClick={() => { if (i === st.questions.length - 1) { setStage('write'); t0.current = 0; setSecs(0) } else setI(i + 1); window.scrollTo({ top: 0 }) }} className="mt-4 w-full rounded-2xl bg-blue-600 py-3 text-lg font-extrabold text-white disabled:opacity-40">Келесі →</button>
+      </div>
+    )
+  }
+  if (stage === 'write') {
+    const n = wText.trim().split(/\s+/).filter(Boolean).length
+    return (
+      <div className="mx-auto max-w-xl">
+        <div className="text-sm font-semibold text-slate-500">✍️ {st.writing.title} · ⏱ {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, '0')} / 5:00</div>
+        <section className="mt-3 rounded-3xl border border-slate-200 bg-white p-5"><div className="text-xs text-slate-400">{st.writing.hint}</div><p className="mt-2 font-semibold">{st.writing.topic.text}</p></section>
+        <textarea value={wText} onChange={(e) => setWText(e.target.value)} rows={9} spellCheck={false} autoCorrect="off" className="mt-3 w-full rounded-2xl border-2 border-slate-200 p-4 text-[16px] outline-none focus:border-blue-600" placeholder="Ағылшынша жаз…" />
+        <div className="text-xs text-slate-500">{n} сөз · кемінде 50</div>
+        <button onClick={() => { wSecs.current = secs; setStage('speak'); t0.current = 0; setSecs(0); window.scrollTo({ top: 0 }) }} className="mt-3 w-full rounded-2xl bg-blue-600 py-3 text-lg font-extrabold text-white">Келесі: Speaking →</button>
+      </div>
+    )
+  }
+  if (stage === 'speak' || stage === 'busy')
+    return (
+      <div className="mx-auto max-w-xl">
+        <div className="text-sm font-semibold text-slate-500">🎙️ {st.speaking.title}</div>
+        <section className="mt-3 rounded-3xl border border-slate-200 bg-white p-5"><div className="text-xs text-slate-400">{st.speaking.hint}</div><p className="mt-2 font-semibold">{st.speaking.topic.text}</p></section>
+        <section className="mt-3 rounded-3xl border border-slate-200 bg-white p-5 text-center">
+          {rec ? (
+            <>
+              <div className="text-sm font-bold text-red-600">● Жазылып жатыр · {secs} с</div>
+              <button onClick={async () => { const t = (await ctl.current?.stop().catch(() => '')) ?? ''; if (t) setSText(t); setRec(false) }} className="mt-3 w-full rounded-2xl bg-red-600 py-4 text-lg font-extrabold text-white">■ Тоқтату</button>
+            </>
+          ) : (
+            <button disabled={!speechSupported() || stage === 'busy'} onClick={() => { const c = startSpeech((t) => setSText(t)); if (!c) return setErr('Бұл браузер сөйлеуді танымайды'); ctl.current = c; t0.current = Date.now(); setSecs(0); setRec(true) }} className="w-full rounded-2xl bg-blue-600 py-4 text-lg font-extrabold text-white disabled:opacity-40">🎙️ {sText ? 'Қайта жазу' : 'Сөйлеуді бастау'}</button>
+          )}
+          {sText && <p className="mt-3 rounded-xl bg-slate-50 p-3 text-left text-sm">{sText}</p>}
+        </section>
+        {err && <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{err}</p>}
+        <button disabled={rec || stage === 'busy'} onClick={() => finish(secs)} className="mt-4 w-full rounded-2xl bg-emerald-600 py-3 text-lg font-extrabold text-white disabled:opacity-40">{stage === 'busy' ? 'Тексерілуде… (≈30 с)' : 'Сынақты аяқтау →'}</button>
+      </div>
+    )
+  if (!res) return null
+  const SN: Record<string, string> = { reading: '📖 Reading', listening: '🎧 Listening', writing: '✍️ Writing', speaking: '🎙️ Speaking' }
+  return (
+    <div className="mx-auto max-w-xl">
+      <section className="rounded-3xl bg-[#0b1430] p-6 text-white">
+        <div className="text-xs font-bold uppercase tracking-[.18em] text-[#9db8ff]">Duolingo mock · нәтиже</div>
+        <div className="mt-2 text-5xl font-black">{res.overall}<span className="text-lg font-semibold text-white/50"> / 160</span></div>
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          {Object.entries(res.sections).map(([k, v]) => (
+            <div key={k} className="rounded-xl bg-white/10 px-3 py-2">
+              <div className="text-xs text-white/70">{SN[k]}</div>
+              <div className="text-xl font-extrabold">{v.score ?? '—'}</div>
+            </div>
+          ))}
+        </div>
+        <p className="mt-3 text-xs text-white/60">Тапсырмалар: {res.correct}/{res.total} дұрыс. Нәтиже болжамға қосылды. Бұл — ресми DET емес, жаттығу баллы.</p>
+      </section>
+      {(['writing', 'speaking'] as const).map((k) => res.ai?.[k] ? (
+        <section key={k} className="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
+          <h3 className="font-extrabold">{SN[k]} · {res.ai[k]!.band}</h3>
+          <p className="mt-1 text-sm">{res.ai[k]!.summary}</p>
+          {res.ai[k]!.fixes.slice(0, 4).map((f, i) => <div key={i} className="mt-1 text-sm"><span className="text-red-600 line-through">{f.from}</span> → <b className="text-emerald-700">{f.to}</b></div>)}
+        </section>
+      ) : null)}
+      <button onClick={onExit} className="mt-4 w-full rounded-2xl bg-blue-600 py-3 text-lg font-extrabold text-white">Жоспарға оралу →</button>
+    </div>
   )
 }

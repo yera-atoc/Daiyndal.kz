@@ -133,7 +133,7 @@ export async function submitBlock(me: Student, attemptId: string, answers: { id:
     ids.add(id)
     checks.push({ id, c })
   }
-  const need = step.skill === 'reading' ? placementBlock('reading', step.level).length : BLOCK_SIZE[step.skill]
+  const need = BLOCK_SIZE[step.skill]
   if (checks.length !== need) throw new AtocxError('Барлық сұраққа жауап бер')
   const block: Block = { skill: step.skill, level: step.level, correct: checks.filter((x) => x.c.correct).length, total: checks.length, wrong: checks.filter((x) => !x.c.correct).map((x) => x.id), at: new Date().toISOString() }
   const blocks = [...a.blocks, block]

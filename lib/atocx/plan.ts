@@ -30,6 +30,22 @@ export async function saveGoal(me: Student, g: Goal) {
 
 /** Соңғы IELTS / TOEFL mock (Белес кабинетімен байланысқан CRM оқушысы бойынша) → дағдылардың CEFR индексі */
 async function lastMock(btId: string): Promise<Inputs['mock']> {
+  const [crm, det] = await Promise.all([crmMock(btId).catch(() => null), detMockLast(btId).catch(() => null)])
+  if (crm && det) return crm.at >= det.at ? crm : det
+  return crm ?? det
+}
+
+/** Кабинеттегі Duolingo mock-тың соңғы нәтижесі */
+async function detMockLast(btId: string): Promise<Inputs['mock']> {
+  const { data } = await supabaseAdmin.from('atocx_detmock').select('result, finished_at').eq('student_id', btId).not('finished_at', 'is', null).order('finished_at', { ascending: false }).limit(1)
+  const r = data?.[0]?.result
+  if (!r?.sections) return null
+  const idx: Partial<Record<ExamSkill, number>> = {}
+  for (const k of EXAM_SKILLS) if (typeof r.sections[k]?.idx === 'number') idx[k] = r.sections[k].idx
+  return Object.keys(idx).length ? { at: data![0].finished_at, idx } : null
+}
+
+async function crmMock(btId: string): Promise<Inputs['mock']> {
   const st = await supabaseAdmin.from('students').select('id').eq('bt_student_id', btId)
   const ids = (st.data ?? []).map((x: any) => x.id)
   if (st.error || !ids.length) return null
@@ -61,7 +77,7 @@ export type PlanItem = {
   sub: string
   minutes: number
   done: boolean
-  action: { type: 'review' } | { type: 'vocab' } | { type: 'drill'; skill: DrillSkill; item: 'drill' | 'skill' | 'det' } | { type: 'link'; href: string; manual: true } | { type: 'placement' }
+  action: { type: 'ai'; kind: 'writing' | 'speaking' } | { type: 'detmock' } | { type: 'review' } | { type: 'vocab' } | { type: 'drill'; skill: DrillSkill; item: 'drill' | 'skill' | 'det' } | { type: 'link'; href: string; manual: true } | { type: 'placement' }
 }
 
 export type PrepView = {
@@ -112,12 +128,13 @@ async function planStreak(studentId: string, today: string): Promise<number> {
 export async function prepView(me: Student, ax?: AtocxView): Promise<PrepView> {
   if (!examPrepEnabled(me.group_id)) return { enabled: false, goal: null, plan: [], streak: 0 }
   const today = almatyDay()
-  const [goal, view, vocab, mock, done] = await Promise.all([
+  const [goal, view, vocab, mock, done, ai] = await Promise.all([
     getGoal(me.id),
     ax ? Promise.resolve(ax) : atocxView(me),
     vocabLevelEnabled(me.group_id) ? vocabView(me).catch(() => null) : Promise.resolve(null),
     lastMock(me.id).catch(() => null),
     planLog(me.id, today),
+    aiRecent(me.id),
   ])
   const v = vocab && vocab.enabled ? vocab : null
   if (v?.today.done && !done.includes('vocab')) {
@@ -126,9 +143,10 @@ export async function prepView(me: Student, ax?: AtocxView): Promise<PrepView> {
   }
   const p = view.last
   const inp: Inputs = {
-    placement: p ? { vocab: p.skills.vocab.level, grammar: p.skills.grammar.level, reading: p.skills.reading.level, sentence: p.skills.sentence.level, at: p.at } : null,
+    placement: p ? { vocab: p.skills.vocab.level, grammar: p.skills.grammar.level, reading: p.skills.reading.level, sentence: p.skills.sentence.level, listening: p.skills.listening ? p.skills.listening.level : undefined, at: p.at } : null,
     vocab: v ? { level: v.level.level, progress: v.level.top ? 0.9 : v.level.passes / v.level.need } : null,
     mock,
+    ai,
   }
   const est = estimate(inp)
   const exam = goal?.exam ?? 'ielts'
@@ -150,7 +168,10 @@ export async function prepView(me: Student, ax?: AtocxView): Promise<PrepView> {
     // Емтихан дағдысы: ең әлсізі; Listening/Speaking әлі тексерілмесе — соларға басымдық
     const ranked = [...EXAM_SKILLS].sort((a, b) => (est.skills[a].idx ?? -1) - (est.skills[b].idx ?? -1))
     const sk = ranked[dayN % 2 === 0 ? 0 : 1]
-    if (sk === 'listening') {
+    if (sk === 'writing' || sk === 'speaking') {
+      const w = sk === 'writing'
+      plan.push({ id: 'skill', icon: w ? '✍️' : '🎙️', title: w ? 'Writing · ИИ тексереді' : 'Speaking · ИИ тексереді', sub: w ? 'Жаз — бағаң, қателерің және жақсартылған нұсқа бірден шығады' : 'Сұраққа дауыстап жауап бер — ИИ бағалайды', minutes: w ? 20 : 10, done: done.includes('skill'), action: { type: 'ai', kind: sk } })
+    } else if (sk === 'listening') {
       // Listening — кабинеттің ішінде: браузер сөз бен сөйлемді дауыстап оқиды
       plan.push({ id: 'skill', icon: '🎧', title: `Listening жаттығуы · ${p.overall}`, sub: 'Тыңда: сөздің аудармасын таңда, сөйлемді құрастыр', minutes: 8, done: done.includes('skill'), action: { type: 'drill', skill: 'listening', item: 'skill' } })
     } else {
@@ -162,6 +183,8 @@ export async function prepView(me: Student, ax?: AtocxView): Promise<PrepView> {
     // Сенбі: толық mock (соңғы 21 күнде тапсырмаса)
     const sat = new Date(Date.parse(today)).getUTCDay() === 6
     const oldMock = !mock || Date.now() - Date.parse(mock.at) > 21 * 86400000
+    if (sat && oldMock && exam === 'det')
+      plan.push({ id: 'mock', icon: '🏁', title: 'Duolingo mock · толық тест', sub: 'Аптасына бір рет: Reading, Listening, Writing, Speaking — 10–160 балл', minutes: 30, done: done.includes('mock'), action: { type: 'detmock' } })
     if (sat && oldMock && exam !== 'det')
       plan.push({ id: 'mock', icon: '🏁', title: `${E.short} mock · толық тест`, sub: 'Аптасына бір рет — нақты емтихан форматында', minutes: 120, done: done.includes('mock'), action: { type: 'link', href: E.portal ?? '/ielts', manual: true } })
   }
@@ -184,3 +207,14 @@ export async function prepView(me: Student, ax?: AtocxView): Promise<PrepView> {
 }
 
 const lvIdx = (l: Cefr | null) => (l ? CEFR.indexOf(l) : -1)
+
+/** Соңғы 60 күндегі ИИ-бағалар: әр дағдының соңғы 3 нәтижесінің орташасы */
+async function aiRecent(studentId: string): Promise<Inputs['ai']> {
+  const { data } = await supabaseAdmin.from('atocx_ai').select('kind, idx, created_at').eq('student_id', studentId).gte('created_at', new Date(Date.now() - 60 * 86400000).toISOString()).order('created_at', { ascending: false }).limit(30)
+  const out: NonNullable<Inputs['ai']> = {}
+  for (const k of ['writing', 'speaking'] as const) {
+    const rows = (data ?? []).filter((r) => r.kind === k && r.idx !== null).slice(0, 3)
+    if (rows.length) out[k] = { idx: rows.reduce((a, r) => a + Number(r.idx), 0) / rows.length, at: rows[0].created_at }
+  }
+  return Object.keys(out).length ? out : null
+}

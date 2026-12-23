@@ -6,20 +6,22 @@ import { VOCAB_TOPICS } from '../vocabCefrTopics'
 import { GRAMMAR_BANK } from './grammarBank'
 import { READING_BANK } from './readingBank'
 import SENT_JSON from './sentenceBank.json'
+import { LISTENING_BANK } from './listeningBank'
 
-export type Skill = 'vocab' | 'grammar' | 'reading' | 'sentence'
-export const SKILLS: Skill[] = ['vocab', 'grammar', 'reading', 'sentence']
-export const SKILL_NAMES: Record<Skill, string> = { vocab: 'Vocabulary', grammar: 'Grammar', reading: 'Reading', sentence: 'Сөйлем құрау' }
+export type Skill = 'vocab' | 'grammar' | 'reading' | 'listening' | 'sentence'
+export const SKILLS: Skill[] = ['vocab', 'grammar', 'reading', 'listening', 'sentence']
+export const SKILL_NAMES: Record<Skill, string> = { vocab: 'Vocabulary', grammar: 'Grammar', reading: 'Reading', listening: 'Listening', sentence: 'Сөйлем құрау' }
 
 /** Клиентке берілетін сұрақ (кілтсіз) */
 /** Дағды (деңгей тестінің 4 бөлімі + күнделікті жаттығудағы Listening және Duolingo тапсырмалары) */
-export type AnySkill = Skill | 'listening' | 'det'
-type QBase = { id: string; level: Cefr; topic: string; prompt: string; hint?: string; /** Дауыстап оқылатын мәтін (Listening) */ say?: string }
+export type AnySkill = Skill | 'det'
+type QBase = { id: string; level: Cefr; topic: string; prompt: string; hint?: string; /** Дауыстап оқылатын мәтін (Listening) */ say?: string; /** Диалог: сөйлеушілер екі дауыспен оқылады */ audio?: ['A' | 'B', string][] }
 export type Q =
   | (QBase & { kind: 'mc'; skill: AnySkill; passage?: { title: string; text: string }; options: string[] })
   | (QBase & { kind: 'build'; skill: AnySkill; tiles: string[] })
   | (QBase & { kind: 'select'; skill: 'det'; words: string[] }) // Duolingo · Read and Select: шын сөздерді белгіле
   | (QBase & { kind: 'ctest'; skill: 'det'; parts: (string | { pre: string; n: number })[] }) // Duolingo · Complete the words
+  | (QBase & { kind: 'type'; skill: AnySkill }) // Duolingo · Listen and Type: естігенін жаз
 
 type W = [string, string, string]
 const VB = BANK_JSON as Record<Cefr, W[][]>
@@ -115,6 +117,8 @@ export function questionFor(id: string): Q | null {
   if (k === 'vr' && CEFR.includes(a as Cefr) && VB[a as Cefr]?.[+b]?.[+c]) return vocabRevQ(a as Cefr, +b, +c)
   if (k === 'lv' && CEFR.includes(a as Cefr) && VB[a as Cefr]?.[+b]?.[+c]) return listenWordQ(a as Cefr, +b, +c)
   if (k === 'ls' && CEFR.includes(a as Cefr)) return listenSentQ(a as Cefr, +b)
+  if (k === 'l') return dialogQ(a, +b)
+  if (k === 'lt' && CEFR.includes(a as Cefr)) return listenTypeQ(a as Cefr, +b)
   if (k === 'g') return grammarQ(a)
   if (k === 'r') return readingQ(a, +b)
   if (k === 's' && CEFR.includes(a as Cefr)) return sentenceQ(a as Cefr, +b)
@@ -138,12 +142,27 @@ export function check(id: string, answer: string): Check | null {
     const opt = k === 'vr' ? w[0] : vText(w)
     return { correct: ans === opt, right: `${w[0]} — ${vText(w)}`, option: opt, skill: k === 'vr' ? 'vocab' : 'listening', level: a as Cefr, topic: VOCAB_TOPICS[a as Cefr][+b][0] }
   }
+  if (k === 'lt') {
+    const s = SB[a as Cefr]?.[+b]
+    if (!s) return null
+    // Бір әріптік қате кешіріледі (сөздердің 90 %-ы дұрыс болса)
+    const want = normSentence(s[0]).split(' ')
+    const got = normSentence(ans).split(' ')
+    const okW = want.filter((w, i) => got[i] === w).length
+    return { correct: okW / want.length >= 0.9 && Math.abs(got.length - want.length) <= 1, right: s[0], why: s[1], skill: 'listening', level: a as Cefr, topic: 'Listen and Type' }
+  }
   if (k === 'ls') {
     const s = SB[a as Cefr]?.[+b]
     if (!s) return null
     return { correct: normSentence(ans) === normSentence(s[0]), right: s[0], why: s[1], skill: 'listening', level: a as Cefr, topic: s[2] }
   }
   if (k === 'ds' || k === 'dc') return detCheck(id, ans)
+  if (k === 'l') {
+    const t = LISTENING_BANK.find((x) => x.id === a)
+    const q = t?.q[+b]
+    if (!t || !q) return null
+    return { correct: ans === q[1], right: q[1], option: q[1], skill: 'listening', level: t.level, topic: t.title }
+  }
   if (k === 'g') {
     const g = GRAMMAR_BANK.find((x) => x.id === a)
     if (!g) return null
@@ -166,9 +185,9 @@ export function check(id: string, answer: string): Check | null {
 
 // ─── Деңгей тесті ───
 /** Бір деңгейдің блогындағы сұрақ саны */
-export const BLOCK_SIZE: Record<Skill, number> = { vocab: 8, grammar: 6, reading: 6, sentence: 3 }
+export const BLOCK_SIZE: Record<Skill, number> = { vocab: 8, grammar: 6, reading: 6, listening: 6, sentence: 3 }
 export const BLOCK_PASS = 0.6
-export const PLACEMENT_VERSION = 2
+export const PLACEMENT_VERSION = 3
 /** Блок өтті ме: таңдау сұрақтарында кездейсоқ табу түзетіледі (4 нұсқа: (дұрыс − қате/3) / барлығы ≥ 60 %).
  *  Мыс. 8 сұрақтан 6 дұрыс → 67 % (өтті), 5 дұрыс → 50 % (өтпеді). Сөйлем құрауда табу мүмкін емес — жай 60 %. */
 export function blockPassed(b: Pick<Block, 'skill' | 'correct' | 'total'>): boolean {
@@ -190,8 +209,10 @@ export function placementBlock(skill: Skill, level: Cefr): Q[] {
   if (skill === 'grammar') {
     return shuffle(GRAMMAR_BANK.filter((g) => g.level === level)).slice(0, BLOCK_SIZE.grammar).map((g) => grammarQ(g.id)!)
   }
+  if (skill === 'listening') return LISTENING_BANK.filter((x) => x.level === level).flatMap((t) => t.q.map((_, i) => dialogQ(t.id, i)!))
   if (skill === 'reading') {
-    return READING_BANK.filter((x) => x.level === level).flatMap((t) => t.q.map((_, i) => readingQ(t.id, i)!))
+    // Әр деңгейде 4 мәтін бар — кездейсоқ 2-уі (6 сұрақ)
+    return shuffle(READING_BANK.filter((x) => x.level === level)).slice(0, 2).flatMap((t) => t.q.map((_, i) => readingQ(t.id, i)!))
   }
   return shuffle(SENT_OK[level]).slice(0, BLOCK_SIZE.sentence).map((i) => sentenceQ(level, i)!)
 }
@@ -220,6 +241,7 @@ export function placementResult(blocks: Block[], weakTopics: { skill: Skill; top
     const mine = blocks.filter((b) => b.skill === sk)
     let lvl: Cefr | null = null
     for (const b of mine) if (blockPassed(b)) lvl = b.level
+    if (!mine.length) continue // ескі нұсқадағы тестте бұл бөлім болмаған
     const correct = mine.reduce((a, b) => a + b.correct, 0)
     const total = mine.reduce((a, b) => a + b.total, 0)
     skills[sk] = { level: lvl, label: lvl ?? 'A1-ден төмен', correct, total }
@@ -264,20 +286,47 @@ export function drillSet(skill: DrillSkill, level: Cefr): Q[] {
     return ts.map((t) => vocabQ(level, t, rnd(Math.random, VB[level][t].length)))
   }
   if (skill === 'listening') {
-    // 4 сөз (естіп, аудармасын таңда) + 4 сөйлем (естіп, сөздерден құра)
-    const ts = shuffle(VB[level].map((_, t) => t)).slice(0, 4)
+    // Диалог (3 сұрақ) + 3 сөз (естіп, аудармасын таңда) + 2 сөйлем (естіп, сөздерден құра)
+    const d = shuffle(LISTENING_BANK.filter((x) => x.level === level))[0]
+    const dq = d ? d.q.map((_, i) => dialogQ(d.id, i)!) : []
+    const ts = shuffle(VB[level].map((_, t) => t)).slice(0, 3)
     const words = ts.map((t) => listenWordQ(level, t, rnd(Math.random, VB[level][t].length)))
-    const sents = shuffle(SENT_OK[level]).slice(0, 4).map((k) => listenSentQ(level, k)!)
-    return [...words, ...sents]
+    const sents = shuffle(SENT_OK[level]).slice(0, 2).map((k) => listenSentQ(level, k)!)
+    return [...dq, ...words, ...sents]
   }
   if (skill === 'det') return detSet(level)
   return shuffle(SENT_OK[level]).slice(0, DRILL_SIZE.sentence).map((k) => sentenceQ(level, k)!)
 }
 
 // ─── Listening (браузер дауыстап оқиды) ───
+function dialogQ(tid: string, qi: number): Q | null {
+  const t = LISTENING_BANK.find((x) => x.id === tid)
+  const q = t?.q[qi]
+  if (!t || !q) return null
+  return { kind: 'mc', id: `l:${tid}:${qi}`, skill: 'listening', level: t.level, topic: t.title, prompt: q[0], hint: t.lines.length > 1 ? 'Диалогты тыңда' : 'Тыңда', audio: t.lines, options: shuffle(q.slice(1)) }
+}
 function listenWordQ(level: Cefr, t: number, i: number): Q {
   const q = vocabQ(level, t, i) as Extract<Q, { kind: 'mc' }>
   return { ...q, id: `lv:${level}:${t}:${i}`, skill: 'listening', prompt: '🔊 Тыңда', say: VB[level][t][i][0], hint: 'Естіген сөздің аудармасын таңда' }
+}
+function listenTypeQ(level: Cefr, i: number): Q | null {
+  const s = SB[level]?.[i]
+  if (!s) return null
+  return { kind: 'type', id: `lt:${level}:${i}`, skill: 'listening', level, topic: 'Listen and Type', prompt: '🔊 Тыңда да, естігеніңді жаз', hint: 'Duolingo · Listen and Type', say: s[0] }
+}
+/** Duolingo mock үшін: деңгейдегі кездейсоқ сұрақтар */
+export const detPick = {
+  select: (level: Cefr) => selectQ(level, Math.random().toString(36).slice(2, 8)),
+  ctest: (level: Cefr) => shuffle(SENT_OK[level]).map((k) => ctestQ(level, k)).find((q) => !!q)!,
+  listenType: (level: Cefr) => listenTypeQ(level, shuffle(SENT_OK[level])[0])!,
+  reading: (level: Cefr) => {
+    const t = shuffle(READING_BANK.filter((x) => x.level === level))[0]
+    return t.q.map((_, i) => readingQ(t.id, i)!)
+  },
+  dialog: (level: Cefr) => {
+    const t = shuffle(LISTENING_BANK.filter((x) => x.level === level))[0]
+    return t.q.map((_, i) => dialogQ(t.id, i)!)
+  },
 }
 function listenSentQ(level: Cefr, i: number): Q | null {
   const q = sentenceQ(level, i) as Extract<Q, { kind: 'build' }> | null

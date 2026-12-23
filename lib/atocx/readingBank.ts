@@ -143,4 +143,117 @@ export const READING_MORE: RText[] = [
   },
 ]
 
-export const READING_BANK: RText[] = [...READING_BASE, ...READING_MORE]
+
+// ── Әр деңгейдің 3- және 4-мәтіні (деңгей тестінде әр деңгейден кездейсоқ 2 мәтін — қайта тапсырғанда жаңа мәтін шығады) ──
+export const READING_EXTRA: RText[] = [
+  {
+    id: 'r-a1c', level: 'A1', title: 'My Pet',
+    text: "I have a dog. His name is Bars. He is three years old. He is big and brown. Bars likes running in the garden and playing with a ball. He does not like the cat next door. Every morning I give him food and water. In the evening my brother and I walk with him in the park.",
+    q: [
+      ['How old is Bars?', 'three', 'two', 'five', 'one'],
+      ['What does Bars like?', 'running and playing with a ball', 'the cat next door', 'sleeping all day', 'swimming in the river'],
+      ['When do they walk in the park?', 'in the evening', 'in the morning', 'at night', 'at lunchtime'],
+    ],
+  },
+  {
+    id: 'r-a1d', level: 'A1', title: 'A Busy Mum',
+    text: "My mum is a teacher. She works at a school in our town. She gets up at six o'clock. She makes breakfast for the family and then goes to work by bus. Her lessons start at eight. After school she checks homework. On Saturdays she does not work. She goes to the market and cooks plov for us.",
+    q: [
+      ['What is the mum’s job?', 'teacher', 'doctor', 'driver', 'cook'],
+      ['How does she go to work?', 'by bus', 'by car', 'on foot', 'by taxi'],
+      ['What does she do on Saturdays?', 'goes to the market and cooks plov', 'works at school', 'checks homework', 'sleeps all day'],
+    ],
+  },
+  {
+    id: 'r-a2c', level: 'A2', title: 'A Rainy Holiday',
+    text: "Last summer my family went to the lake for a week. We wanted to swim and sunbathe, but it rained for four days! At first we were bored and a bit angry. Then my dad found some old board games in the hotel. We played them every evening and laughed a lot. On the fifth day the sun came out, and we finally went swimming. Now we always take board games on holiday.",
+    q: [
+      ['How many days did it rain?', 'four', 'five', 'seven', 'two'],
+      ['What did the family do when it rained?', 'They played board games.', 'They went home.', 'They swam in the rain.', 'They watched TV all day.'],
+      ['What do they do now?', 'They take board games on holiday.', 'They never go to the lake.', 'They go on holiday in winter.', 'They stay at home in summer.'],
+    ],
+  },
+  {
+    id: 'r-a2d', level: 'A2', title: 'Learning to Cook',
+    text: "Timur is fifteen, and until last year he couldn't cook anything. When his parents started working late, he decided to learn. He watched videos online and asked his grandmother for her recipes. His first soup was too salty, and his rice was burnt. But he didn't give up. Now he cooks dinner for the family three times a week, and his favourite dish is lagman. His parents say it is better than in a restaurant.",
+    q: [
+      ['Why did Timur decide to learn to cook?', 'His parents started working late.', 'He wanted to open a restaurant.', 'His school had a cooking class.', 'His grandmother was ill.'],
+      ['What was wrong with his first soup?', 'It was too salty.', 'It was burnt.', 'It was cold.', 'It was too spicy.'],
+      ['How often does he cook dinner now?', 'three times a week', 'every day', 'once a month', 'only at weekends'],
+    ],
+  },
+  {
+    id: 'r-b1c', level: 'B1', title: 'The Library That Changed',
+    text: "Ten years ago, the central library in our town was almost empty. Most people preferred to read online, and the building looked old and uninviting. Then the new director decided to change everything. She added a café, free Wi-Fi and comfortable sofas, and started evening events such as film clubs and coding lessons for teenagers. At first some older readers complained that the library had become too noisy, so a silent floor was created for them. Today the library is one of the busiest places in town, and the number of books borrowed has actually increased.",
+    q: [
+      ['Why was the library almost empty ten years ago?', 'People preferred reading online and the building was unattractive.', 'The library had no books.', 'It was closed for repairs.', 'It was too far from the centre.'],
+      ['How did the director solve the older readers’ complaint?', 'She created a silent floor.', 'She closed the café.', 'She stopped the evening events.', 'She moved the teenagers to another building.'],
+      ['What surprising result is mentioned?', 'More books are borrowed than before.', 'Fewer people visit the library.', 'The café makes more money than the library.', 'Older readers stopped coming.'],
+    ],
+  },
+  {
+    id: 'r-b1d', level: 'B1', title: 'Walking to School',
+    text: "A school in Shymkent has started a programme called 'Walking Bus'. Instead of being driven by their parents, younger pupils walk to school in groups along a fixed route, accompanied by two adult volunteers. The bus 'stops' at certain corners, where more children join. The organisers say the programme has several benefits: children get exercise before lessons, traffic near the school has fallen, and pupils arrive more awake and ready to learn. Some parents were worried about safety at first, but every group wears bright jackets and the route avoids busy roads.",
+    q: [
+      ['What is the "Walking Bus"?', 'children walking to school in groups with adults', 'a new school bus', 'a bus that stops at every house', 'a sports lesson before school'],
+      ['Which benefit is NOT mentioned?', 'Children get better marks in maths.', 'Children get exercise.', 'Traffic near the school has fallen.', 'Pupils arrive more awake.'],
+      ['How were parents’ safety worries addressed?', 'bright jackets and a route that avoids busy roads', 'a police car follows the group', 'only older pupils can take part', 'the walk is shorter in winter'],
+    ],
+  },
+  {
+    id: 'r-b2c', level: 'B2', title: 'The Gig Economy',
+    text: "Delivery riders, freelance designers and app-based taxi drivers are all part of what is known as the 'gig economy', in which people work short-term jobs rather than holding a permanent position. Supporters point to its flexibility: workers can choose when and how much they work, which suits students, parents and those with other commitments. Critics, however, argue that this flexibility often comes at a high price. Gig workers typically have no paid holidays, sick pay or pension, and their income can fluctuate dramatically from week to week. Several countries are now debating whether such workers should be classified as employees, a change that would give them more protection but could also raise prices for consumers.",
+    q: [
+      ['What is the main advantage of gig work according to supporters?', 'flexibility in choosing working hours', 'higher salaries than permanent jobs', 'guaranteed pensions', 'longer holidays'],
+      ['What does "fluctuate dramatically" suggest about gig workers’ income?', 'It can change a lot and is unpredictable.', 'It grows steadily every week.', 'It is always very low.', 'It is paid only once a year.'],
+      ['What possible disadvantage of reclassifying gig workers is mentioned?', 'Prices for consumers could rise.', 'Workers would lose all flexibility immediately.', 'Companies would stop using apps.', 'Students could no longer work.'],
+    ],
+  },
+  {
+    id: 'r-b2d', level: 'B2', title: 'Rewilding',
+    text: "Rewilding is an approach to conservation that aims to restore ecosystems by allowing nature to take care of itself, often by reintroducing species that once lived in an area. One of the best-known examples is the return of wolves to Yellowstone National Park in the United States in 1995. With wolves hunting them, deer began to avoid certain valleys, which allowed trees and plants there to recover. This, in turn, benefited birds, beavers and fish. However, rewilding is not without controversy. Farmers frequently fear for their livestock, and scientists warn that the effects of reintroducing a species are difficult to predict and may take decades to become clear.",
+    q: [
+      ['What is the main idea of rewilding?', 'restoring ecosystems by letting nature recover, sometimes with returned species', 'keeping wild animals in zoos', 'planting forests in cities', 'stopping all hunting in national parks'],
+      ['Why did trees recover in some valleys of Yellowstone?', 'Deer avoided those valleys because of wolves.', 'Farmers planted new trees.', 'The number of beavers fell.', 'It rained more after 1995.'],
+      ['What concern do scientists raise?', 'The effects are hard to predict and slow to appear.', 'Wolves are too expensive to transport.', 'Rewilding always fails.', 'Birds will disappear from the area.'],
+    ],
+  },
+  {
+    id: 'r-c1c', level: 'C1', title: 'The Myth of the Learning Style',
+    text: "Few ideas in education have proved as persistent as the notion that each learner has a preferred 'learning style' — visual, auditory or kinaesthetic — and learns best when teaching is matched to it. The concept is intuitively appealing and remains widely taught in teacher-training courses. Yet when researchers have put the so-called matching hypothesis to rigorous testing, they have found little or no evidence that tailoring instruction to a learner's supposed style improves outcomes. What does appear to matter is matching the method to the content: maps are best learned visually, pronunciation aurally, regardless of the learner. Critics caution that the myth is not harmless, as labelling children may discourage them from engaging with material presented in other ways.",
+    q: [
+      ['What does the "matching hypothesis" claim?', 'People learn best when teaching suits their personal learning style.', 'Content should always be presented visually.', 'Teachers should match students with similar abilities.', 'Learners prefer methods that are easy.'],
+      ['According to research, what actually matters?', 'choosing methods that suit the content being taught', 'identifying each student’s style early', 'using only kinaesthetic activities', 'giving students more homework'],
+      ['Why do critics say the myth is harmful?', 'Labels may stop children engaging with other ways of learning.', 'It makes lessons too expensive.', 'Teachers waste time testing styles.', 'It encourages students to cheat.'],
+    ],
+  },
+  {
+    id: 'r-c1d', level: 'C1', title: 'Cities and Night Light',
+    text: "Artificial light at night has transformed modern life, extending working hours and making streets feel safer. Its costs, however, are only beginning to be fully appreciated. Ecologists have documented how illuminated skies disorient migrating birds and disrupt the behaviour of nocturnal insects, which in turn affects the plants that rely on them for pollination. For humans, exposure to bright light in the evening suppresses melatonin, a hormone that regulates sleep, and has been tentatively linked to a range of health problems. Some cities are responding by switching to warmer, dimmable street lamps and turning lights off in low-traffic areas after midnight — measures that, encouragingly, also reduce energy bills without any measurable increase in crime.",
+    q: [
+      ['How can night light affect plants, according to the text?', 'It disturbs insects that pollinate them.', 'It makes them grow too fast.', 'It burns their leaves.', 'It stops them producing oxygen.'],
+      ['What does the word "tentatively" suggest about the link to health problems?', 'The evidence is not yet conclusive.', 'The link has been fully proved.', 'Doctors reject the link completely.', 'The link concerns only children.'],
+      ['What positive side effect of the new measures is mentioned?', 'lower energy bills without more crime', 'more tourists at night', 'longer working hours', 'brighter streets'],
+    ],
+  },
+  {
+    id: 'r-c2c', level: 'C2', title: 'Translation and Loss',
+    text: "It is something of a truism that poetry is what gets lost in translation, yet the dictum obscures as much as it reveals. Every translation entails choices among competing fidelities — to literal sense, to rhythm, to connotation, to the cultural resonance a word carries in its original setting — and no rendering can honour all of them at once. The translator who preserves a pun may sacrifice the metre; the one who reproduces the metre may flatten an allusion. Paradoxically, some of the most celebrated translations owe their stature precisely to their infidelity, having reimagined the source so thoroughly that they became canonical works in their own right. Loss, on this view, is not the failure of translation but its precondition: the space in which interpretation becomes creation.",
+    q: [
+      ['What is the writer’s attitude to the saying that poetry is lost in translation?', 'It is partly true but oversimplifies the issue.', 'It is completely false.', 'It applies only to bad translators.', 'It is the most accurate view of translation.'],
+      ['Why can no translation honour all fidelities?', 'Choices made to keep one feature often sacrifice another.', 'Translators rarely know both languages well.', 'Poems are too long to translate fully.', 'Readers prefer literal translations.'],
+      ['What does the final sentence suggest?', 'Loss in translation can open space for creativity.', 'Translation should be avoided where possible.', 'Only literal translations are valuable.', 'Interpretation is impossible in poetry.'],
+    ],
+  },
+  {
+    id: 'r-c2d', level: 'C2', title: 'The Attention Economy',
+    text: "In an economy where information is abundant, it is attention that becomes scarce — an observation made by the economist Herbert Simon decades before the advent of social media. Platforms whose revenue depends on advertising have every incentive to capture and retain as much of our attention as possible, and they have become extraordinarily adept at doing so, deploying infinite scroll, variable rewards and personalised feeds engineered through relentless experimentation. Critics argue that this amounts to a misalignment of interests: what maximises engagement is not necessarily what serves users' wellbeing or a healthy public discourse. Proposed remedies range from regulation of design practices to subscription models that would sever the link between profit and time spent, though each raises thorny questions of its own.",
+    q: [
+      ['What was Herbert Simon’s point?', 'When information is plentiful, attention becomes scarce.', 'Social media will replace newspapers.', 'Advertising is the best business model.', 'People can process unlimited information.'],
+      ['What "misalignment of interests" do critics describe?', 'Maximising engagement may not benefit users.', 'Users want more advertisements than platforms show.', 'Advertisers and platforms compete for profit.', 'Governments and companies disagree about taxes.'],
+      ['How would subscription models address the problem?', 'by breaking the link between profit and users’ time spent', 'by making advertising more personalised', 'by increasing the amount of content', 'by banning infinite scroll'],
+    ],
+  },
+]
+
+export const READING_BANK: RText[] = [...READING_BASE, ...READING_MORE, ...READING_EXTRA]
