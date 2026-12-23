@@ -7,6 +7,7 @@ import { eveningVocabEnabled, eveningVocabExam, eveningVocabId, isEveningVocabId
 import { almatyDay, dailyVocabKind, dailyVocabExam, dailyVocabId, isDailyVocabId } from '@/lib/vocabDaily'
 import { DEFAULT_SUBJECTS, examFor, liveSubjects, opensLater, examTitle, gradeSubject, ranking, rowTotal, shortName } from '@/lib/bilimTest'
 import { resultSummary } from '@/lib/bilimTestResults'
+import { isLevelVocabId } from '@/lib/vocabLevel'
 import { seasonView } from '@/lib/bilimSeasonServer'
 import { seasonFor } from '@/lib/bilimSeason'
 
@@ -43,6 +44,8 @@ export async function GET() {
     const drills = all.filter(
       (e) =>
         e.practice &&
+        // Vocabulary бөлімінің тесттері (Daily Vocabulary, өзі жасаған) — өз бетінде көрсетіледі
+        !isLevelVocabId(e.id) &&
         !(isDailyVocabId(e.id) && e.id.slice(-10) < monthAgo) &&
         // Кіші сыныптар тобында ересектердің (A1–A2) күнделікті тесті көрінбейді
         !(vk !== 'std' && /_vocab-day-\d/.test(e.id))

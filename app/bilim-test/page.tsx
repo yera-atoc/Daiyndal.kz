@@ -57,6 +57,8 @@ import { shortsFor } from '@/lib/shorts'
 import Shorts from '@/components/bilim/Shorts'
 import CefrCard from '@/components/bilim/CefrCard'
 import Watermark from '@/components/Watermark'
+import VocabHub, { VocabDailyBanner, useVocab } from '@/components/bilim/VocabHub'
+import { vocabLevelEnabled } from '@/lib/vocabLevel'
 
 type OpenExam = { id: string; title: string; shuffle?: boolean; standalone?: boolean; weekly?: boolean; subjects: (SheetSubject & { open: boolean; done: boolean })[] }
 type Summary = {
@@ -280,11 +282,17 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
     if (pp) setPopup(pp.text)
   }, [opening?.examId, opening?.subject.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const dq = useDaily(!!dailyTrack(me.group.id, me.group.name))
+  const vocabOn = vocabLevelEnabled(me.group.id)
+  const vq = useVocab(vocabOn)
+  // Хабарламадан ашылса (?tab=english) — бірден «Ағылшын тілі» бөлімі
+  useEffect(() => {
+    if (vocabOn && new URLSearchParams(window.location.search).get('tab') === 'english') setTab('english')
+  }, [vocabOn])
   const nish = isNishGroup(me.group.id, me.group.name)
   const coach = coachAllowed(me.group.id, me.group.name)
 
   const hasWeekly = me.open.some((e) => e.weekly) || (me.upcoming ?? []).some((u) => u.weekly) || me.results.some((r) => isWeeklyId(r.examId))
-  const hasVocab = !!me && ((me.practice ?? []).some(isVocab) || me.open.some(isVocab))
+  const hasVocab = !!me && (vocabOn || (me.practice ?? []).some(isVocab) || me.open.some(isVocab))
   const hasLessons = lessonsFor(me.group.name).length > 0 || (me.materials ?? []).length > 0
   const hasPlan = plannerEnabled(me.group.name, me.group.id)
   const shorts = shortsFor(me.student.name, me.group.name, me.group.id)
@@ -416,8 +424,8 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
             <PracticeRunner
               examId={drill.examId}
               subjectId={drill.subjectId}
-              onBack={() => { invalidateLevelUp(); setDrill(null); window.scrollTo({ top: 0 }) }}
-              onChanged={refresh}
+              onBack={() => { invalidateLevelUp(); setDrill(null); vq.reload(); window.scrollTo({ top: 0 }) }}
+              onChanged={() => { refresh(); vq.reload() }}
             />
           </div>
         ) : daily && dq.data ? (
@@ -426,6 +434,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
           </div>
         ) : tab === 'tests' ? (
           <>
+          {vocabOn && <VocabDailyBanner data={vq.data} onOpen={() => go('english')} />}
           {dq.data && <DailyCard data={dq.data} onOpen={() => { setDaily(true); window.scrollTo({ top: 0 }) }} />}
           <Tests
             me={me}
@@ -449,13 +458,21 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
         ) : tab === 'coach' ? (
           <Coach name={me.student.name} />
         ) : tab === 'english' ? (
+          <>
+          {vocabOn && (
+            <div className="mx-auto max-w-xl">
+              <VocabHub data={vq.data} onPractice={(examId, subjectId) => { setDone(null); setDrill({ examId, subjectId }); window.scrollTo({ top: 0 }) }} />
+            </div>
+          )}
           <Tests
             me={me}
             done={done}
             english
+            hub={vocabOn}
             onOpen={(examId, subject) => { setDone(null); if (subject.minutes) setGate({ examId, subject }); else setSheet({ examId, subject }) }}
             onPractice={(examId, subjectId) => { setDone(null); setDrill({ examId, subjectId }); window.scrollTo({ top: 0 }) }}
           />
+          </>
         ) : tab === 'prep' ? (
           prepSchool === 'nis' && prepSel && prepTabs.some((k) => k.kind === prepSel) ? (
             <>
@@ -827,11 +844,13 @@ function Tests({
   onRefresh,
   english = false,
   weekly = false,
+  hub = false,
 }: {
   me: Me
   done: string | null
   onRefresh?: () => void
   english?: boolean
+  hub?: boolean
   weekly?: boolean
   onOpen: (examId: string, s: SheetSubject) => void
   onPractice: (examId: string, subjectId: string) => void
@@ -840,7 +859,7 @@ function Tests({
   const practice = weekly ? [] : (me.practice ?? []).filter((e) => isVocab(e) === english && !prepKind(e.id))
   const openList = me.open.filter((e) => isVocab(e) === english && !!e.weekly === weekly && !isLessonTest(e.id, me.group.name))
   const upcomingList = (me.upcoming ?? []).filter((u) => !!u.weekly === weekly)
-  if (english) return <Vocab open={openList} practice={practice} done={done} onOpen={onOpen} onPractice={onPractice} />
+  if (english) return <Vocab open={openList} practice={practice} done={done} hub={hub} onOpen={onOpen} onPractice={onPractice} />
   return (
     <div className="mx-auto max-w-xl">
       {done && (
@@ -945,12 +964,14 @@ function Vocab({
   open,
   practice,
   done,
+  hub = false,
   onOpen,
   onPractice,
 }: {
   open: OpenExam[]
   practice: Practice[]
   done: string | null
+  hub?: boolean
   onOpen: (examId: string, s: SheetSubject) => void
   onPractice: (examId: string, subjectId: string) => void
 }) {
@@ -1038,7 +1059,7 @@ function Vocab({
           </div>
         </section>
       )}
-      {!open.length && !rows.length && <Empty title="Сөздік тест әлі жоқ" text="Мұғалім қосқанда осында пайда болады." />}
+      {!open.length && !rows.length && !hub && <Empty title="Сөздік тест әлі жоқ" text="Мұғалім қосқанда осында пайда болады." />}
     </div>
   )
 }
