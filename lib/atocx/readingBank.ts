@@ -4,7 +4,7 @@ import type { Cefr } from '../cefr'
 
 export type RText = { id: string; level: Cefr; title: string; text: string; q: [string, string, string, string, string][] }
 
-export const READING_BANK: RText[] = [
+const READING_BASE: RText[] = [
   {
     id: 'r-a1',
     level: 'A1',
@@ -72,3 +72,75 @@ export const READING_BANK: RText[] = [
     ],
   },
 ]
+
+// ── Әр деңгейдің екінші мәтіні (деңгей тесті әр деңгейде 2 мәтін, 6 сұрақ береді) ──
+export const READING_MORE: RText[] = [
+  {
+    id: 'r-a1b',
+    level: 'A1',
+    title: 'At the Shop',
+    text: "Aru goes to the shop with her dad. She wants some apples, milk and bread. The apples are red and big. The milk is in the fridge. There is no white bread today, so they buy black bread. Aru's dad pays with his card. Then they walk home because the shop is near their house.",
+    q: [
+      ['Who goes to the shop with Aru?', 'her dad', 'her mum', 'her friend', 'her sister'],
+      ['What bread do they buy?', 'black bread', 'white bread', 'no bread', 'sweet bread'],
+      ['How do they go home?', 'They walk.', 'They take a bus.', 'They drive.', 'They take a taxi.'],
+    ],
+  },
+  {
+    id: 'r-a2b',
+    level: 'A2',
+    title: 'The School Trip',
+    text: "Last Friday our class went on a trip to a science museum in Karaganda. We left school at eight o'clock and the bus journey took two hours. At the museum a guide showed us old machines and a model of a rocket. The best part was a room where we could do experiments ourselves. I made a small electric circuit and the light came on! We had lunch in the museum café and came back at five. Next month we want to visit a farm.",
+    q: [
+      ['How long was the bus journey?', 'two hours', 'eight hours', 'five hours', 'one hour'],
+      ['What was the best part of the trip for the writer?', 'doing experiments', 'the bus journey', 'lunch in the café', 'the rocket model'],
+      ['Where does the class want to go next month?', 'to a farm', 'to another museum', 'to Karaganda again', 'to a café'],
+    ],
+  },
+  {
+    id: 'r-b1b',
+    level: 'B1',
+    title: 'Tiny Houses',
+    text: "In many countries, a growing number of people are choosing to live in so-called tiny houses — homes of less than forty square metres. For some, the main reason is financial: a tiny house costs a fraction of a normal flat, so owners can avoid a large bank loan. Others are attracted by a simpler lifestyle with fewer possessions and lower energy bills. However, life in a tiny house is not for everyone. Families with children often find the space too limited, and in some cities it is difficult to find land where such houses are allowed. Many owners say the secret is to plan every centimetre carefully and to keep only what they really need.",
+    q: [
+      ['What is the main financial advantage of a tiny house?', 'Owners can avoid a large bank loan.', 'It can be sold quickly.', 'It increases in value every year.', 'The government pays for it.'],
+      ['Who often finds tiny houses too small?', 'families with children', 'young students', 'elderly people', 'people who work from home'],
+      ['What do owners say is the secret of tiny-house living?', 'careful planning and keeping only essentials', 'buying smaller furniture every year', 'living near the city centre', 'sharing the house with friends'],
+    ],
+  },
+  {
+    id: 'r-b2b',
+    level: 'B2',
+    title: 'The Value of Boredom',
+    text: "In an age of constant entertainment, boredom has acquired a bad reputation. We reach for our phones the moment we have nothing to do, whether we are waiting for a bus or standing in a queue. Yet some researchers argue that boredom serves a useful purpose. In one experiment, participants who first completed a deliberately dull task — copying numbers from a phone book — subsequently produced more creative ideas than a control group. The explanation, they suggest, is that a mind without external stimulation begins to wander, making unexpected connections. This does not mean we should seek out tedium, but it may be worth resisting the urge to fill every empty moment with a screen.",
+    q: [
+      ['What did participants do before the creativity task?', 'They completed a deliberately dull task.', 'They watched entertaining videos.', 'They used their phones.', 'They read a novel.'],
+      ['According to the researchers, why might boredom increase creativity?', 'A wandering mind makes unexpected connections.', 'Bored people work faster.', 'Dull tasks improve memory.', 'Boredom reduces stress.'],
+      ['What does the writer recommend?', 'not filling every free moment with a screen', 'looking for boring activities', 'avoiding all entertainment', 'copying numbers to train the brain'],
+    ],
+  },
+  {
+    id: 'r-c1b',
+    level: 'C1',
+    title: 'Rethinking Multitasking',
+    text: "Multitasking is often celebrated as an essential skill in the modern workplace, yet cognitive scientists have long questioned whether it truly exists. What appears to be doing several things at once is, in most cases, rapid switching between tasks, and each switch carries a cost: attention must be disengaged from one activity and reoriented to another, a process that consumes time and increases the likelihood of errors. Intriguingly, studies have found that people who multitask most frequently tend to perform worse on tests of task-switching than those who rarely do so, perhaps because they are more easily distracted by irrelevant information. Such findings have prompted some organisations to experiment with 'focus hours', during which emails and messages are suspended.",
+    q: [
+      ['What do cognitive scientists suggest multitasking usually involves?', 'switching quickly between tasks', 'doing two tasks with equal attention', 'ignoring less important tasks', 'working longer hours'],
+      ['What is surprising about frequent multitaskers?', 'They are worse at switching between tasks.', 'They make fewer errors than others.', 'They rarely use email.', 'They prefer to work alone.'],
+      ['Why have some organisations introduced "focus hours"?', 'to reduce interruptions from messages', 'to train staff to multitask', 'to shorten the working day', 'to encourage more meetings'],
+    ],
+  },
+  {
+    id: 'r-c2b',
+    level: 'C2',
+    title: 'The Ethics of Memory',
+    text: "Advances in neuroscience have raised the once fanciful prospect of selectively dampening traumatic memories, typically by administering drugs that interfere with the process by which recollections are reconsolidated each time they are recalled. Proponents contend that such interventions could alleviate the suffering of those afflicted by post-traumatic stress, for whom certain memories intrude with debilitating force. Critics, however, voice misgivings that extend beyond questions of safety. Memories, they argue, are constitutive of identity; to edit them is to tamper with the very narrative through which we make sense of our lives. Moreover, painful recollections may serve a moral function, prompting empathy or deterring the repetition of past wrongs. The debate thus hinges less on what is technically feasible than on what we believe memory is for.",
+    q: [
+      ['How might the drugs affect traumatic memories?', 'by interfering with how memories are stored again after recall', 'by erasing all memories of a period', 'by preventing new memories from forming', 'by making memories more vivid'],
+      ['What concern of critics goes beyond safety?', 'Editing memories may alter a person\u2019s identity.', 'The drugs are too expensive.', 'Patients may become addicted.', 'The treatment takes too long.'],
+      ['According to the final sentence, the debate depends mainly on…', 'our view of the purpose of memory', 'the technical limits of neuroscience', 'the cost of new treatments', 'the number of people with trauma'],
+    ],
+  },
+]
+
+export const READING_BANK: RText[] = [...READING_BASE, ...READING_MORE]

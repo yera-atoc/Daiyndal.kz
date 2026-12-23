@@ -4,10 +4,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Cefr } from '@/lib/cefr'
 
-type Skill = 'vocab' | 'grammar' | 'reading' | 'sentence'
+type Skill = 'vocab' | 'grammar' | 'reading' | 'sentence' | 'listening' | 'det'
+type QB = { id: string; skill: Skill; level: Cefr; topic: string; prompt: string; hint?: string; say?: string }
 type Q =
-  | { kind: 'mc'; id: string; skill: Skill; level: Cefr; topic: string; prompt: string; hint?: string; passage?: { title: string; text: string }; options: string[] }
-  | { kind: 'build'; id: string; skill: 'sentence'; level: Cefr; topic: string; prompt: string; hint?: string; tiles: string[] }
+  | (QB & { kind: 'mc'; passage?: { title: string; text: string }; options: string[] })
+  | (QB & { kind: 'build'; tiles: string[] })
+  | (QB & { kind: 'select'; words: string[] })
+  | (QB & { kind: 'ctest'; parts: (string | { pre: string; n: number })[] })
 type SkillResult = { level: Cefr | null; label: string; correct: number; total: number }
 type Result = { overall: Cefr; label: string; skills: Record<Skill, SkillResult>; weak: { skill: Skill; topic: string; level: Cefr }[] }
 type View = {
@@ -16,6 +19,7 @@ type View = {
   history: { at: string; overall: Cefr; label: string }[]
   open: { attemptId: string; step: { skill: Skill; level: Cefr }; done: number } | null
   retakeAt: string | null
+  outdated?: boolean
   srs: { due: number; learning: number; mastered: number; weak: { skill: Skill; topic: string; level: Cefr; n: number }[] }
 }
 
@@ -26,6 +30,8 @@ const SK: Record<Skill, { name: string; icon: string }> = {
   grammar: { name: 'Grammar', icon: '🧩' },
   reading: { name: 'Reading', icon: '📖' },
   sentence: { name: 'Сөйлем құрау', icon: '✍️' },
+  listening: { name: 'Listening', icon: '🎧' },
+  det: { name: 'Duolingo', icon: '🦉' },
 }
 const LC: Record<Cefr, string> = { A1: 'bg-emerald-500', A2: 'bg-teal-500', B1: 'bg-sky-500', B2: 'bg-blue-600', C1: 'bg-violet-600', C2: 'bg-fuchsia-600' }
 const fmtDay = (iso: string) => new Date(iso).toLocaleDateString('kk-KZ', { day: 'numeric', month: 'long' })
@@ -52,13 +58,13 @@ export function useAtocx(on: boolean) {
 
 export default function AtocxTab({ data, reload, onVocab }: { data: View | null; reload: () => void; onVocab?: () => void }) {
   const [mode, setMode] = useState<'home' | 'test' | 'review' | 'drill'>('home')
-  const [drill, setDrill] = useState<string>('grammar')
+  const [drill, setDrill] = useState<{ skill: string; item: string }>({ skill: 'grammar', item: 'drill' })
   const [fresh, setFresh] = useState<Result | null>(null)
   const prep = usePrep(!!data?.enabled)
   const back = () => { setMode('home'); reload(); prep.reload(); window.scrollTo({ top: 0 }) }
   if (!data) return <div className="mx-auto h-64 max-w-xl animate-pulse rounded-3xl bg-slate-100" />
   if (mode === 'drill')
-    return <Review key={drill} getUrl={`/api/atocx/drill?skill=${drill}`} postUrl="/api/atocx/drill" title="🧩 Жаттығу" onExit={back} onFinish={() => { post('/api/atocx/prep', { done: 'drill' }).catch(() => null) }} />
+    return <Review key={drill.skill + drill.item} getUrl={`/api/atocx/drill?skill=${drill.skill}`} postUrl="/api/atocx/drill" title={drill.skill === 'listening' ? '🎧 Listening' : drill.skill === 'det' ? '🦉 Duolingo' : '🧩 Жаттығу'} onExit={back} onFinish={() => { post('/api/atocx/prep', { done: drill.item }).catch(() => null) }} />
   if (mode === 'test')
     return (
       <Placement
@@ -80,7 +86,7 @@ export default function AtocxTab({ data, reload, onVocab }: { data: View | null;
             if (a.type === 'placement') onTest()
             else if (a.type === 'review') onReview()
             else if (a.type === 'vocab') onVocab?.()
-            else if (a.type === 'drill') { setDrill(a.skill); setMode('drill'); window.scrollTo({ top: 0 }) }
+            else if (a.type === 'drill') { setDrill({ skill: a.skill, item: a.item }); setMode('drill'); window.scrollTo({ top: 0 }) }
           }}
         />
       )}
@@ -139,6 +145,9 @@ function Home({ data, fresh, onTest, onReview }: { data: View; fresh: Result | n
                 )
               })}
             </div>
+            {data.outdated && !fresh && (
+              <button onClick={onTest} className="mt-4 w-full rounded-xl bg-[#3b6cff] px-3 py-2.5 text-sm font-bold">Тест жаңартылды — нақтырақ деңгей үшін қайта тапсыр →</button>
+            )}
             {fresh && <p className="mt-4 rounded-xl bg-white/10 px-3 py-2 text-sm">🎉 Тест аяқталды! Қателерің «Қателермен жұмыс» бөліміне түсті — бүгіннен бастап қайталай бер.</p>}
           </>
         )}
@@ -234,8 +243,16 @@ function QCard({ q, value, onChange, locked, feedback }: { q: Q; value: string; 
         </div>
       )}
       <div className="text-xs font-semibold uppercase tracking-wide text-slate-400">{q.hint}</div>
-      <div className={`mt-1 font-extrabold leading-snug ${q.skill === 'vocab' ? 'text-3xl' : 'text-xl'}`}>{q.prompt}</div>
-      {q.kind === 'mc' ? (
+      {q.say ? (
+        <Speak text={q.say} key={q.id} />
+      ) : (
+        <div className={`mt-1 font-extrabold leading-snug ${q.skill === 'vocab' && q.kind === 'mc' && !q.prompt.includes(' — ') ? 'text-3xl' : 'text-xl'}`}>{q.prompt}</div>
+      )}
+      {q.kind === 'select' ? (
+        <SelectWords q={q} value={value} onChange={onChange} locked={locked} />
+      ) : q.kind === 'ctest' ? (
+        <CTest q={q} value={value} onChange={onChange} locked={locked} />
+      ) : q.kind === 'mc' ? (
         <div className="mt-4 space-y-2">
           {q.options.map((o, i) => {
             const sel = value === o
@@ -293,7 +310,90 @@ function Build({ q, value, onChange, locked }: { q: Extract<Q, { kind: 'build' }
   )
 }
 
-const complete = (q: Q, v: string) => (q.kind === 'mc' ? !!v : v.split(' ').filter(Boolean).length === q.tiles.length)
+const complete = (q: Q, v: string) =>
+  q.kind === 'mc' ? !!v : q.kind === 'build' ? v.split(' ').filter(Boolean).length === q.tiles.length : q.kind === 'select' ? true : v.split('|').filter((x) => x.trim()).length === q.parts.filter((p) => typeof p !== 'string').length
+
+// ─── Дауыстап оқу (браузердің ағылшын дауысы) ───
+function Speak({ text }: { text: string }) {
+  const [n, setN] = useState(0)
+  const say = (rate = 0.9) => {
+    try {
+      const u = new SpeechSynthesisUtterance(text)
+      u.lang = 'en-GB'
+      u.rate = rate
+      const v = speechSynthesis.getVoices().find((x) => /^en(-|_)(GB|US)/i.test(x.lang))
+      if (v) u.voice = v
+      speechSynthesis.cancel()
+      speechSynthesis.speak(u)
+      setN((x) => x + 1)
+    } catch {}
+  }
+  useEffect(() => {
+    const t = setTimeout(() => say(), 300)
+    return () => clearTimeout(t)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="mt-2 flex gap-2">
+      <button onClick={() => say()} className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-blue-600 py-4 text-lg font-extrabold text-white active:scale-[.99]">🔊 {n ? 'Қайта тыңдау' : 'Тыңдау'}</button>
+      <button onClick={() => say(0.6)} className="rounded-2xl border-2 border-blue-600 px-4 text-sm font-bold text-blue-700">🐢 Баяу</button>
+    </div>
+  )
+}
+
+function SelectWords({ q, value, onChange, locked }: { q: Extract<Q, { kind: 'select' }>; value: string; onChange: (v: string) => void; locked?: boolean }) {
+  const sel = new Set(value.split(',').filter(Boolean))
+  const toggle = (w: string) => {
+    const n = new Set(sel)
+    n.has(w) ? n.delete(w) : n.add(w)
+    onChange(Array.from(n).join(','))
+  }
+  return (
+    <div className="mt-4 grid grid-cols-3 gap-2">
+      {q.words.map((w) => (
+        <button key={w} disabled={locked} onClick={() => toggle(w)} className={`rounded-xl border-2 px-2 py-3 text-[15px] font-semibold ${sel.has(w) ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white'}`}>
+          {w}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function CTest({ q, value, onChange, locked }: { q: Extract<Q, { kind: 'ctest' }>; value: string; onChange: (v: string) => void; locked?: boolean }) {
+  const gaps = q.parts.filter((p) => typeof p !== 'string').length
+  const vals = value ? value.split('|') : Array(gaps).fill('')
+  let g = -1
+  return (
+    <p className="mt-4 rounded-2xl bg-slate-50 p-4 text-lg leading-[2.4]">
+      {q.parts.map((p, i) => {
+        if (typeof p === 'string') return <span key={i}>{(i && !/^[.,!?;:]+$/.test(p) ? ' ' : '') + p}</span>
+        g++
+        const k = g
+        return (
+          <span key={i} className="whitespace-nowrap">
+            {i ? ' ' : ''}
+            <b>{p.pre}</b>
+            <input
+              disabled={locked}
+              value={vals[k] ?? ''}
+              maxLength={p.n}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              onChange={(e) => {
+                const n = [...vals]
+                while (n.length < gaps) n.push('')
+                n[k] = e.target.value.replace(/[^A-Za-z']/g, '')
+                onChange(n.join('|'))
+              }}
+              style={{ width: `${p.n * 0.72 + 0.6}em` }}
+              className="mx-0.5 rounded-md border-b-2 border-blue-600 bg-white px-1 text-center font-bold outline-none"
+            />
+          </span>
+        )
+      })}
+    </p>
+  )
+}
 
 // ─── Деңгей тесті ───
 function Placement({ onExit, onDone }: { onExit: () => void; onDone: (r: Result) => void }) {
@@ -483,7 +583,7 @@ type PlanItem = {
   sub: string
   minutes: number
   done: boolean
-  action: { type: 'review' } | { type: 'vocab' } | { type: 'drill'; skill: string } | { type: 'link'; href: string; manual: true } | { type: 'placement' }
+  action: { type: 'review' } | { type: 'vocab' } | { type: 'drill'; skill: string; item: string } | { type: 'link'; href: string; manual: true } | { type: 'placement' }
 }
 type PrepData = {
   enabled: boolean

@@ -12,9 +12,14 @@ export const SKILLS: Skill[] = ['vocab', 'grammar', 'reading', 'sentence']
 export const SKILL_NAMES: Record<Skill, string> = { vocab: 'Vocabulary', grammar: 'Grammar', reading: 'Reading', sentence: 'Сөйлем құрау' }
 
 /** Клиентке берілетін сұрақ (кілтсіз) */
+/** Дағды (деңгей тестінің 4 бөлімі + күнделікті жаттығудағы Listening және Duolingo тапсырмалары) */
+export type AnySkill = Skill | 'listening' | 'det'
+type QBase = { id: string; level: Cefr; topic: string; prompt: string; hint?: string; /** Дауыстап оқылатын мәтін (Listening) */ say?: string }
 export type Q =
-  | { kind: 'mc'; id: string; skill: Skill; level: Cefr; topic: string; prompt: string; hint?: string; passage?: { title: string; text: string }; options: string[] }
-  | { kind: 'build'; id: string; skill: 'sentence'; level: Cefr; topic: string; prompt: string; hint?: string; tiles: string[] }
+  | (QBase & { kind: 'mc'; skill: AnySkill; passage?: { title: string; text: string }; options: string[] })
+  | (QBase & { kind: 'build'; skill: AnySkill; tiles: string[] })
+  | (QBase & { kind: 'select'; skill: 'det'; words: string[] }) // Duolingo · Read and Select: шын сөздерді белгіле
+  | (QBase & { kind: 'ctest'; skill: 'det'; parts: (string | { pre: string; n: number })[] }) // Duolingo · Complete the words
 
 type W = [string, string, string]
 const VB = BANK_JSON as Record<Cefr, W[][]>
@@ -49,6 +54,30 @@ export const normSentence = (s: string) =>
     .trim()
 
 // ─── Сұрақ жасау ───
+// Кириллицаны латынға (ұқсас сөздерді анықтау үшін): «спа» → «spa», «компьютер» → «komputer»
+const TR: Record<string, string> = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z', и: 'i', й: 'i', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'c', ч: 'ch', ш: 'sh', щ: 'sh', ы: 'y', э: 'e', ю: 'u', я: 'ya', ә: 'a', ғ: 'g', қ: 'k', ң: 'n', ө: 'o', ұ: 'u', ү: 'u', һ: 'h', і: 'i' }
+const translit = (s: string) => s.toLowerCase().split('').map((c) => TR[c] ?? c).join('')
+const skel = (s: string) => s.toLowerCase().replace(/[^a-z]/g, '').replace(/[aeiouy]/g, '').replace(/(.)\1+/g, '$1').replace(/c|q/g, 'k').replace(/w/g, 'v').replace(/ph/g, 'f')
+/** Аудармасы ағылшын сөзіне ұқсас (халықаралық сөз) — деңгей тестінде алмаймыз, жауап оңай табылады */
+export function isCognate(w: W): boolean {
+  const en = skel(w[0])
+  if (en.length < 2) return false
+  return [w[1], w[2]].some((t) => t.split(/[,;—–()/]+/).some((x) => { const k = skel(translit(x.trim())); return k.length >= 2 && (k.startsWith(en.slice(0, 3)) || en.startsWith(k.slice(0, 3))) && Math.abs(k.length - en.length) <= 3 }))
+}
+const nonCog = (level: Cefr, t: number) => VB[level][t].map((w, i) => (isCognate(w) ? -1 : i)).filter((i) => i >= 0)
+
+/** Кері бағыт: аудармасы берілген, ағылшын сөзін таңда (сол тақырып пен деңгейден ұқсас сөздер) */
+function vocabRevQ(level: Cefr, t: number, i: number): Q {
+  const w = VB[level][t][i]
+  const pool = shuffle([...VB[level][t], ...shuffle(VB[level].flat()).slice(0, 40)])
+  const ds: W[] = []
+  for (const x of pool) {
+    if (ds.length === 3) break
+    if (!clash(w, x) && !ds.some((d) => clash(d, x))) ds.push(x)
+  }
+  return { kind: 'mc', id: `vr:${level}:${t}:${i}`, skill: 'vocab', level, topic: VOCAB_TOPICS[level][t][0], prompt: vText(w), hint: 'Ағылшынша қалай болады?', options: shuffle([w[0], ...ds.map((d) => d[0])]) }
+}
+
 function vocabQ(level: Cefr, t: number, i: number): Q {
   const w = VB[level][t][i]
   const pool = shuffle([...VB[level][t], ...shuffle(VB[level].flat()).slice(0, 40)])
@@ -83,13 +112,16 @@ function sentenceQ(level: Cefr, i: number): Q | null {
 export function questionFor(id: string): Q | null {
   const [k, a, b, c] = id.split(':')
   if (k === 'v' && CEFR.includes(a as Cefr) && VB[a as Cefr]?.[+b]?.[+c]) return vocabQ(a as Cefr, +b, +c)
+  if (k === 'vr' && CEFR.includes(a as Cefr) && VB[a as Cefr]?.[+b]?.[+c]) return vocabRevQ(a as Cefr, +b, +c)
+  if (k === 'lv' && CEFR.includes(a as Cefr) && VB[a as Cefr]?.[+b]?.[+c]) return listenWordQ(a as Cefr, +b, +c)
+  if (k === 'ls' && CEFR.includes(a as Cefr)) return listenSentQ(a as Cefr, +b)
   if (k === 'g') return grammarQ(a)
   if (k === 'r') return readingQ(a, +b)
   if (k === 's' && CEFR.includes(a as Cefr)) return sentenceQ(a as Cefr, +b)
   return null
 }
 
-export type Check = { correct: boolean; right: string; option?: string; why?: string; skill: Skill; level: Cefr; topic: string }
+export type Check = { correct: boolean; right: string; option?: string; why?: string; skill: AnySkill; level: Cefr; topic: string }
 
 /** Жауапты тексеру (mc — нұсқаның мәтіні, build — сөздер бос орынмен) */
 export function check(id: string, answer: string): Check | null {
@@ -100,6 +132,18 @@ export function check(id: string, answer: string): Check | null {
     if (!w) return null
     return { correct: ans === vText(w), right: `${w[0]} — ${vText(w)}`, option: vText(w), skill: 'vocab', level: a as Cefr, topic: VOCAB_TOPICS[a as Cefr][+b][0] }
   }
+  if (k === 'vr' || k === 'lv') {
+    const w = VB[a as Cefr]?.[+b]?.[+c]
+    if (!w) return null
+    const opt = k === 'vr' ? w[0] : vText(w)
+    return { correct: ans === opt, right: `${w[0]} — ${vText(w)}`, option: opt, skill: k === 'vr' ? 'vocab' : 'listening', level: a as Cefr, topic: VOCAB_TOPICS[a as Cefr][+b][0] }
+  }
+  if (k === 'ls') {
+    const s = SB[a as Cefr]?.[+b]
+    if (!s) return null
+    return { correct: normSentence(ans) === normSentence(s[0]), right: s[0], why: s[1], skill: 'listening', level: a as Cefr, topic: s[2] }
+  }
+  if (k === 'ds' || k === 'dc') return detCheck(id, ans)
   if (k === 'g') {
     const g = GRAMMAR_BANK.find((x) => x.id === a)
     if (!g) return null
@@ -122,27 +166,39 @@ export function check(id: string, answer: string): Check | null {
 
 // ─── Деңгей тесті ───
 /** Бір деңгейдің блогындағы сұрақ саны */
-export const BLOCK_SIZE: Record<Skill, number> = { vocab: 6, grammar: 4, reading: 3, sentence: 3 }
+export const BLOCK_SIZE: Record<Skill, number> = { vocab: 8, grammar: 6, reading: 6, sentence: 3 }
 export const BLOCK_PASS = 0.6
+export const PLACEMENT_VERSION = 2
+/** Блок өтті ме: таңдау сұрақтарында кездейсоқ табу түзетіледі (4 нұсқа: (дұрыс − қате/3) / барлығы ≥ 60 %).
+ *  Мыс. 8 сұрақтан 6 дұрыс → 67 % (өтті), 5 дұрыс → 50 % (өтпеді). Сөйлем құрауда табу мүмкін емес — жай 60 %. */
+export function blockPassed(b: Pick<Block, 'skill' | 'correct' | 'total'>): boolean {
+  if (!b.total) return false
+  const score = b.skill === 'sentence' ? b.correct / b.total : (b.correct - (b.total - b.correct) / 3) / b.total
+  return score >= BLOCK_PASS - 1e-9
+}
 
 export function placementBlock(skill: Skill, level: Cefr): Q[] {
   if (skill === 'vocab') {
+    // Халықаралық (ұқсас) сөздерсіз; жартысы ағылшын → аударма, жартысы аударма → ағылшын
     const ts = shuffle(VB[level].map((_, t) => t)).slice(0, BLOCK_SIZE.vocab)
-    return ts.map((t) => vocabQ(level, t, rnd(Math.random, VB[level][t].length)))
+    return ts.map((t, k) => {
+      const ok = nonCog(level, t)
+      const i = ok.length ? ok[rnd(Math.random, ok.length)] : rnd(Math.random, VB[level][t].length)
+      return k % 2 ? vocabRevQ(level, t, i) : vocabQ(level, t, i)
+    })
   }
   if (skill === 'grammar') {
     return shuffle(GRAMMAR_BANK.filter((g) => g.level === level)).slice(0, BLOCK_SIZE.grammar).map((g) => grammarQ(g.id)!)
   }
   if (skill === 'reading') {
-    const t = READING_BANK.find((x) => x.level === level)
-    return t ? t.q.map((_, i) => readingQ(t.id, i)!) : []
+    return READING_BANK.filter((x) => x.level === level).flatMap((t) => t.q.map((_, i) => readingQ(t.id, i)!))
   }
   return shuffle(SENT_OK[level]).slice(0, BLOCK_SIZE.sentence).map((i) => sentenceQ(level, i)!)
 }
 
 export type Block = { skill: Skill; level: Cefr; correct: number; total: number; wrong: string[]; at: string }
 export type SkillResult = { level: Cefr | null; label: string; correct: number; total: number }
-export type PlacementResult = { overall: Cefr; label: string; skills: Record<Skill, SkillResult>; weak: { skill: Skill; topic: string; level: Cefr }[] }
+export type PlacementResult = { v?: number; overall: Cefr; label: string; skills: Record<Skill, SkillResult>; weak: { skill: Skill; topic: string; level: Cefr }[] }
 
 /** Бөлімнің келесі блогы: блок өтпесе (60 %-дан төмен) немесе C2 біткенде — бөлім аяқталады */
 export function nextStep(blocks: Block[]): { skill: Skill; level: Cefr } | null {
@@ -150,7 +206,7 @@ export function nextStep(blocks: Block[]): { skill: Skill; level: Cefr } | null 
     const mine = blocks.filter((b) => b.skill === sk)
     if (!mine.length) return { skill: sk, level: 'A1' }
     const last = mine[mine.length - 1]
-    const passed = last.total > 0 && last.correct / last.total >= BLOCK_PASS
+    const passed = blockPassed(last)
     const idx = CEFR.indexOf(last.level)
     if (passed && idx < CEFR.length - 1) return { skill: sk, level: CEFR[idx + 1] }
   }
@@ -163,7 +219,7 @@ export function placementResult(blocks: Block[], weakTopics: { skill: Skill; top
   for (const sk of SKILLS) {
     const mine = blocks.filter((b) => b.skill === sk)
     let lvl: Cefr | null = null
-    for (const b of mine) if (b.total && b.correct / b.total >= BLOCK_PASS) lvl = b.level
+    for (const b of mine) if (blockPassed(b)) lvl = b.level
     const correct = mine.reduce((a, b) => a + b.correct, 0)
     const total = mine.reduce((a, b) => a + b.total, 0)
     skills[sk] = { level: lvl, label: lvl ?? 'A1-ден төмен', correct, total }
@@ -173,7 +229,7 @@ export function placementResult(blocks: Block[], weakTopics: { skill: Skill; top
   const avg = idx.reduce((a, b) => a + b, 0) / idx.length
   const o = Math.max(0, Math.floor(avg + 1e-9))
   const overall = CEFR[Math.min(o, CEFR.length - 1)]
-  return { overall, label: avg < 0 ? 'A1-ден төмен' : overall, skills, weak: weakTopics.slice(0, 8) }
+  return { v: PLACEMENT_VERSION, overall, label: avg < 0 ? 'A1-ден төмен' : overall, skills, weak: weakTopics.slice(0, 8) }
 }
 
 // ─── Аралықпен қайталау ───
@@ -190,8 +246,8 @@ export function srsAfter(prev: SrsRow | null, correct: boolean, today: string): 
 }
 
 // ─── Күнделікті жаттығу (жоспардағы «Drill») ───
-export type DrillSkill = 'vocab' | 'grammar' | 'sentence'
-export const DRILL_SIZE: Record<DrillSkill, number> = { vocab: 10, grammar: 8, sentence: 5 }
+export type DrillSkill = 'vocab' | 'grammar' | 'sentence' | 'listening' | 'det'
+export const DRILL_SIZE: Record<DrillSkill, number> = { vocab: 10, grammar: 8, sentence: 5, listening: 8, det: 6 }
 
 /** Оқушының деңгейіндегі жаттығу: grammar — өз деңгейі мен келесі деңгей аралас, vocab — өз деңгейінің әр тақырыбынан */
 export function drillSet(skill: DrillSkill, level: Cefr): Q[] {
@@ -207,5 +263,120 @@ export function drillSet(skill: DrillSkill, level: Cefr): Q[] {
     const ts = shuffle(VB[level].map((_, t) => t)).slice(0, DRILL_SIZE.vocab)
     return ts.map((t) => vocabQ(level, t, rnd(Math.random, VB[level][t].length)))
   }
+  if (skill === 'listening') {
+    // 4 сөз (естіп, аудармасын таңда) + 4 сөйлем (естіп, сөздерден құра)
+    const ts = shuffle(VB[level].map((_, t) => t)).slice(0, 4)
+    const words = ts.map((t) => listenWordQ(level, t, rnd(Math.random, VB[level][t].length)))
+    const sents = shuffle(SENT_OK[level]).slice(0, 4).map((k) => listenSentQ(level, k)!)
+    return [...words, ...sents]
+  }
+  if (skill === 'det') return detSet(level)
   return shuffle(SENT_OK[level]).slice(0, DRILL_SIZE.sentence).map((k) => sentenceQ(level, k)!)
+}
+
+// ─── Listening (браузер дауыстап оқиды) ───
+function listenWordQ(level: Cefr, t: number, i: number): Q {
+  const q = vocabQ(level, t, i) as Extract<Q, { kind: 'mc' }>
+  return { ...q, id: `lv:${level}:${t}:${i}`, skill: 'listening', prompt: '🔊 Тыңда', say: VB[level][t][i][0], hint: 'Естіген сөздің аудармасын таңда' }
+}
+function listenSentQ(level: Cefr, i: number): Q | null {
+  const q = sentenceQ(level, i) as Extract<Q, { kind: 'build' }> | null
+  const s = SB[level]?.[i]
+  if (!q || !s) return null
+  return { ...q, id: `ls:${level}:${i}`, skill: 'listening', prompt: '🔊 Тыңда да, сөйлемді құра', say: s[0], hint: 'Естігеніңді сөздерден құрастыр' }
+}
+
+// ─── Duolingo English Test форматы ───
+const ALL_WORDS = new Set(CEFR.flatMap((l) => VB[l].flat().map((w) => w[0].toLowerCase())))
+const seeded = (seed: string) => {
+  let h = 2166136261
+  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619)
+  return () => {
+    h += 0x6d2b79f5
+    let t = h
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+/** Шын сөзге ұқсас, бірақ жоқ сөз (бір әріпті ауыстыру/алмастыру) */
+function fakeWord(real: string, r: () => number): string | null {
+  const V = 'aeiou'
+  const C = 'bcdfglmnprstv'
+  for (let k = 0; k < 20; k++) {
+    const a = real.split('')
+    const p = 1 + rnd(r, Math.max(1, a.length - 1))
+    if (r() < 0.5 && p < a.length - 1) [a[p], a[p + 1]] = [a[p + 1], a[p]]
+    else a[p] = (V.includes(a[p]) ? V : C)[rnd(r, 5)]
+    const f = a.join('')
+    if (f !== real && !ALL_WORDS.has(f) && !/(.)\1\1/.test(f)) return f
+  }
+  return null
+}
+const singleWords = (level: Cefr) => VB[level].flat().map((w) => w[0]).filter((w) => /^[a-z]{4,10}$/.test(w))
+function selectQ(level: Cefr, seed: string): Q {
+  const r = seeded(`ds-${level}-${seed}`)
+  const pool = shuffle(singleWords(level), r)
+  const real = pool.slice(0, 7)
+  const fake = pool.slice(7, 30).map((w) => fakeWord(w, r)).filter((x): x is string => !!x).slice(0, 5)
+  return { kind: 'select', id: `ds:${level}:${seed}`, skill: 'det', level, topic: 'Read and Select', prompt: 'Шын ағылшын сөздерін белгіле', hint: 'Duolingo · Read and Select', words: shuffle([...real, ...fake], r) }
+}
+/** Complete the words: әр екінші ұзын сөздің екінші жартысы жасырылады */
+function ctestParts(en: string) {
+  const words = en.split(/\s+/)
+  let gaps = 0
+  return words.map((w, i) => {
+    // Апостроф пен сызықшасы бар сөздер (couldn't, check-up) жасырылмайды
+    const m = w.match(/^([A-Za-z]+)([.,!?;:]?)$/)
+    if (i % 2 === 1 && m && m[1].length >= 4 && gaps < 4) {
+      gaps++
+      const keep = Math.ceil(m[1].length / 2)
+      return { pre: m[1].slice(0, keep), n: m[1].length - keep, rest: m[1].slice(keep), tail: m[2] }
+    }
+    return w
+  })
+}
+function ctestQ(level: Cefr, i: number): Q | null {
+  const s = SB[level]?.[i]
+  if (!s) return null
+  const parts = ctestParts(s[0])
+  if (!parts.some((p) => typeof p !== 'string')) return null
+  const out: (string | { pre: string; n: number })[] = []
+  for (const p of parts) {
+    if (typeof p === 'string') out.push(p)
+    else {
+      out.push({ pre: p.pre, n: p.n })
+      if (p.tail) out.push(p.tail)
+    }
+  }
+  return { kind: 'ctest', id: `dc:${level}:${i}`, skill: 'det', level, topic: 'Complete the Words', prompt: s[1], hint: 'Duolingo · сөздердің жетпейтін әріптерін жаз', parts: out }
+}
+function detSet(level: Cefr): Q[] {
+  const seed = Date.now().toString(36)
+  const cs = shuffle(SENT_OK[level]).map((k) => ctestQ(level, k)).filter((q): q is Q => !!q).slice(0, DRILL_SIZE.det - 2)
+  return [selectQ(level, seed), ...cs.slice(0, 2), selectQ(level, seed + 'b'), ...cs.slice(2)]
+}
+/** Тест үшін: Complete the Words тапсырмасының дұрыс әріптері */
+export function ctestKey(id: string): string {
+  const [, a, b] = id.split(':')
+  const s = SB[a as Cefr]?.[+b]
+  return s ? ctestParts(s[0]).filter((p): p is Exclude<ReturnType<typeof ctestParts>[number], string> => typeof p !== 'string').map((p) => p.rest).join('|') : ''
+}
+function detCheck(id: string, ans: string): Check | null {
+  const [k, a, b] = id.split(':')
+  const level = a as Cefr
+  if (!CEFR.includes(level)) return null
+  if (k === 'ds') {
+    const q = selectQ(level, b) as Extract<Q, { kind: 'select' }>
+    const real = q.words.filter((w) => ALL_WORDS.has(w.toLowerCase()))
+    const picked = new Set(ans.split(',').map((x) => x.trim()).filter(Boolean))
+    const errors = q.words.filter((w) => picked.has(w) !== real.includes(w)).length
+    return { correct: errors <= 1, right: real.join(', '), option: real.join(','), why: errors ? `Қате саны: ${errors}. Шын сөздер: ${real.join(', ')}` : undefined, skill: 'det', level, topic: 'Read and Select' }
+  }
+  const s = SB[level]?.[+b]
+  if (!s) return null
+  const rests = ctestParts(s[0]).filter((p): p is Exclude<ReturnType<typeof ctestParts>[number], string> => typeof p !== 'string').map((p) => p.rest.toLowerCase())
+  const given = ans.split('|').map((x) => x.trim().toLowerCase())
+  const okN = rests.filter((r, i) => given[i] === r).length
+  return { correct: okN === rests.length, right: s[0], why: `${okN}/${rests.length} сөз дұрыс`, skill: 'det', level, topic: 'Complete the Words' }
 }

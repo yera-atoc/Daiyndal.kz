@@ -55,13 +55,13 @@ async function lastMock(btId: string): Promise<Inputs['mock']> {
 }
 
 export type PlanItem = {
-  id: 'placement' | 'review' | 'vocab' | 'drill' | 'skill' | 'mock'
+  id: 'placement' | 'review' | 'vocab' | 'drill' | 'skill' | 'det' | 'mock'
   icon: string
   title: string
   sub: string
   minutes: number
   done: boolean
-  action: { type: 'review' } | { type: 'vocab' } | { type: 'drill'; skill: DrillSkill } | { type: 'link'; href: string; manual: true } | { type: 'placement' }
+  action: { type: 'review' } | { type: 'vocab' } | { type: 'drill'; skill: DrillSkill; item: 'drill' | 'skill' | 'det' } | { type: 'link'; href: string; manual: true } | { type: 'placement' }
 }
 
 export type PrepView = {
@@ -87,7 +87,7 @@ async function planLog(studentId: string, day: string): Promise<string[]> {
   return r?.done ?? []
 }
 
-export const MANUAL_ITEMS = ['drill', 'skill', 'mock']
+export const MANUAL_ITEMS = ['drill', 'skill', 'det', 'mock']
 /** Жоспардың бір бөлігі орындалды (рейтинг пен «қатарынан» үшін) */
 export async function markDone(me: Pick<Student, 'id'>, item: string) {
   const day = almatyDay()
@@ -141,17 +141,24 @@ export async function prepView(me: Student, ax?: AtocxView): Promise<PrepView> {
   if (v) plan.push({ id: 'vocab', icon: '📚', title: `Daily Vocabulary · ${v.today.level}`, sub: `${v.today.total} жаңа сөз`, minutes: 4, done: v.today.done, action: { type: 'vocab' } })
   if (p) {
     // Ең әлсіз «негіз» дағдысы: Grammar / Vocabulary / сөйлем құрау (күн сайын кезектесіп, ең әлсізі жиірек)
-    const base: DrillSkill[] = (['grammar', 'vocab', 'sentence'] as DrillSkill[]).sort((a, b) => lvIdx(p.skills[a].level) - lvIdx(p.skills[b].level))
+    const base = (['grammar', 'vocab', 'sentence'] as const).slice().sort((a, b) => lvIdx(p.skills[a].level) - lvIdx(p.skills[b].level))
     const dayN = Math.round(Date.parse(today) / 86400000)
     const pick = base[[0, 1, 0, 2][dayN % 4]]
-    const names: Record<DrillSkill, string> = { grammar: 'Grammar', vocab: 'Vocabulary', sentence: 'Сөйлем құрау' }
+    const names = { grammar: 'Grammar', vocab: 'Vocabulary', sentence: 'Сөйлем құрау' }
     const lvl = p.skills[pick].level ?? 'A1'
-    plan.push({ id: 'drill', icon: '🧩', title: `${names[pick]} жаттығуы · ${lvl}`, sub: 'Қатесі «Қателермен жұмысқа» түседі', minutes: 6, done: done.includes('drill'), action: { type: 'drill', skill: pick } })
+    plan.push({ id: 'drill', icon: '🧩', title: `${names[pick]} жаттығуы · ${lvl}`, sub: 'Қатесі «Қателермен жұмысқа» түседі', minutes: 6, done: done.includes('drill'), action: { type: 'drill', skill: pick, item: 'drill' } })
     // Емтихан дағдысы: ең әлсізі; Listening/Speaking әлі тексерілмесе — соларға басымдық
     const ranked = [...EXAM_SKILLS].sort((a, b) => (est.skills[a].idx ?? -1) - (est.skills[b].idx ?? -1))
     const sk = ranked[dayN % 2 === 0 ? 0 : 1]
-    const t = SKILL_TASK[sk](exam)
-    plan.push({ id: 'skill', icon: t.icon, title: t.title, sub: t.sub, minutes: t.minutes, done: done.includes('skill'), action: { type: 'link', href: t.href, manual: true } })
+    if (sk === 'listening') {
+      // Listening — кабинеттің ішінде: браузер сөз бен сөйлемді дауыстап оқиды
+      plan.push({ id: 'skill', icon: '🎧', title: `Listening жаттығуы · ${p.overall}`, sub: 'Тыңда: сөздің аудармасын таңда, сөйлемді құрастыр', minutes: 8, done: done.includes('skill'), action: { type: 'drill', skill: 'listening', item: 'skill' } })
+    } else {
+      const t = SKILL_TASK[sk](exam)
+      plan.push({ id: 'skill', icon: t.icon, title: t.title, sub: t.sub, minutes: t.minutes, done: done.includes('skill'), action: { type: 'link', href: t.href, manual: true } })
+    }
+    if (exam === 'det')
+      plan.push({ id: 'det', icon: '🦉', title: 'Duolingo тапсырмалары', sub: 'Read and Select · Complete the Words', minutes: 6, done: done.includes('det'), action: { type: 'drill', skill: 'det', item: 'det' } })
     // Сенбі: толық mock (соңғы 21 күнде тапсырмаса)
     const sat = new Date(Date.parse(today)).getUTCDay() === 6
     const oldMock = !mock || Date.now() - Date.parse(mock.at) > 21 * 86400000

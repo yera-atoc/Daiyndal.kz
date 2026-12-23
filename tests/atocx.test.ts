@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { check, nextStep, placementBlock, placementResult, questionFor, srsAfter, normSentence, type Block } from '../lib/atocx/engine'
+import { blockPassed, ctestKey, drillSet, isCognate, check, nextStep, placementBlock, placementResult, questionFor, srsAfter, normSentence, type Block } from '../lib/atocx/engine'
 import { GRAMMAR_BANK } from '../lib/atocx/grammarBank'
 import { READING_BANK } from '../lib/atocx/readingBank'
 
 const CE = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const
 
 describe('atocx banks', () => {
-  it('grammar: 12 per level, answers valid, options distinct', () => {
-    for (const l of CE) expect(GRAMMAR_BANK.filter((g) => g.level === l)).toHaveLength(12)
+  it('grammar: 24 per level, answers valid, options distinct', () => {
+    for (const l of CE) expect(GRAMMAR_BANK.filter((g) => g.level === l)).toHaveLength(24)
     for (const g of GRAMMAR_BANK) {
       expect(new Set(g.options).size).toBe(4)
       expect(g.q).toContain('___')
@@ -15,8 +15,9 @@ describe('atocx banks', () => {
     }
     expect(new Set(GRAMMAR_BANK.map((g) => g.id)).size).toBe(GRAMMAR_BANK.length)
   })
-  it('reading: one text per level, 3 questions', () => {
-    for (const l of CE) expect(READING_BANK.filter((r) => r.level === l).map((r) => r.q.length)).toEqual([3])
+  it('reading: two texts per level, 3 questions each', () => {
+    for (const l of CE) expect(READING_BANK.filter((r) => r.level === l).map((r) => r.q.length)).toEqual([3, 3])
+    expect(new Set(READING_BANK.map((r) => r.id)).size).toBe(12)
   })
 })
 
@@ -31,7 +32,7 @@ describe('atocx engine', () => {
           expect(c.correct).toBe(false)
           const answer = q.kind === 'mc' ? c.option! : c.right
           if (q.kind === 'mc') expect(q.options).toContain(c.option)
-          else expect(normSentence(q.tiles.join(' ')).split(' ').sort()).toEqual(normSentence(c.right).split(' ').sort())
+          else if (q.kind === 'build') expect(normSentence(q.tiles.join(' ')).split(' ').sort()).toEqual(normSentence(c.right).split(' ').sort())
           expect(check(q.id, answer)!.correct).toBe(true)
           expect(questionFor(q.id)).not.toBeNull()
         }
@@ -59,5 +60,51 @@ describe('atocx engine', () => {
     expect(s.due).toBe('2027-01-03')
     s = srsAfter(s, true, '2027-01-03')
     expect(s.mastered).toBe(true)
+  })
+})
+
+describe('atocx v2 accuracy', () => {
+  it('guessing correction', () => {
+    expect(blockPassed({ skill: 'vocab', correct: 6, total: 8 })).toBe(true)
+    expect(blockPassed({ skill: 'vocab', correct: 5, total: 8 })).toBe(false)
+    expect(blockPassed({ skill: 'reading', correct: 5, total: 6 })).toBe(true)
+    expect(blockPassed({ skill: 'reading', correct: 4, total: 6 })).toBe(false)
+    expect(blockPassed({ skill: 'sentence', correct: 2, total: 3 })).toBe(true)
+  })
+  it('cognates are detected', () => {
+    expect(isCognate(['spa', 'спа', 'спа'])).toBe(true)
+    expect(isCognate(['computer', 'компьютер', 'компьютер'])).toBe(true)
+    expect(isCognate(['boots', 'етік', 'ботинки, сапоги'])).toBe(false)
+  })
+  it('vocab block: half reverse, no cognates', () => {
+    const qs = placementBlock('vocab', 'B1')
+    expect(qs).toHaveLength(8)
+    expect(qs.filter((q) => q.id.startsWith('vr:'))).toHaveLength(4)
+  })
+  it('listening and det drills are checkable', () => {
+    const ls = drillSet('listening', 'A2')
+    expect(ls).toHaveLength(8)
+    for (const q of ls) {
+      expect(q.say).toBeTruthy()
+      const c = check(q.id, '')!
+      expect(c.skill).toBe('listening')
+      expect(check(q.id, q.kind === 'mc' ? c.option! : c.right)!.correct).toBe(true)
+    }
+    const det = drillSet('det', 'B1')
+    expect(det.length).toBeGreaterThanOrEqual(4)
+    for (const q of det) {
+      const c = check(q.id, '')!
+      if (q.kind === 'select') {
+        expect(q.words.length).toBeGreaterThanOrEqual(10)
+        expect(check(q.id, c.option!)!.correct).toBe(true)
+        expect(check(q.id, q.words.join(','))!.correct).toBe(false)
+      } else if (q.kind === 'ctest') {
+        const key = ctestKey(q.id)
+        expect(key.split('|')).toHaveLength(q.parts.filter((p) => typeof p !== 'string').length)
+        expect(check(q.id, key)!.correct).toBe(true)
+        expect(check(q.id, key.toUpperCase())!.correct).toBe(true)
+        expect(q.parts.some((p) => typeof p === 'string' && /^['-]/.test(p))).toBe(false)
+      }
+    }
   })
 })

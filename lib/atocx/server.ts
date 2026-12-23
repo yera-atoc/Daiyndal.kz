@@ -3,7 +3,7 @@ import { supabaseAdmin } from '../supabaseAdmin'
 import type { Student } from '../bilimTest'
 import { atocxEnabled } from './groups'
 import { almatyDay } from '../vocabDaily'
-import { check, nextStep, placementBlock, placementResult, questionFor, srsAfter, BLOCK_SIZE, type Block, type Check, type PlacementResult, type Q, type Skill } from './engine'
+import { PLACEMENT_VERSION, check, nextStep, placementBlock, placementResult, questionFor, srsAfter, BLOCK_SIZE, type Block, type Check, type PlacementResult, type Q, type Skill } from './engine'
 import type { Cefr } from '../cefr'
 
 export { atocxEnabled }
@@ -77,23 +77,27 @@ export type AtocxView = {
   history: { at: string; overall: Cefr; label: string }[]
   open: { attemptId: string; step: { skill: Skill; level: Cefr }; done: number } | null
   retakeAt: string | null
+  /** Соңғы нәтиже ескі нұсқадағы тестпен алынған — қайта тапсыру ұсынылады */
+  outdated: boolean
   srs: SrsStats
 }
 
 export async function atocxView(me: Student, groupName?: string | null): Promise<AtocxView> {
-  if (!atocxEnabled(me.group_id, groupName)) return { enabled: false, last: null, history: [], open: null, retakeAt: null, srs: { due: 0, learning: 0, mastered: 0, weak: [] } }
+  if (!atocxEnabled(me.group_id, groupName)) return { enabled: false, last: null, history: [], open: null, retakeAt: null, outdated: false, srs: { due: 0, learning: 0, mastered: 0, weak: [] } }
   const [att, srs] = await Promise.all([lastAttempts(me.id), srsStats(me.id)])
   const done = att.filter((a) => a.finished_at && a.result)
   const last = done[0] ? { ...done[0].result!, at: done[0].finished_at! } : null
   const openA = att.find((a) => !a.finished_at && Date.now() - Date.parse(a.started_at) < 2 * 86400000)
   const step = openA ? nextStep(openA.blocks) : null
-  const retakeAt = last ? new Date(Date.parse(last.at) + RETAKE_DAYS * 86400000).toISOString() : null
+  // Тест жаңартылса (жаңа нұсқа) — бірден қайта тапсыруға болады
+  const retakeAt = last && last.v === PLACEMENT_VERSION ? new Date(Date.parse(last.at) + RETAKE_DAYS * 86400000).toISOString() : null
   return {
     enabled: true,
     last,
     history: done.map((a) => ({ at: a.finished_at!, overall: a.result!.overall, label: a.result!.label })).reverse(),
     open: openA && step ? { attemptId: openA.id, step, done: openA.blocks.length } : null,
     retakeAt: retakeAt && Date.parse(retakeAt) > Date.now() ? retakeAt : null,
+    outdated: !!last && last.v !== PLACEMENT_VERSION,
     srs,
   }
 }
@@ -129,7 +133,7 @@ export async function submitBlock(me: Student, attemptId: string, answers: { id:
     ids.add(id)
     checks.push({ id, c })
   }
-  const need = step.skill === 'reading' ? 3 : BLOCK_SIZE[step.skill]
+  const need = step.skill === 'reading' ? placementBlock('reading', step.level).length : BLOCK_SIZE[step.skill]
   if (checks.length !== need) throw new AtocxError('Барлық сұраққа жауап бер')
   const block: Block = { skill: step.skill, level: step.level, correct: checks.filter((x) => x.c.correct).length, total: checks.length, wrong: checks.filter((x) => !x.c.correct).map((x) => x.id), at: new Date().toISOString() }
   const blocks = [...a.blocks, block]
@@ -142,7 +146,7 @@ export async function submitBlock(me: Student, attemptId: string, answers: { id:
   // Әлсіз тақырыптар: тесттегі қателер
   const weak = blocks.flatMap((b) => b.wrong.map((id) => check(id, '')!)).filter(Boolean).map((c) => ({ skill: c.skill, topic: c.topic, level: c.level }))
   const uniq = weak.filter((w, i) => weak.findIndex((x) => x.skill === w.skill && x.topic === w.topic) === i)
-  const result = placementResult(blocks, uniq)
+  const result = placementResult(blocks, uniq as { skill: Skill; topic: string; level: Cefr }[])
   ok(await supabaseAdmin.from('atocx_attempts').update({ blocks, result, finished_at: new Date().toISOString() }).eq('id', a.id))
   return { done: true as const, result }
 }
