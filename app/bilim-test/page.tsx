@@ -59,6 +59,8 @@ import CefrCard from '@/components/bilim/CefrCard'
 import Watermark from '@/components/Watermark'
 import VocabHub, { VocabDailyBanner, useVocab } from '@/components/bilim/VocabHub'
 import { vocabLevelEnabled } from '@/lib/vocabLevel'
+import AtocxTab, { AtocxBanner, useAtocx } from '@/components/atocx/AtocxTab'
+import { atocxEnabled } from '@/lib/atocx/groups'
 
 type OpenExam = { id: string; title: string; shuffle?: boolean; standalone?: boolean; weekly?: boolean; subjects: (SheetSubject & { open: boolean; done: boolean })[] }
 type Summary = {
@@ -90,7 +92,7 @@ type Practice = {
 type Upcoming = { id: string; weekly?: boolean; title: string; opens_at: string; subjects: string[] }
 type TMaterial = { id: string; title: string; description: string | null; url: string | null; subject: string; created_at: string }
 type Me = { student: { id: string; name: string }; group: { id: string; name: string; subjects?: string[] }; open: OpenExam[]; upcoming?: Upcoming[]; now?: number; results: Summary[]; practice?: Practice[]; season?: SeasonView | null; materials?: TMaterial[] }
-type Tab = 'crossword' | 'tests' | 'formulas' | 'prep' | 'weekly' | 'level' | 'coach' | 'english' | 'lessons' | 'plan' | 'shorts' | 'results' | 'rating'
+type Tab = 'atocx' | 'crossword' | 'tests' | 'formulas' | 'prep' | 'weekly' | 'level' | 'coach' | 'english' | 'lessons' | 'plan' | 'shorts' | 'results' | 'rating'
 // Сөздік тесттер «Ағылшын тілі» бөліміне шығады
 const isVocab = (e: { id: string; title: string }) => /сөздік/i.test(e.title) || /_sozdik-v|vocab/i.test(e.id)
 
@@ -284,10 +286,14 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
   const dq = useDaily(!!dailyTrack(me.group.id, me.group.name))
   const vocabOn = vocabLevelEnabled(me.group.id)
   const vq = useVocab(vocabOn)
+  const atocxOn = atocxEnabled(me.group.id, me.group.name)
+  const ax = useAtocx(atocxOn)
   // Хабарламадан ашылса (?tab=english) — бірден «Ағылшын тілі» бөлімі
   useEffect(() => {
-    if (vocabOn && new URLSearchParams(window.location.search).get('tab') === 'english') setTab('english')
-  }, [vocabOn])
+    const t = new URLSearchParams(window.location.search).get('tab')
+    if (vocabOn && t === 'english') setTab('english')
+    if (atocxOn && t === 'atocx') setTab('atocx')
+  }, [vocabOn, atocxOn])
   const nish = isNishGroup(me.group.id, me.group.name)
   const coach = coachAllowed(me.group.id, me.group.name)
 
@@ -349,6 +355,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
               ...(hasWeekly ? [['weekly', 'Апталық тест']] : []),
               ...(nish ? [['level', 'Деңгей']] : []),
               ...(coach ? [['coach', 'Көмекші']] : []),
+              ...(atocxOn ? [['atocx', 'AtoC English']] : []),
               ...(hasVocab ? [['english', 'Ағылшын тілі']] : []),
               ...(crosswords.length ? [['crossword', '🧩 Сканворд']] : []),
               ...(prepTabs.length ? [['prep', 'Дайындық']] : []),
@@ -434,6 +441,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
           </div>
         ) : tab === 'tests' ? (
           <>
+          {atocxOn && <AtocxBanner data={ax.data} onOpen={() => go('atocx')} />}
           {vocabOn && <VocabDailyBanner data={vq.data} onOpen={() => go('english')} />}
           {dq.data && <DailyCard data={dq.data} onOpen={() => { setDaily(true); window.scrollTo({ top: 0 }) }} />}
           <Tests
@@ -457,6 +465,8 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
           <LevelUpTab name={me.student.name} />
         ) : tab === 'coach' ? (
           <Coach name={me.student.name} />
+        ) : tab === 'atocx' ? (
+          <AtocxTab data={ax.data} reload={ax.reload} />
         ) : tab === 'english' ? (
           <>
           {vocabOn && (

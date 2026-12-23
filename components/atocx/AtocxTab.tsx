@@ -1,0 +1,449 @@
+'use client'
+
+// AtoC English: деңгей тесті → нәтиже (4 дағды) → қателермен жұмыс (аралықпен қайталау)
+import { useCallback, useEffect, useState } from 'react'
+import type { Cefr } from '@/lib/cefr'
+
+type Skill = 'vocab' | 'grammar' | 'reading' | 'sentence'
+type Q =
+  | { kind: 'mc'; id: string; skill: Skill; level: Cefr; topic: string; prompt: string; hint?: string; passage?: { title: string; text: string }; options: string[] }
+  | { kind: 'build'; id: string; skill: 'sentence'; level: Cefr; topic: string; prompt: string; hint?: string; tiles: string[] }
+type SkillResult = { level: Cefr | null; label: string; correct: number; total: number }
+type Result = { overall: Cefr; label: string; skills: Record<Skill, SkillResult>; weak: { skill: Skill; topic: string; level: Cefr }[] }
+type View = {
+  enabled: boolean
+  last: (Result & { at: string }) | null
+  history: { at: string; overall: Cefr; label: string }[]
+  open: { attemptId: string; step: { skill: Skill; level: Cefr }; done: number } | null
+  retakeAt: string | null
+  srs: { due: number; learning: number; mastered: number; weak: { skill: Skill; topic: string; level: Cefr; n: number }[] }
+}
+
+const CEFR: Cefr[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']
+const SKILLS: Skill[] = ['vocab', 'grammar', 'reading', 'sentence']
+const SK: Record<Skill, { name: string; icon: string }> = {
+  vocab: { name: 'Vocabulary', icon: '📚' },
+  grammar: { name: 'Grammar', icon: '🧩' },
+  reading: { name: 'Reading', icon: '📖' },
+  sentence: { name: 'Сөйлем құрау', icon: '✍️' },
+}
+const LC: Record<Cefr, string> = { A1: 'bg-emerald-500', A2: 'bg-teal-500', B1: 'bg-sky-500', B2: 'bg-blue-600', C1: 'bg-violet-600', C2: 'bg-fuchsia-600' }
+const fmtDay = (iso: string) => new Date(iso).toLocaleDateString('kk-KZ', { day: 'numeric', month: 'long' })
+
+async function post<T>(url: string, body: unknown): Promise<T> {
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(j.error || 'Қате шықты')
+  return j as T
+}
+
+export function useAtocx(on: boolean) {
+  const [data, setData] = useState<View | null>(null)
+  const load = useCallback(async () => {
+    if (!on) return
+    const r = await fetch('/api/atocx', { cache: 'no-store' }).catch(() => null)
+    if (r?.ok) setData(await r.json())
+  }, [on])
+  useEffect(() => {
+    load()
+  }, [load])
+  return { data, reload: load }
+}
+
+export default function AtocxTab({ data, reload }: { data: View | null; reload: () => void }) {
+  const [mode, setMode] = useState<'home' | 'test' | 'review'>('home')
+  const [fresh, setFresh] = useState<Result | null>(null)
+  if (!data) return <div className="mx-auto h-64 max-w-xl animate-pulse rounded-3xl bg-slate-100" />
+  if (mode === 'test')
+    return (
+      <Placement
+        onExit={() => { setMode('home'); reload() }}
+        onDone={(r) => { setFresh(r); setMode('home'); reload(); window.scrollTo({ top: 0 }) }}
+      />
+    )
+  if (mode === 'review') return <Review onExit={() => { setMode('home'); reload(); window.scrollTo({ top: 0 }) }} />
+  return <Home data={data} fresh={fresh} onTest={() => { setFresh(null); setMode('test'); window.scrollTo({ top: 0 }) }} onReview={() => { setMode('review'); window.scrollTo({ top: 0 }) }} />
+}
+
+// ─── Басты бет ───
+function Home({ data, fresh, onTest, onReview }: { data: View; fresh: Result | null; onTest: () => void; onReview: () => void }) {
+  const r = fresh ?? data.last
+  return (
+    <div className="mx-auto max-w-xl">
+      <section className="overflow-hidden rounded-3xl bg-[#05070f] p-6 text-white shadow-sm">
+        <div className="text-xs font-bold uppercase tracking-[.2em] text-[#8fb0ff]">AtoC English · A → C</div>
+        {!r ? (
+          <>
+            <h1 className="mt-2 text-3xl font-extrabold leading-tight">Деңгейіңді анықта</h1>
+            <p className="mt-2 text-sm text-white/75">4 бөлім: Vocabulary, Grammar, Reading, сөйлем құрау. Тест сенің деңгейіңе бейімделеді: оңай сұрақтан басталып, қиындай береді. Шамамен 20–40 минут.</p>
+            <div className="mt-4 grid grid-cols-4 gap-2 text-center text-xs">
+              {SKILLS.map((s) => (
+                <div key={s} className="rounded-xl bg-white/10 px-1 py-2">
+                  <div className="text-xl">{SK[s].icon}</div>
+                  <div className="mt-0.5 font-semibold">{SK[s].name}</div>
+                </div>
+              ))}
+            </div>
+            <button onClick={onTest} className="mt-5 w-full rounded-2xl bg-[#3b6cff] py-3.5 text-lg font-extrabold active:scale-[.99]">
+              {data.open ? 'Тестті жалғастыру →' : 'Деңгей тестін бастау →'}
+            </button>
+          </>
+        ) : (
+          <>
+            <div className="mt-3 flex items-center gap-4">
+              <div className={`grid h-20 w-20 shrink-0 place-items-center rounded-2xl text-3xl font-black ${LC[r.overall]}`}>{r.label === 'A1-ден төмен' ? 'A0' : r.overall}</div>
+              <div>
+                <div className="text-sm text-white/70">Жалпы деңгейің</div>
+                <div className="text-2xl font-extrabold">{r.label === 'A1-ден төмен' ? 'A1-ге дейін' : `${r.overall} деңгейі`}</div>
+                {data.last && <div className="text-xs text-white/60">Тест: {fmtDay(data.last.at)}</div>}
+              </div>
+            </div>
+            <div className="mt-5 space-y-2.5">
+              {SKILLS.map((s) => {
+                const x = r.skills[s]
+                const i = x.level ? CEFR.indexOf(x.level) + 1 : 0
+                return (
+                  <div key={s}>
+                    <div className="flex items-baseline justify-between text-sm">
+                      <span className="font-semibold">{SK[s].icon} {SK[s].name}</span>
+                      <span className="font-bold">{x.level ?? '—'}</span>
+                    </div>
+                    <div className="mt-1 grid grid-cols-6 gap-1">
+                      {CEFR.map((l, k) => <div key={l} className={`h-2 rounded-full ${k < i ? LC[l] : 'bg-white/15'}`} />)}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+            {fresh && <p className="mt-4 rounded-xl bg-white/10 px-3 py-2 text-sm">🎉 Тест аяқталды! Қателерің «Қателермен жұмыс» бөліміне түсті — бүгіннен бастап қайталай бер.</p>}
+          </>
+        )}
+      </section>
+
+      {/* Қателермен жұмыс */}
+      {(data.srs.learning > 0 || data.srs.mastered > 0) && (
+        <section className="mt-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-extrabold">Қателермен жұмыс</h2>
+              <p className="text-sm text-slate-500">Қате кеткен сұрақ 1, 3, 7 күннен кейін қайта шығады. 3 рет қатарынан дұрыс — меңгерілді ✓</p>
+            </div>
+            <span className="shrink-0 text-3xl">🔁</span>
+          </div>
+          <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+            <Stat v={data.srs.due} l="бүгін" tone={data.srs.due ? 'text-blue-700' : ''} />
+            <Stat v={data.srs.learning} l="үйренуде" />
+            <Stat v={data.srs.mastered} l="меңгерілді" tone="text-emerald-600" />
+          </div>
+          <button disabled={!data.srs.due} onClick={onReview} className="mt-4 w-full rounded-2xl bg-blue-600 py-3 text-lg font-extrabold text-white disabled:bg-slate-200 disabled:text-slate-500">
+            {data.srs.due ? `Бастау · ${Math.min(15, data.srs.due)} сұрақ →` : 'Бүгінгісі бітті ✓ Ертең жалғастыр'}
+          </button>
+        </section>
+      )}
+
+      {/* Әлсіз тақырыптар */}
+      {data.srs.weak.length > 0 && (
+        <section className="mt-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="text-lg font-extrabold">Назар аудар</h2>
+          <p className="text-sm text-slate-500">Қатесі көп тақырыптар</p>
+          <div className="mt-3 space-y-2">
+            {data.srs.weak.map((w, i) => (
+              <div key={i} className="flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-2">
+                <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[11px] font-black text-white ${LC[w.level]}`}>{w.level}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">{w.topic}</span>
+                  <span className="text-xs text-slate-500">{SK[w.skill].icon} {SK[w.skill].name}</span>
+                </span>
+                <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">{w.n}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Қайта тексеру */}
+      {data.last && (
+        <section className="mt-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="text-lg font-extrabold">Деңгейді қайта тексеру</h2>
+          {data.history.length > 1 && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-sm">
+              {data.history.map((h, i) => (
+                <span key={i} className="flex items-center gap-1.5">
+                  {i > 0 && <span className="text-slate-300">→</span>}
+                  <span className={`rounded-lg px-2 py-0.5 text-xs font-black text-white ${LC[h.overall]}`}>{h.overall}</span>
+                </span>
+              ))}
+            </div>
+          )}
+          {data.retakeAt && !data.open ? (
+            <p className="mt-2 text-sm text-slate-500">Келесі тест <b>{fmtDay(data.retakeAt)}</b> ашылады. Оған дейін қателермен жұмыс жаса — деңгейің өседі.</p>
+          ) : (
+            <button onClick={onTest} className="mt-3 w-full rounded-2xl border-2 border-blue-600 py-3 font-extrabold text-blue-700">{data.open ? 'Тестті жалғастыру →' : 'Деңгей тестін қайта тапсыру →'}</button>
+          )}
+        </section>
+      )}
+    </div>
+  )
+}
+
+function Stat({ v, l, tone = '' }: { v: number; l: string; tone?: string }) {
+  return (
+    <div className="rounded-xl bg-slate-50 py-2">
+      <div className={`text-2xl font-extrabold tabular-nums ${tone}`}>{v}</div>
+      <div className="text-[11px] text-slate-500">{l}</div>
+    </div>
+  )
+}
+
+// ─── Сұрақ карточкасы ───
+function QCard({ q, value, onChange, locked, feedback }: { q: Q; value: string; onChange: (v: string) => void; locked?: boolean; feedback?: { correct: boolean; right: string } | null }) {
+  const [showText, setShowText] = useState(true)
+  return (
+    <div>
+      {q.kind === 'mc' && q.passage && (
+        <div className="mb-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+          <button onClick={() => setShowText(!showText)} className="flex w-full items-center justify-between text-left">
+            <b>{q.passage.title}</b>
+            <span className="text-xs font-semibold text-blue-600">{showText ? 'Жасыру' : 'Мәтінді көру'}</span>
+          </button>
+          {showText && <p className="mt-2 text-[15px] leading-relaxed text-slate-700">{q.passage.text}</p>}
+        </div>
+      )}
+      <div className="text-xs font-semibold uppercase tracking-wide text-slate-400">{q.hint}</div>
+      <div className={`mt-1 font-extrabold leading-snug ${q.skill === 'vocab' ? 'text-3xl' : 'text-xl'}`}>{q.prompt}</div>
+      {q.kind === 'mc' ? (
+        <div className="mt-4 space-y-2">
+          {q.options.map((o, i) => {
+            const sel = value === o
+            const isRight = !!feedback && o === feedback.right
+            const mark = feedback ? (feedback.correct && sel ? 'border-emerald-500 bg-emerald-50' : sel ? 'border-red-400 bg-red-50' : isRight ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200 opacity-70') : sel ? 'border-blue-600 bg-blue-50' : 'border-slate-200 bg-white'
+            return (
+              <button key={i} disabled={locked} onClick={() => onChange(o)} className={`flex w-full items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left text-[15px] font-medium ${mark}`}>
+                <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 text-xs font-bold ${sel ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 text-slate-500'}`}>{'ABCD'[i]}</span>
+                {o}
+              </button>
+            )
+          })}
+        </div>
+      ) : (
+        <Build q={q} value={value} onChange={onChange} locked={locked} />
+      )}
+    </div>
+  )
+}
+
+function Build({ q, value, onChange, locked }: { q: Extract<Q, { kind: 'build' }>; value: string; onChange: (v: string) => void; locked?: boolean }) {
+  // Таңдалған сөздердің нөмірлері (бірдей сөз екі рет болуы мүмкін)
+  const [picked, setPicked] = useState<number[]>([])
+  useEffect(() => {
+    if (!value) setPicked([])
+  }, [q.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const set = (p: number[]) => {
+    setPicked(p)
+    onChange(p.map((i) => q.tiles[i]).join(' '))
+  }
+  return (
+    <div className="mt-4">
+      <div className="min-h-[64px] rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 p-2">
+        <div className="flex flex-wrap gap-1.5">
+          {picked.map((i, k) => (
+            <button key={k} disabled={locked} onClick={() => set(picked.filter((_, j) => j !== k))} className="rounded-xl bg-blue-600 px-3 py-2 text-[15px] font-semibold text-white">
+              {q.tiles[i]}
+            </button>
+          ))}
+          {!picked.length && <span className="px-2 py-2 text-sm text-slate-400">Төмендегі сөздерді басып, сөйлем құра</span>}
+        </div>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        {q.tiles.map((t, i) =>
+          picked.includes(i) ? (
+            <span key={i} className="rounded-xl bg-slate-100 px-3 py-2 text-[15px] text-transparent">{t}</span>
+          ) : (
+            <button key={i} disabled={locked} onClick={() => set([...picked, i])} className="rounded-xl border-2 border-slate-200 bg-white px-3 py-2 text-[15px] font-semibold shadow-sm active:scale-95">
+              {t}
+            </button>
+          )
+        )}
+      </div>
+    </div>
+  )
+}
+
+const complete = (q: Q, v: string) => (q.kind === 'mc' ? !!v : v.split(' ').filter(Boolean).length === q.tiles.length)
+
+// ─── Деңгей тесті ───
+function Placement({ onExit, onDone }: { onExit: () => void; onDone: (r: Result) => void }) {
+  const [st, setSt] = useState<{ attemptId: string; step: { skill: Skill; level: Cefr }; questions: Q[]; done: number } | null>(null)
+  const [i, setI] = useState(0)
+  const [ans, setAns] = useState<Record<string, string>>({})
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  useEffect(() => {
+    post<any>('/api/atocx/placement', { action: 'start' })
+      .then((j) => setSt(j))
+      .catch((e) => setErr(e.message))
+  }, [])
+  if (err && !st)
+    return (
+      <div className="mx-auto max-w-xl rounded-3xl border border-slate-200 bg-white p-6 text-center">
+        <p className="text-slate-700">{err}</p>
+        <button onClick={onExit} className="mt-4 rounded-xl bg-slate-900 px-4 py-2 font-bold text-white">← Артқа</button>
+      </div>
+    )
+  if (!st) return <div className="mx-auto h-72 max-w-xl animate-pulse rounded-3xl bg-slate-100" />
+  const q = st.questions[i]
+  const v = ans[q.id] ?? ''
+  const skillIdx = SKILLS.indexOf(st.step.skill)
+  const last = i === st.questions.length - 1
+  const next = async () => {
+    if (!last) return setI(i + 1)
+    setBusy(true)
+    setErr(null)
+    try {
+      const j = await post<any>('/api/atocx/placement', { action: 'submit', attemptId: st.attemptId, answers: st.questions.map((x) => ({ id: x.id, answer: ans[x.id] ?? '' })) })
+      if (j.done) return onDone(j.result)
+      setSt({ ...st, step: j.step, questions: j.questions, done: j.blocks })
+      setI(0)
+      setAns({})
+      window.scrollTo({ top: 0 })
+    } catch (e: any) {
+      setErr(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="mx-auto max-w-xl">
+      <div className="flex items-center justify-between">
+        <button onClick={() => confirm('Тесттен шығасың ба? Жауаптарың сақталады, кейін жалғастыра аласың.') && onExit()} className="text-sm font-semibold text-slate-500">✕ Шығу</button>
+        <span className="text-sm font-semibold text-slate-500">Деңгей тесті</span>
+      </div>
+      {/* Бөлімдер */}
+      <div className="mt-3 grid grid-cols-4 gap-1.5">
+        {SKILLS.map((s, k) => (
+          <div key={s} className={`rounded-xl px-1 py-1.5 text-center text-[11px] font-bold ${k < skillIdx ? 'bg-emerald-100 text-emerald-700' : k === skillIdx ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-400'}`}>
+            {SK[s].icon} {SK[s].name}
+          </div>
+        ))}
+      </div>
+      <div className="mt-4 flex items-center gap-2 text-sm">
+        <span className={`rounded-lg px-2 py-0.5 text-xs font-black text-white ${LC[st.step.level]}`}>{st.step.level}</span>
+        <span className="text-slate-500">
+          {i + 1} / {st.questions.length}
+        </span>
+        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+          <div className="h-full rounded-full bg-blue-600 transition-all" style={{ width: `${((i + (complete(q, v) ? 1 : 0)) / st.questions.length) * 100}%` }} />
+        </div>
+      </div>
+      <div className="mt-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+        <QCard key={q.id} q={q} value={v} onChange={(x) => setAns({ ...ans, [q.id]: x })} />
+      </div>
+      {err && <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{err}</p>}
+      <div className="mt-4 flex gap-2">
+        {i > 0 && <button onClick={() => setI(i - 1)} className="rounded-2xl border-2 border-slate-200 px-5 py-3 font-bold">←</button>}
+        <button disabled={!complete(q, v) || busy} onClick={next} className="flex-1 rounded-2xl bg-blue-600 py-3 text-lg font-extrabold text-white disabled:opacity-40">
+          {busy ? 'Тексерілуде…' : last ? 'Жалғастыру →' : 'Келесі →'}
+        </button>
+      </div>
+      <p className="mt-3 text-center text-xs text-slate-400">Тест сенің жауаптарыңа қарай бейімделеді: дұрыс жауап берсең — келесі деңгей ашылады.</p>
+    </div>
+  )
+}
+
+// ─── Қателермен жұмыс ───
+function Review({ onExit }: { onExit: () => void }) {
+  const [qs, setQs] = useState<Q[] | null>(null)
+  const [i, setI] = useState(0)
+  const [v, setV] = useState('')
+  const [fb, setFb] = useState<{ correct: boolean; right: string; option?: string; why?: string; mastered: boolean } | null>(null)
+  const [score, setScore] = useState({ ok: 0, all: 0, mastered: 0 })
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    fetch('/api/atocx/review', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((j) => setQs(j.questions ?? []))
+      .catch(() => setQs([]))
+  }, [])
+  const q = qs?.[i]
+  if (!qs) return <div className="mx-auto h-72 max-w-xl animate-pulse rounded-3xl bg-slate-100" />
+  if (!q)
+    return (
+      <div className="mx-auto max-w-xl rounded-3xl bg-gradient-to-br from-emerald-500 to-teal-600 p-6 text-center text-white">
+        <div className="text-5xl">🏁</div>
+        <h2 className="mt-2 text-2xl font-extrabold">{score.all ? 'Бүгінгі қайталау бітті!' : 'Бүгін қайталайтын сұрақ жоқ'}</h2>
+        {score.all > 0 && (
+          <p className="mt-1 text-white/90">
+            {score.ok} / {score.all} дұрыс{score.mastered ? ` · ${score.mastered} сұрақ меңгерілді ✓` : ''}
+          </p>
+        )}
+        <button onClick={onExit} className="mt-5 rounded-2xl bg-white px-6 py-3 font-extrabold text-emerald-700">Жарайсың! →</button>
+      </div>
+    )
+  const send = async () => {
+    setBusy(true)
+    try {
+      const j = await post<any>('/api/atocx/review', { id: q.id, answer: v })
+      setFb(j)
+      setScore((s) => ({ ok: s.ok + (j.correct ? 1 : 0), all: s.all + 1, mastered: s.mastered + (j.mastered ? 1 : 0) }))
+    } catch {
+      setFb({ correct: false, right: '—', mastered: false })
+    } finally {
+      setBusy(false)
+    }
+  }
+  const go = () => {
+    setFb(null)
+    setV('')
+    setI(i + 1)
+    window.scrollTo({ top: 0 })
+  }
+  return (
+    <div className="mx-auto max-w-xl">
+      <div className="flex items-center justify-between">
+        <button onClick={onExit} className="text-sm font-semibold text-slate-500">✕ Шығу</button>
+        <span className="text-sm font-semibold text-slate-500">🔁 Қателермен жұмыс · {i + 1}/{qs.length}</span>
+      </div>
+      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
+        <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${(i / qs.length) * 100}%` }} />
+      </div>
+      <div className="mt-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="mb-2 flex items-center gap-2 text-xs">
+          <span className={`rounded-md px-1.5 py-0.5 font-black text-white ${LC[q.level]}`}>{q.level}</span>
+          <span className="text-slate-500">{SK[q.skill].icon} {SK[q.skill].name} · {q.topic}</span>
+        </div>
+        <QCard key={q.id} q={q} value={v} onChange={setV} locked={!!fb} feedback={fb?.option ? { correct: fb.correct, right: fb.option } : null} />
+      </div>
+      {fb && (
+        <div className={`mt-4 rounded-2xl p-4 ${fb.correct ? 'bg-emerald-50 text-emerald-900' : 'bg-red-50 text-red-900'}`}>
+          <div className="font-extrabold">{fb.correct ? (fb.mastered ? '✓ Дұрыс! Бұл сұрақ меңгерілді 🎉' : '✓ Дұрыс! Бірнеше күннен кейін тағы шығады') : '✗ Қате. Ертең тағы қайталаймыз'}</div>
+          {!fb.correct && <div className="mt-1 text-[15px]">Дұрысы: <b>{fb.right}</b></div>}
+          {fb.why && <div className="mt-1 text-sm opacity-80">{fb.why}</div>}
+        </div>
+      )}
+      <button
+        disabled={busy || (!fb && !complete(q, v))}
+        onClick={fb ? go : send}
+        className="mt-4 w-full rounded-2xl bg-blue-600 py-3 text-lg font-extrabold text-white disabled:opacity-40"
+      >
+        {fb ? (i === qs.length - 1 ? 'Аяқтау →' : 'Келесі →') : busy ? '…' : 'Тексеру'}
+      </button>
+    </div>
+  )
+}
+
+/** «Сынақ» бетіндегі шағын шақыру: деңгей тесті тапсырылмаса немесе бүгінгі қайталау бар болса */
+export function AtocxBanner({ data, onOpen }: { data: View | null; onOpen: () => void }) {
+  if (!data?.enabled) return null
+  const need = !data.last
+  if (!need && !data.srs.due) return null
+  return (
+    <button onClick={onOpen} className="mx-auto mb-4 flex w-full max-w-xl items-center gap-3 rounded-2xl bg-[#05070f] p-4 text-left text-white shadow-sm active:scale-[.99]">
+      <span className="text-3xl">{need ? '🎯' : '🔁'}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-bold">{need ? 'AtoC English · деңгейіңді анықта' : `Қателермен жұмыс · ${Math.min(15, data.srs.due)} сұрақ`}</span>
+        <span className="block text-sm text-white/75">{need ? 'Vocabulary · Grammar · Reading · сөйлем құрау' : 'Бүгінгі қайталау сені күтіп тұр'}</span>
+      </span>
+      <span className="shrink-0 rounded-full bg-[#3b6cff] px-3 py-1 text-sm font-bold">→</span>
+    </button>
+  )
+}
