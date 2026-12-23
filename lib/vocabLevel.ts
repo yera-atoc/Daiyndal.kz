@@ -15,7 +15,7 @@ export const PICK_DAY_CAP = 100 // өз тесттерінен күніне ең
 export type League = '4-6' | '8-11'
 export const LEAGUES: Record<League, { title: string; groups: string[]; base: Cefr }> = {
   '4-6': { title: '4–6 сыныптар', groups: ['eng4', 'eng4b', 'g4t3', 'eng5e', 'eng5g3', 'nzm5', 'nzm'], base: 'A1' },
-  '8-11': { title: '8–11 сыныптар', groups: ['preielts810', 'eng9', 'eng11', 'preielts1'], base: 'A2' },
+  '8-11': { title: '8–11 сынып · ересектер', groups: ['preielts810', 'eng9', 'eng11', 'preielts1', 'adults'], base: 'A2' },
 }
 export function leagueOf(groupId: string | null | undefined): League | null {
   for (const k of Object.keys(LEAGUES) as League[]) if (LEAGUES[k].groups.includes(groupId ?? '')) return k

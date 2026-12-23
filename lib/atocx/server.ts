@@ -21,7 +21,7 @@ async function lastAttempts(studentId: string): Promise<Attempt[]> {
 }
 
 /** Қатені қайталау кезегіне қосу (бүгіннен бастап) */
-async function addMistakes(me: Student, checks: { id: string; c: Check }[]) {
+export async function addMistakes(me: Student, checks: { id: string; c: Check }[]) {
   const wrong = checks.filter((x) => !x.c.correct)
   if (!wrong.length) return
   const today = almatyDay()
@@ -50,7 +50,7 @@ async function addMistakes(me: Student, checks: { id: string; c: Check }[]) {
 
 export type SrsStats = { due: number; learning: number; mastered: number; weak: { skill: Skill; topic: string; level: Cefr; n: number }[] }
 
-async function srsStats(studentId: string): Promise<SrsStats> {
+export async function srsStats(studentId: string): Promise<SrsStats> {
   const rows = ok<{ skill: Skill; topic: string; level: Cefr; due: string; mastered: boolean }[]>(
     await supabaseAdmin.from('atocx_srs').select('skill, topic, level, due, mastered').eq('student_id', studentId).limit(5000)
   )
@@ -174,6 +174,9 @@ export async function reviewAnswer(me: Student, id: string, answer: string) {
 
 /** Мұғалімге: топ оқушыларының деңгейі, әлсіз тақырыптары, белсенділігі */
 export async function groupReport(groupId: string) {
+  const { EXAM_INFO, idxToScore } = await import('./exams')
+  const goals = ok<{ student_id: string; exam: 'ielts' | 'toefl' | 'det'; target: number; exam_date: string | null }[]>(await supabaseAdmin.from('atocx_goals').select('student_id, exam, target, exam_date').eq('group_id', groupId))
+  const plans = ok<{ student_id: string; day: string }[]>(await supabaseAdmin.from('atocx_plan').select('student_id, day').gte('day', almatyDay(Date.now() - 6 * 86400000)))
   const [students, att, srs] = await Promise.all([
     ok<{ id: string; full_name: string }[]>(await supabaseAdmin.from('bt_students').select('id, full_name').eq('group_id', groupId).order('position')),
     ok<Attempt[]>(await supabaseAdmin.from('atocx_attempts').select('id, student_id, blocks, result, started_at, finished_at').eq('group_id', groupId).order('started_at', { ascending: false }).limit(2000)),
@@ -208,6 +211,15 @@ export async function groupReport(groupId: string) {
           return { skill, level, topic, n }
         }),
       lastActive: lastAct,
+      goal: (() => {
+        const g = goals.find((x) => x.student_id === String(s.id))
+        if (!g) return null
+        const r = done[0]?.result
+        const CE = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']
+        const est = r ? idxToScore(g.exam, CE.indexOf(r.overall) + (r.label === 'A1-ден төмен' ? 0.3 : 0.5)) : null
+        return { exam: EXAM_INFO[g.exam].short, target: Number(g.target), date: g.exam_date, est }
+      })(),
+      planDays7: plans.filter((x) => x.student_id === String(s.id)).length,
     }
   })
 }

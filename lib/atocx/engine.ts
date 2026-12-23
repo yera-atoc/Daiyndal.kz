@@ -188,3 +188,24 @@ export function srsAfter(prev: SrsRow | null, correct: boolean, today: string): 
   if (box >= SRS_DAYS.length) return { box, due: today, mastered: true }
   return { box, due: addDays(today, SRS_DAYS[box]), mastered: false }
 }
+
+// ─── Күнделікті жаттығу (жоспардағы «Drill») ───
+export type DrillSkill = 'vocab' | 'grammar' | 'sentence'
+export const DRILL_SIZE: Record<DrillSkill, number> = { vocab: 10, grammar: 8, sentence: 5 }
+
+/** Оқушының деңгейіндегі жаттығу: grammar — өз деңгейі мен келесі деңгей аралас, vocab — өз деңгейінің әр тақырыбынан */
+export function drillSet(skill: DrillSkill, level: Cefr): Q[] {
+  const i = CEFR.indexOf(level)
+  const next = CEFR[Math.min(5, i + 1)]
+  if (skill === 'grammar') {
+    const pool = shuffle(GRAMMAR_BANK.filter((g) => g.level === level))
+      .slice(0, 5)
+      .concat(shuffle(GRAMMAR_BANK.filter((g) => g.level === next && next !== level)).slice(0, 3))
+    return shuffle(pool.length >= DRILL_SIZE.grammar ? pool : shuffle(GRAMMAR_BANK.filter((g) => g.level === level))).slice(0, DRILL_SIZE.grammar).map((g) => grammarQ(g.id)!)
+  }
+  if (skill === 'vocab') {
+    const ts = shuffle(VB[level].map((_, t) => t)).slice(0, DRILL_SIZE.vocab)
+    return ts.map((t) => vocabQ(level, t, rnd(Math.random, VB[level][t].length)))
+  }
+  return shuffle(SENT_OK[level]).slice(0, DRILL_SIZE.sentence).map((k) => sentenceQ(level, k)!)
+}

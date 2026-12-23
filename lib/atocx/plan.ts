@@ -1,0 +1,179 @@
+// AtoC English · емтиханға дайындық: мақсат, болжам, күнделікті жоспар (тек серверде)
+import { supabaseAdmin } from '../supabaseAdmin'
+import type { Student } from '../bilimTest'
+import { CEFR, type Cefr } from '../cefr'
+import { almatyDay } from '../vocabDaily'
+import { vocabLevelEnabled } from '../vocabLevel'
+import { vocabView } from '../vocabLevelServer'
+import { atocxView, type AtocxView } from './server'
+import { examPrepEnabled } from './groups'
+import { EXAM_INFO, EXAM_SKILLS, estimate, idxToCefr, idxToScore, pace, scoreToIdx, type ExamId, type ExamSkill, type Inputs } from './exams'
+import type { DrillSkill } from './engine'
+
+export type Goal = { exam: ExamId; target: number; exam_date: string | null }
+
+function ok<T>(r: { data: any; error: any }): T {
+  if (r.error) throw new Error(r.error.message)
+  return r.data as T
+}
+
+export async function getGoal(studentId: string): Promise<Goal | null> {
+  return ok<Goal | null>(await supabaseAdmin.from('atocx_goals').select('exam, target, exam_date').eq('student_id', studentId).maybeSingle())
+}
+
+export async function saveGoal(me: Student, g: Goal) {
+  const e = EXAM_INFO[g.exam]
+  if (!e || !e.targets.includes(Number(g.target))) throw new Error('Мақсат дұрыс емес')
+  const date = g.exam_date && /^\d{4}-\d{2}-\d{2}$/.test(g.exam_date) && g.exam_date >= almatyDay() ? g.exam_date : null
+  ok(await supabaseAdmin.from('atocx_goals').upsert({ student_id: me.id, group_id: me.group_id, exam: g.exam, target: Number(g.target), exam_date: date, updated_at: new Date().toISOString() }, { onConflict: 'student_id' }))
+}
+
+/** Соңғы IELTS / TOEFL mock (Белес кабинетімен байланысқан CRM оқушысы бойынша) → дағдылардың CEFR индексі */
+async function lastMock(btId: string): Promise<Inputs['mock']> {
+  const st = await supabaseAdmin.from('students').select('id').eq('bt_student_id', btId)
+  const ids = (st.data ?? []).map((x: any) => x.id)
+  if (st.error || !ids.length) return null
+  const { data } = await supabaseAdmin
+    .from('ielts_attempts')
+    .select('scores, submitted_at, ielts_tests!inner(exam)')
+    .in('student_id', ids)
+    .not('submitted_at', 'is', null)
+    .order('submitted_at', { ascending: false })
+    .limit(10)
+  for (const a of (data ?? []) as any[]) {
+    const exam = a.ielts_tests?.exam as string
+    if (exam !== 'ielts' && exam !== 'toefl') continue
+    const s = a.scores ?? {}
+    const idx: Partial<Record<ExamSkill, number>> = {}
+    for (const k of EXAM_SKILLS) {
+      const b = s?.[k]?.band
+      if (typeof b === 'number' && b > 0) idx[k] = scoreToIdx(exam, b)
+    }
+    if (Object.keys(idx).length) return { at: a.submitted_at, idx }
+  }
+  return null
+}
+
+export type PlanItem = {
+  id: 'placement' | 'review' | 'vocab' | 'drill' | 'skill' | 'mock'
+  icon: string
+  title: string
+  sub: string
+  minutes: number
+  done: boolean
+  action: { type: 'review' } | { type: 'vocab' } | { type: 'drill'; skill: DrillSkill } | { type: 'link'; href: string; manual: true } | { type: 'placement' }
+}
+
+export type PrepView = {
+  enabled: boolean
+  goal: Goal | null
+  exam?: { name: string; short: string; targets: number[]; min: number; max: number; step: number }
+  estimate?: { overall: number | null; overallScore: number | null; cefr: Cefr | null; skills: Record<ExamSkill, { score: number | null; cefr: Cefr | null; source: string }>; known: number }
+  target?: { score: number; cefr: Cefr; idx: number }
+  pace?: ReturnType<typeof pace>
+  plan: PlanItem[]
+  streak: number
+}
+
+const SKILL_TASK: Record<ExamSkill, (exam: ExamId) => { title: string; sub: string; href: string; minutes: number; icon: string }> = {
+  reading: () => ({ icon: '📖', title: 'Reading: бір сабақ', sub: 'IELTS Reading курсы — тапсырма түрлерімен жұмыс', href: '/ielts?reading=1', minutes: 15 }),
+  listening: (e) => ({ icon: '🎧', title: 'Listening: mock бөлімі', sub: `${e === 'toefl' ? 'TOEFL' : 'IELTS'} mock — Listening бөлімін тапсыр`, href: e === 'toefl' ? '/toefl' : '/ielts', minutes: 30 }),
+  writing: (e) => ({ icon: '✍️', title: 'Writing: ИИ-жаттықтырушы', sub: 'Эссе не хат жаз — ИИ бірден бағалап, қатеңді түзейді', href: `${e === 'toefl' ? '/toefl' : '/ielts'}?ai=1`, minutes: 20 }),
+  speaking: (e) => ({ icon: '🎙️', title: 'Speaking: ИИ-жаттықтырушы', sub: 'Сұраққа ауызша жауап бер — ИИ айтылым мен грамматиканы бағалайды', href: `${e === 'toefl' ? '/toefl' : '/ielts'}?ai=1`, minutes: 15 }),
+}
+
+async function planLog(studentId: string, day: string): Promise<string[]> {
+  const r = ok<{ done: string[] } | null>(await supabaseAdmin.from('atocx_plan').select('done').eq('student_id', studentId).eq('day', day).maybeSingle())
+  return r?.done ?? []
+}
+
+export const MANUAL_ITEMS = ['drill', 'skill', 'mock']
+/** Жоспардың бір бөлігі орындалды (рейтинг пен «қатарынан» үшін) */
+export async function markDone(me: Pick<Student, 'id'>, item: string) {
+  const day = almatyDay()
+  const done = await planLog(me.id, day)
+  if (done.includes(item)) return
+  ok(await supabaseAdmin.from('atocx_plan').upsert({ student_id: me.id, day, done: [...done, item] }, { onConflict: 'student_id,day' }))
+}
+
+async function planStreak(studentId: string, today: string): Promise<number> {
+  const rows = ok<{ day: string; done: string[] }[]>(await supabaseAdmin.from('atocx_plan').select('day, done').eq('student_id', studentId).gte('day', almatyDay(Date.now() - 120 * 86400000)))
+  const set = new Set(rows.filter((r) => r.done.length).map((r) => r.day))
+  const step = (d: string, k: number) => new Date(Date.parse(d + 'T00:00:00Z') + k * 86400000).toISOString().slice(0, 10)
+  let cur = set.has(today) ? today : step(today, -1)
+  let n = 0
+  while (set.has(cur)) {
+    n++
+    cur = step(cur, -1)
+  }
+  return n
+}
+
+export async function prepView(me: Student, ax?: AtocxView): Promise<PrepView> {
+  if (!examPrepEnabled(me.group_id)) return { enabled: false, goal: null, plan: [], streak: 0 }
+  const today = almatyDay()
+  const [goal, view, vocab, mock, done] = await Promise.all([
+    getGoal(me.id),
+    ax ? Promise.resolve(ax) : atocxView(me),
+    vocabLevelEnabled(me.group_id) ? vocabView(me).catch(() => null) : Promise.resolve(null),
+    lastMock(me.id).catch(() => null),
+    planLog(me.id, today),
+  ])
+  const v = vocab && vocab.enabled ? vocab : null
+  if (v?.today.done && !done.includes('vocab')) {
+    await markDone(me, 'vocab').catch(() => null)
+    done.push('vocab')
+  }
+  const p = view.last
+  const inp: Inputs = {
+    placement: p ? { vocab: p.skills.vocab.level, grammar: p.skills.grammar.level, reading: p.skills.reading.level, sentence: p.skills.sentence.level, at: p.at } : null,
+    vocab: v ? { level: v.level.level, progress: v.level.top ? 0.9 : v.level.passes / v.level.need } : null,
+    mock,
+  }
+  const est = estimate(inp)
+  const exam = goal?.exam ?? 'ielts'
+  const E = EXAM_INFO[exam]
+
+  // ── Бүгінгі жоспар ──
+  const plan: PlanItem[] = []
+  if (!p && !view.open) plan.push({ id: 'placement', icon: '🎯', title: 'Деңгей тестін тапсыр', sub: 'Жоспар сенің деңгейіңе қарай құрылады', minutes: 30, done: false, action: { type: 'placement' } })
+  if (view.srs.learning > 0) plan.push({ id: 'review', icon: '🔁', title: 'Қателермен жұмыс', sub: view.srs.due ? `${Math.min(15, view.srs.due)} сұрақ бүгін қайталанады` : 'Бүгінгі қайталау бітті', minutes: 5, done: view.srs.due === 0, action: { type: 'review' } })
+  if (v) plan.push({ id: 'vocab', icon: '📚', title: `Daily Vocabulary · ${v.today.level}`, sub: `${v.today.total} жаңа сөз`, minutes: 4, done: v.today.done, action: { type: 'vocab' } })
+  if (p) {
+    // Ең әлсіз «негіз» дағдысы: Grammar / Vocabulary / сөйлем құрау (күн сайын кезектесіп, ең әлсізі жиірек)
+    const base: DrillSkill[] = (['grammar', 'vocab', 'sentence'] as DrillSkill[]).sort((a, b) => lvIdx(p.skills[a].level) - lvIdx(p.skills[b].level))
+    const dayN = Math.round(Date.parse(today) / 86400000)
+    const pick = base[[0, 1, 0, 2][dayN % 4]]
+    const names: Record<DrillSkill, string> = { grammar: 'Grammar', vocab: 'Vocabulary', sentence: 'Сөйлем құрау' }
+    const lvl = p.skills[pick].level ?? 'A1'
+    plan.push({ id: 'drill', icon: '🧩', title: `${names[pick]} жаттығуы · ${lvl}`, sub: 'Қатесі «Қателермен жұмысқа» түседі', minutes: 6, done: done.includes('drill'), action: { type: 'drill', skill: pick } })
+    // Емтихан дағдысы: ең әлсізі; Listening/Speaking әлі тексерілмесе — соларға басымдық
+    const ranked = [...EXAM_SKILLS].sort((a, b) => (est.skills[a].idx ?? -1) - (est.skills[b].idx ?? -1))
+    const sk = ranked[dayN % 2 === 0 ? 0 : 1]
+    const t = SKILL_TASK[sk](exam)
+    plan.push({ id: 'skill', icon: t.icon, title: t.title, sub: t.sub, minutes: t.minutes, done: done.includes('skill'), action: { type: 'link', href: t.href, manual: true } })
+    // Сенбі: толық mock (соңғы 21 күнде тапсырмаса)
+    const sat = new Date(Date.parse(today)).getUTCDay() === 6
+    const oldMock = !mock || Date.now() - Date.parse(mock.at) > 21 * 86400000
+    if (sat && oldMock && exam !== 'det')
+      plan.push({ id: 'mock', icon: '🏁', title: `${E.short} mock · толық тест`, sub: 'Аптасына бір рет — нақты емтихан форматында', minutes: 120, done: done.includes('mock'), action: { type: 'link', href: E.portal ?? '/ielts', manual: true } })
+  }
+
+  const skills = {} as NonNullable<PrepView['estimate']>['skills']
+  for (const s of EXAM_SKILLS) {
+    const x = est.skills[s]
+    skills[s] = { score: x.idx === null ? null : idxToScore(exam, x.idx), cefr: x.idx === null ? null : idxToCefr(x.idx), source: x.source }
+  }
+  const targetIdx = goal ? scoreToIdx(exam, goal.target) : null
+  return {
+    enabled: true,
+    goal,
+    exam: { name: E.name, short: E.short, targets: E.targets, min: E.min, max: E.max, step: E.step },
+    estimate: { overall: est.overall, overallScore: est.overall === null ? null : idxToScore(exam, est.overall), cefr: est.overall === null ? null : idxToCefr(est.overall), skills, known: est.known },
+    ...(goal && targetIdx !== null ? { target: { score: goal.target, cefr: idxToCefr(targetIdx), idx: targetIdx }, pace: pace(est.overall, targetIdx, goal.exam_date, today) } : {}),
+    plan,
+    streak: await planStreak(me.id, today),
+  }
+}
+
+const lvIdx = (l: Cefr | null) => (l ? CEFR.indexOf(l) : -1)

@@ -466,7 +466,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
         ) : tab === 'coach' ? (
           <Coach name={me.student.name} />
         ) : tab === 'atocx' ? (
-          <AtocxTab data={ax.data} reload={ax.reload} />
+          <AtocxTab data={ax.data} reload={ax.reload} onVocab={() => go('english')} />
         ) : tab === 'english' ? (
           <>
           {vocabOn && (

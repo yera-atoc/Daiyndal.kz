@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { currentStudent } from '@/lib/bilimTestAuth'
 import { AtocxError, reviewAnswer, reviewQueue } from '@/lib/atocx/server'
 import { logServerError } from '@/lib/serverLog'
+import { markDone } from '@/lib/atocx/plan'
 
 export const dynamic = 'force-dynamic'
 
@@ -22,7 +23,9 @@ export async function POST(req: NextRequest) {
     const me = await currentStudent()
     if (!me) return NextResponse.json({ error: 'Кіру керек' }, { status: 401 })
     const b = await req.json().catch(() => null)
-    return NextResponse.json(await reviewAnswer(me, String(b?.id ?? ''), String(b?.answer ?? '')))
+    const r = await reviewAnswer(me, String(b?.id ?? ''), String(b?.answer ?? ''))
+    await markDone(me, 'review').catch(() => null)
+    return NextResponse.json(r)
   } catch (e: any) {
     if (e instanceof AtocxError) return NextResponse.json({ error: e.message }, { status: e.status })
     await logServerError('atocx/review', e)

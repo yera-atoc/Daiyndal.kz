@@ -50,10 +50,15 @@ export function useAtocx(on: boolean) {
   return { data, reload: load }
 }
 
-export default function AtocxTab({ data, reload }: { data: View | null; reload: () => void }) {
-  const [mode, setMode] = useState<'home' | 'test' | 'review'>('home')
+export default function AtocxTab({ data, reload, onVocab }: { data: View | null; reload: () => void; onVocab?: () => void }) {
+  const [mode, setMode] = useState<'home' | 'test' | 'review' | 'drill'>('home')
+  const [drill, setDrill] = useState<string>('grammar')
   const [fresh, setFresh] = useState<Result | null>(null)
+  const prep = usePrep(!!data?.enabled)
+  const back = () => { setMode('home'); reload(); prep.reload(); window.scrollTo({ top: 0 }) }
   if (!data) return <div className="mx-auto h-64 max-w-xl animate-pulse rounded-3xl bg-slate-100" />
+  if (mode === 'drill')
+    return <Review key={drill} getUrl={`/api/atocx/drill?skill=${drill}`} postUrl="/api/atocx/drill" title="🧩 Жаттығу" onExit={back} onFinish={() => { post('/api/atocx/prep', { done: 'drill' }).catch(() => null) }} />
   if (mode === 'test')
     return (
       <Placement
@@ -61,8 +66,27 @@ export default function AtocxTab({ data, reload }: { data: View | null; reload: 
         onDone={(r) => { setFresh(r); setMode('home'); reload(); window.scrollTo({ top: 0 }) }}
       />
     )
-  if (mode === 'review') return <Review onExit={() => { setMode('home'); reload(); window.scrollTo({ top: 0 }) }} />
-  return <Home data={data} fresh={fresh} onTest={() => { setFresh(null); setMode('test'); window.scrollTo({ top: 0 }) }} onReview={() => { setMode('review'); window.scrollTo({ top: 0 }) }} />
+  if (mode === 'review') return <Review onExit={back} />
+  const onTest = () => { setFresh(null); setMode('test'); window.scrollTo({ top: 0 }) }
+  const onReview = () => { setMode('review'); window.scrollTo({ top: 0 }) }
+  return (
+    <>
+      {prep.data?.enabled && (
+        <Prep
+          p={prep.data}
+          reload={prep.reload}
+          act={(it) => {
+            const a = it.action
+            if (a.type === 'placement') onTest()
+            else if (a.type === 'review') onReview()
+            else if (a.type === 'vocab') onVocab?.()
+            else if (a.type === 'drill') { setDrill(a.skill); setMode('drill'); window.scrollTo({ top: 0 }) }
+          }}
+        />
+      )}
+      <Home data={data} fresh={fresh} onTest={onTest} onReview={onReview} />
+    </>
+  )
 }
 
 // ─── Басты бет ───
@@ -351,7 +375,7 @@ function Placement({ onExit, onDone }: { onExit: () => void; onDone: (r: Result)
 }
 
 // ─── Қателермен жұмыс ───
-function Review({ onExit }: { onExit: () => void }) {
+function Review({ onExit, getUrl = '/api/atocx/review', postUrl = '/api/atocx/review', title = '🔁 Қателермен жұмыс', onFinish }: { onExit: () => void; getUrl?: string; postUrl?: string; title?: string; onFinish?: () => void }) {
   const [qs, setQs] = useState<Q[] | null>(null)
   const [i, setI] = useState(0)
   const [v, setV] = useState('')
@@ -359,7 +383,7 @@ function Review({ onExit }: { onExit: () => void }) {
   const [score, setScore] = useState({ ok: 0, all: 0, mastered: 0 })
   const [busy, setBusy] = useState(false)
   useEffect(() => {
-    fetch('/api/atocx/review', { cache: 'no-store' })
+    fetch(getUrl, { cache: 'no-store' })
       .then((r) => r.json())
       .then((j) => setQs(j.questions ?? []))
       .catch(() => setQs([]))
@@ -382,7 +406,7 @@ function Review({ onExit }: { onExit: () => void }) {
   const send = async () => {
     setBusy(true)
     try {
-      const j = await post<any>('/api/atocx/review', { id: q.id, answer: v })
+      const j = await post<any>(postUrl, { id: q.id, answer: v })
       setFb(j)
       setScore((s) => ({ ok: s.ok + (j.correct ? 1 : 0), all: s.all + 1, mastered: s.mastered + (j.mastered ? 1 : 0) }))
     } catch {
@@ -394,6 +418,7 @@ function Review({ onExit }: { onExit: () => void }) {
   const go = () => {
     setFb(null)
     setV('')
+    if (i === qs.length - 1) onFinish?.()
     setI(i + 1)
     window.scrollTo({ top: 0 })
   }
@@ -401,7 +426,7 @@ function Review({ onExit }: { onExit: () => void }) {
     <div className="mx-auto max-w-xl">
       <div className="flex items-center justify-between">
         <button onClick={onExit} className="text-sm font-semibold text-slate-500">✕ Шығу</button>
-        <span className="text-sm font-semibold text-slate-500">🔁 Қателермен жұмыс · {i + 1}/{qs.length}</span>
+        <span className="text-sm font-semibold text-slate-500">{title} · {i + 1}/{qs.length}</span>
       </div>
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
         <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${(i / qs.length) * 100}%` }} />
@@ -415,7 +440,7 @@ function Review({ onExit }: { onExit: () => void }) {
       </div>
       {fb && (
         <div className={`mt-4 rounded-2xl p-4 ${fb.correct ? 'bg-emerald-50 text-emerald-900' : 'bg-red-50 text-red-900'}`}>
-          <div className="font-extrabold">{fb.correct ? (fb.mastered ? '✓ Дұрыс! Бұл сұрақ меңгерілді 🎉' : '✓ Дұрыс! Бірнеше күннен кейін тағы шығады') : '✗ Қате. Ертең тағы қайталаймыз'}</div>
+          <div className="font-extrabold">{fb.correct ? (fb.mastered ? '✓ Дұрыс! Бұл сұрақ меңгерілді 🎉' : postUrl.includes('drill') ? '✓ Дұрыс!' : '✓ Дұрыс! Бірнеше күннен кейін тағы шығады') : postUrl.includes('drill') ? '✗ Қате — «Қателермен жұмысқа» қосылды' : '✗ Қате. Ертең тағы қайталаймыз'}</div>
           {!fb.correct && <div className="mt-1 text-[15px]">Дұрысы: <b>{fb.right}</b></div>}
           {fb.why && <div className="mt-1 text-sm opacity-80">{fb.why}</div>}
         </div>
@@ -445,5 +470,207 @@ export function AtocxBanner({ data, onOpen }: { data: View | null; onOpen: () =>
       </span>
       <span className="shrink-0 rounded-full bg-[#3b6cff] px-3 py-1 text-sm font-bold">→</span>
     </button>
+  )
+}
+
+// ─── Емтиханға дайындық: мақсат, болжам, бүгінгі жоспар ───
+type ExamId = 'ielts' | 'toefl' | 'det'
+type ExamSkill = 'reading' | 'listening' | 'writing' | 'speaking'
+type PlanItem = {
+  id: string
+  icon: string
+  title: string
+  sub: string
+  minutes: number
+  done: boolean
+  action: { type: 'review' } | { type: 'vocab' } | { type: 'drill'; skill: string } | { type: 'link'; href: string; manual: true } | { type: 'placement' }
+}
+type PrepData = {
+  enabled: boolean
+  goal: { exam: ExamId; target: number; exam_date: string | null } | null
+  exam?: { name: string; short: string; targets: number[]; min: number; max: number; step: number }
+  estimate?: { overall: number | null; overallScore: number | null; cefr: Cefr | null; skills: Record<ExamSkill, { score: number | null; cefr: Cefr | null; source: string }>; known: number }
+  target?: { score: number; cefr: Cefr; idx: number }
+  pace?: { gap: number | null; days: number | null; weeks: number | null; minutesPerDay: number | null; ready: boolean }
+  plan: PlanItem[]
+  streak: number
+}
+const EXAMS: { id: ExamId; name: string; targets: number[] }[] = [
+  { id: 'ielts', name: 'IELTS Academic', targets: [4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5] },
+  { id: 'toefl', name: 'TOEFL iBT', targets: [3, 3.5, 4, 4.5, 5, 5.5, 6] },
+  { id: 'det', name: 'Duolingo (DET)', targets: [80, 90, 100, 105, 110, 115, 120, 125, 130, 135, 140, 150] },
+]
+const ES: Record<ExamSkill, string> = { reading: '📖 Reading', listening: '🎧 Listening', writing: '✍️ Writing', speaking: '🎙️ Speaking' }
+
+export function usePrep(on: boolean) {
+  const [data, setData] = useState<PrepData | null>(null)
+  const load = useCallback(async () => {
+    if (!on) return
+    const r = await fetch('/api/atocx/prep', { cache: 'no-store' }).catch(() => null)
+    if (r?.ok) setData(await r.json())
+  }, [on])
+  useEffect(() => {
+    load()
+  }, [load])
+  return { data, reload: load }
+}
+
+export function Prep({ p, reload, act }: { p: PrepData; reload: () => void; act: (it: PlanItem) => void }) {
+  const [edit, setEdit] = useState(false)
+  if (!p.goal || edit) return <GoalForm p={p} onSaved={() => { setEdit(false); reload() }} onCancel={p.goal ? () => setEdit(false) : undefined} />
+  const est = p.estimate
+  const cur = est?.overallScore ?? null
+  const tgt = p.target!.score
+  const min = p.exam!.min
+  const pct = cur === null ? 0 : Math.max(3, Math.min(100, ((cur - min) / (tgt - min)) * 100))
+  const total = p.plan.reduce((a, x) => a + x.minutes, 0)
+  const doneN = p.plan.filter((x) => x.done).length
+  return (
+    <div className="mx-auto mb-4 max-w-xl">
+      {/* Мақсат және дайындық */}
+      <section className="rounded-3xl bg-gradient-to-br from-[#0b1430] to-[#1d3a8a] p-5 text-white shadow-sm">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <div className="text-xs font-bold uppercase tracking-[.18em] text-[#9db8ff]">Мақсатым</div>
+            <div className="mt-1 text-2xl font-extrabold">{p.exam!.short} {tgt}</div>
+            <div className="text-sm text-white/75">{p.target!.cefr} деңгейі{p.goal.exam_date ? ` · ${fmtDay(p.goal.exam_date)}` : ''}</div>
+          </div>
+          <button onClick={() => setEdit(true)} className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold">Өзгерту</button>
+        </div>
+        <div className="mt-4 flex items-end justify-between">
+          <div>
+            <div className="text-xs text-white/60">Қазіргі болжам</div>
+            <div className="text-3xl font-black">{cur ?? '—'}</div>
+          </div>
+          <div className="text-right text-sm">
+            {p.pace?.ready ? (
+              <span className="rounded-full bg-emerald-400 px-3 py-1 font-bold text-emerald-950">Мақсатқа жеттің! 🎉</span>
+            ) : p.pace?.weeks != null ? (
+              <>
+                <div className="font-bold">{p.pace.weeks} апта қалды</div>
+                {p.pace.minutesPerDay && <div className={`text-xs ${p.pace.minutesPerDay > 120 ? 'text-amber-300' : 'text-white/70'}`}>күніне ~{p.pace.minutesPerDay} мин{p.pace.minutesPerDay > 120 ? ' · мерзім тым қысқа' : ''}</div>}
+              </>
+            ) : (
+              <div className="text-xs text-white/60">Емтихан күнін қос — қарқынды есептейміз</div>
+            )}
+          </div>
+        </div>
+        <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-white/15">
+          <div className="h-full rounded-full bg-gradient-to-r from-[#5b86ff] to-emerald-400" style={{ width: `${pct}%` }} />
+        </div>
+        {est && (
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            {(Object.keys(ES) as ExamSkill[]).map((k) => {
+              const x = est.skills[k]
+              return (
+                <div key={k} className="rounded-xl bg-white/10 px-3 py-2">
+                  <div className="text-xs text-white/70">{ES[k]}</div>
+                  <div className="text-lg font-extrabold">{x.score ?? '?'}{x.cefr && <span className="ml-1 text-xs font-bold text-white/60">{x.cefr}</span>}</div>
+                  <div className="text-[10px] text-white/50">{x.source === 'mock' ? 'mock бойынша' : x.source === 'placement' ? 'деңгей тесті бойынша' : 'әлі тексерілмеген'}</div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+        <p className="mt-3 text-[11px] leading-snug text-white/50">Болжам: деңгей тесті, Vocabulary және соңғы mock нәтижелері бойынша. Listening пен Speaking-ті mock тапсырған соң нақтылаймыз.</p>
+      </section>
+
+      {/* Бүгінгі жоспар */}
+      <section className="mt-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex items-baseline justify-between">
+          <h2 className="text-lg font-extrabold">Бүгінгі жоспар</h2>
+          <span className="text-sm text-slate-500">{doneN}/{p.plan.length} · ~{total} мин{p.streak ? ` · 🔥 ${p.streak}` : ''}</span>
+        </div>
+        <div className="mt-3 space-y-2">
+          {p.plan.map((it, i) => (
+            <PlanRow key={i} it={it} act={act} reload={reload} />
+          ))}
+        </div>
+        {p.plan.length > 0 && doneN === p.plan.length && <p className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">Бүгінгі жоспар орындалды! Ертең жаңасы дайын болады 💪</p>}
+      </section>
+    </div>
+  )
+}
+
+function PlanRow({ it, act, reload }: { it: PlanItem; act: (it: PlanItem) => void; reload: () => void }) {
+  const [opened, setOpened] = useState(false)
+  const link = it.action.type === 'link' ? it.action : null
+  const mark = async () => {
+    await post('/api/atocx/prep', { done: it.id }).catch(() => null)
+    reload()
+  }
+  return (
+    <div className={`flex items-center gap-3 rounded-2xl border p-3 ${it.done ? 'border-emerald-200 bg-emerald-50/60' : 'border-slate-200'}`}>
+      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl text-xl ${it.done ? 'bg-emerald-500 text-white' : 'bg-slate-100'}`}>{it.done ? '✓' : it.icon}</span>
+      <span className="min-w-0 flex-1">
+        <span className={`block text-[15px] font-bold ${it.done ? 'text-emerald-800' : ''}`}>{it.title}</span>
+        <span className="block text-xs text-slate-500">{it.sub} · {it.minutes} мин</span>
+      </span>
+      {it.done ? null : link ? (
+        opened ? (
+          <button onClick={mark} className="shrink-0 rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white">Орындадым ✓</button>
+        ) : (
+          <a href={link.href} target="_blank" rel="noopener" onClick={() => setOpened(true)} className="shrink-0 rounded-full bg-blue-600 px-3 py-1.5 text-xs font-bold text-white">Ашу →</a>
+        )
+      ) : (
+        <button onClick={() => act(it)} className="shrink-0 rounded-full bg-blue-600 px-3 py-1.5 text-xs font-bold text-white">Бастау →</button>
+      )}
+    </div>
+  )
+}
+
+function GoalForm({ p, onSaved, onCancel }: { p: PrepData; onSaved: () => void; onCancel?: () => void }) {
+  const [exam, setExam] = useState<ExamId>(p.goal?.exam ?? 'ielts')
+  const ex = EXAMS.find((e) => e.id === exam)!
+  const [target, setTarget] = useState<number>(p.goal?.target ?? ex.targets[Math.floor(ex.targets.length / 2)])
+  const [date, setDate] = useState(p.goal?.exam_date ?? '')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const pickExam = (id: ExamId) => {
+    setExam(id)
+    const t = EXAMS.find((e) => e.id === id)!.targets
+    setTarget(t[Math.floor(t.length / 2)])
+  }
+  const save = async () => {
+    setBusy(true)
+    setErr(null)
+    try {
+      await post('/api/atocx/prep', { goal: { exam, target, exam_date: date || null } })
+      onSaved()
+    } catch (e: any) {
+      setErr(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <section className="mx-auto mb-4 max-w-xl rounded-3xl bg-gradient-to-br from-[#0b1430] to-[#1d3a8a] p-5 text-white shadow-sm">
+      <div className="text-xs font-bold uppercase tracking-[.18em] text-[#9db8ff]">Емтиханға дайындық</div>
+      <h2 className="mt-1 text-2xl font-extrabold">Мақсатыңды таңда</h2>
+      <p className="mt-1 text-sm text-white/75">Жүйе күн сайын жоспар құрады: ең әлсіз дағдыңа көбірек уақыт береді, қатеңді қайталатады және балыңды болжайды.</p>
+      <div className="mt-4 text-xs font-bold uppercase tracking-wide text-white/60">Емтихан</div>
+      <div className="mt-2 grid grid-cols-3 gap-2">
+        {EXAMS.map((e) => (
+          <button key={e.id} onClick={() => pickExam(e.id)} className={`rounded-xl px-2 py-2.5 text-sm font-bold ${exam === e.id ? 'bg-white text-[#0b1430]' : 'bg-white/10'}`}>
+            {e.name}
+          </button>
+        ))}
+      </div>
+      <div className="mt-4 text-xs font-bold uppercase tracking-wide text-white/60">Қажетті балл</div>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {ex.targets.map((t) => (
+          <button key={t} onClick={() => setTarget(t)} className={`min-w-[52px] rounded-xl px-2.5 py-2 text-sm font-extrabold ${target === t ? 'bg-[#5b86ff]' : 'bg-white/10'}`}>
+            {t}
+          </button>
+        ))}
+      </div>
+      <div className="mt-4 text-xs font-bold uppercase tracking-wide text-white/60">Емтихан күні (міндетті емес)</div>
+      <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="mt-2 w-full rounded-xl border-0 bg-white/10 px-3 py-2.5 text-white [color-scheme:dark]" />
+      {err && <p className="mt-3 rounded-xl bg-red-500/20 px-3 py-2 text-sm">{err}</p>}
+      <div className="mt-5 flex gap-2">
+        {onCancel && <button onClick={onCancel} className="rounded-2xl bg-white/10 px-4 py-3 font-bold">Болдырмау</button>}
+        <button disabled={busy} onClick={save} className="flex-1 rounded-2xl bg-[#5b86ff] py-3 text-lg font-extrabold disabled:opacity-60">{busy ? '…' : 'Сақтау →'}</button>
+      </div>
+    </section>
   )
 }
