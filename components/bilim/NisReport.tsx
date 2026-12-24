@@ -2,7 +2,7 @@ import { Fragment } from 'react'
 // NIS байқау тестілеуінің «Жеке есебі» форматындағы талдау (НЗМ топтары).
 // Беттер: мұқаба → бөлімдер бойынша нәтиже → тест құрылымы → әр пән (балл, қайталау тақырыптары,
 // әр тапсырмаға жұмсалған уақыт) → қорытынды.
-import { examMax, gradeSubject, topicStats, type Exam, type SubjectConfig, type Submission } from '@/lib/bilimTest'
+import { examMax, gradeSubject, qTopic, topicStats, type Exam, type SubjectConfig, type Submission } from '@/lib/bilimTest'
 import { MONTHS_GEN } from './ReportSheet'
 
 const BLUE = '#2563EB'
@@ -358,7 +358,7 @@ export default function NisReport({ exam, student, groupName, subs, cohort, note
                     return (
                       <tr key={i} className="border-b border-slate-100 even:bg-slate-50">
                         <td className="px-[1.5mm] py-[1.1mm] font-semibold text-slate-500">{i + 1}</td>
-                        <td className="px-[1.5mm]">{exam.questions[s.id]?.[i]?.topic || '—'}</td>
+                        <td className="px-[1.5mm]">{qTopic(exam.questions[s.id]?.[i]) || '—'}</td>
                         <td className="px-[1.5mm] text-center font-bold">{a || '—'}</td>
                         <td className="px-[1.5mm] text-center font-bold text-slate-500">{key[i] ?? '—'}</td>
                         <td className="px-[1.5mm] text-center font-bold" style={{ color: c }}>{!a ? 'бос' : ok ? 'дұрыс' : 'қате'}</td>

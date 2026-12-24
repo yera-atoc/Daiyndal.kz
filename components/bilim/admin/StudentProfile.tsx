@@ -6,6 +6,7 @@ import ProgressChart, { type ChartPoint } from '@/components/bilim/ProgressChart
 import { LETTERS, examMax, gradeSubject, monthName, type Exam, type SubjectConfig, type Student, type Submission } from '@/lib/bilimTest'
 import type { HistPoint } from '@/lib/bilimTestForecast'
 import { BRAND } from './shared'
+import NisResultBlock, { isNisExam } from '@/components/bilim/NisResultBlock'
 
 export default function StudentProfile({
   student,
@@ -63,6 +64,8 @@ export default function StudentProfile({
               </a>
             )}
           </div>
+
+          {isNisExam(exam) && subs.length > 0 && <div className="-mt-4"><NisResultBlock exam={exam} subs={subs} /></div>}
 
           {pts.length >= 2 && (
             <div>

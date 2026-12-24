@@ -28,7 +28,9 @@ export type SubjectConfig = {
 // Бір сұрақтың мазмұны (міндетті емес): мәтіні, суреті, тақырыбы.
 // passage — сұрақтың алдындағы оқу мәтіні (бір мәтінге бірнеше сұрақ болса, тек біріншісінде),
 // options — жауап нұсқаларының мәтіні (онлайн дайындық сынағында көрсетіледі).
-export type Question = { text?: string; image?: string; topic?: string; passage?: string; options?: string[]; section?: string } // section — тест ішіндегі бөлім тақырыбы (мыс. «A1 · …»)
+export type Question = { text?: string; image?: string; topic?: string; skill?: string; passage?: string; options?: string[]; section?: string } // skill — NIS дағдысы (тест кезінде көрсетілмейді, талдауда тақырып орнына)
+/** Талдаудағы тақырып: topic, болмаса NIS дағдысы (skill) */
+export const qTopic = (q: Question | undefined | null) => q?.topic?.trim() || q?.skill?.trim() || '' // section — тест ішіндегі бөлім тақырыбы (мыс. «A1 · …»)
 
 export type Group = {
   id: string
@@ -362,7 +364,7 @@ export function topicStats(
 ): { topic: string; correct: number; total: number; wrong: number[] }[] {
   const map = new Map<string, { correct: number; total: number; wrong: number[] }>()
   for (let i = 0; i < s.questions; i++) {
-    const t = questions?.[i]?.topic?.trim()
+    const t = qTopic(questions?.[i])
     if (!t || !key?.[i]) continue
     const e = map.get(t) ?? { correct: 0, total: 0, wrong: [] }
     e.total++

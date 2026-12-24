@@ -25,6 +25,7 @@ import {
   sign,
   commonDelta,
   rowTotal,
+  qTopic,
   topicStats,
   weakTopics,
 } from '@/lib/bilimTest'
@@ -41,6 +42,8 @@ import { seasonFor, type SeasonView } from '@/lib/bilimSeason'
 import { GrantPanel } from '@/components/bilim/Grant'
 import InstallApp from '@/components/pwa/InstallApp'
 import FullAnalysis from '@/components/bilim/FullAnalysis'
+import NisResultBlock, { isNisExam } from '@/components/bilim/NisResultBlock'
+import { mmss } from '@/components/bilim/NisReport'
 import MistakeDrill, { mistakeCount } from '@/components/bilim/MistakeDrill'
 import { DailyCard, DailyRunner, useDaily } from '@/components/bilim/Daily'
 import { LevelBanner, LevelUpTab, invalidateLevelUp } from '@/components/bilim/LevelUp'
@@ -1251,6 +1254,11 @@ function ResultDetail({ examId, onBack, startMistakes = false }: { examId: strin
         <Stat label="Бос" value={`${blank}`} tone="text-amber-600" />
       </div>
 
+      {isNisExam(exam) && (() => {
+        const totals = data.table.map((r) => r.total).filter((x): x is number => typeof x === 'number')
+        return <NisResultBlock exam={exam} subs={subs.filter((x) => x.student_name === data.student)} cohort={totals.length > 1 ? { min: Math.min(...totals), max: Math.max(...totals) } : null} />
+      })()}
+
       {cur.sub && <CefrCard stats={stats} />}
 
       {award && (
@@ -1385,7 +1393,10 @@ function ResultDetail({ examId, onBack, startMistakes = false }: { examId: strin
               <>
                 <div className="flex items-center justify-between">
                   <h3 className="font-bold">{q + 1}-сұрақ</h3>
-                  {qs[q]?.topic && <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs text-slate-600">{qs[q]!.topic}</span>}
+                  <span className="flex items-center gap-1.5">
+                    {cur.sub.times?.[q] ? <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700">⏱ {mmss(cur.sub.times[q])}</span> : null}
+                    {qTopic(qs[q]) && <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs text-slate-600">{qTopic(qs[q])}</span>}
+                  </span>
                 </div>
                 {qs[q]?.text && <p className="mt-3 whitespace-pre-wrap text-[15px] leading-relaxed">{qs[q]!.text}</p>}
                 {qs[q]?.image && <img src={fileSrc(qs[q]!.image)} alt={`${q + 1}-сұрақ`} className="mt-3 max-h-[420px] w-full rounded-lg border border-slate-100 object-contain" />}
