@@ -472,7 +472,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true, removed: data?.length ?? 0 })
     }
     if (action === 'reset-pin') {
-      await resetPin(String(b.id))
+      const custom = b.pin == null || b.pin === '' ? undefined : String(b.pin).trim()
+      if (custom !== undefined && !/^\d{4}$/.test(custom)) return bad('PIN — 4 сан болуы керек')
+      await resetPin(String(b.id), custom)
       return NextResponse.json({ ok: true })
     }
 

@@ -478,7 +478,13 @@ export function StudentsTab({
               <>
                 <span className="flex-1 font-medium">{s.full_name}</span>
                 <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-sm tracking-widest">{showPins ? s.pin : '••••'}</span>
-                <button disabled={busy} onClick={() => confirm(`${s.full_name}: жаңа PIN жасалсын ба? Ескі PIN жұмыс істемей қалады.`) && run({ action: 'reset-pin', id: s.id }, 'Жаңа PIN жасалды')} className="rounded-md px-2 py-1 text-sm text-slate-600 hover:bg-slate-100">
+                <button disabled={busy} onClick={() => {
+                    const v = prompt(`${s.full_name}: жаңа PIN (4 сан) жазыңыз.\nБос қалдырсаңыз — PIN кездейсоқ жасалады. Ескі PIN жұмыс істемей қалады.`, '')
+                    if (v === null) return
+                    const pin = v.trim()
+                    if (pin && !/^\d{4}$/.test(pin)) return alert('PIN — дәл 4 сан болуы керек (мысалы 1992)')
+                    run(pin ? { action: 'reset-pin', id: s.id, pin } : { action: 'reset-pin', id: s.id }, pin ? 'PIN өзгертілді' : 'Жаңа PIN жасалды')
+                  }} className="rounded-md px-2 py-1 text-sm text-slate-600 hover:bg-slate-100">
                   Жаңа PIN
                 </button>
                 <button

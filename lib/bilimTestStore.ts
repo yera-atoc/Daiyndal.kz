@@ -380,8 +380,10 @@ export async function deleteStudent(id: string): Promise<void> {
   check(await sb.from('bt_students').delete().eq('id', id))
 }
 
-export async function resetPin(id: string): Promise<void> {
-  const patch = { pin: randomPin(), pin_fails: 0, locked_until: null }
+// pin берілсе — әкімші өзі қойған PIN (4 сан), берілмесе — кездейсоқ
+export async function resetPin(id: string, pin?: string): Promise<void> {
+  if (pin !== undefined && !/^\d{4}$/.test(pin)) throw new Error('PIN — 4 сан')
+  const patch = { pin: pin ?? randomPin(), pin_fails: 0, locked_until: null }
   if (DEMO) {
     Object.assign(mem().students.find((s) => s.id === id) ?? {}, patch)
     return
