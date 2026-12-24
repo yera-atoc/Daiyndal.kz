@@ -6,6 +6,7 @@ import { fileSrc } from '@/lib/fileUrl'
 import { useProctor } from '@/components/useProctor'
 import QuestionText from '@/components/bilim/QuestionText'
 import { renderMath } from '@/components/bilim/MathText'
+import WordSearchGame, { isWordSearch } from '@/components/bilim/WordSearchGame'
 
 export type SheetSubject = { id: string; name: string; questions: number; options: number; minutes?: number; penalty?: number; per?: number; multiFrom?: number; instant?: boolean }
 
@@ -69,7 +70,8 @@ export default function AnswerSheet({
       .then((j) => setQs(Array.isArray(j.questions) && j.questions.length ? j.questions : null))
       .catch(() => setQs(null))
   }, [examId, subject.id])
-  const withText = !!qs && mode === 'questions'
+  const ws = isWordSearch(qs) // Word Search ойыны: тор + сөздер, табылған сөз = 'A'
+  const withText = !!qs && mode === 'questions' && !ws
 
   // Уақыт шегі (мұғалім қойса): сервер санайды, біткенде жауаптар өзі жіберіледі
   const [endAt, setEndAt] = useState<number | null>(null)
@@ -257,14 +259,28 @@ export default function AnswerSheet({
             {filled}
             <span className="text-base font-normal text-slate-400">/{subject.questions}</span>
           </div>
-          <div className="text-xs text-slate-500">белгіленді</div>
+          <div className="text-xs text-slate-500">{ws ? 'табылды' : 'белгіленді'}</div>
         </div>
       </div>
       <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-200">
         <div className="h-full bg-blue-600 transition-all" style={{ width: `${(filled / subject.questions) * 100}%` }} />
       </div>
 
-      {qs && (
+      {ws && qs && (
+        <WordSearchGame
+          qs={qs}
+          answers={answers}
+          disabled={timeUp}
+          onFound={(i) => {
+            if (timeUp) return
+            active.current = i
+            pr.mark(i)
+            setAnswers((prev) => prev.map((a, j) => (j === i ? 'A' : a)))
+          }}
+        />
+      )}
+
+      {qs && !ws && (
         <div className="mt-4 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 text-sm font-semibold">
           {([['questions', 'Сұрақтармен'], ['sheet', 'Тек жауап парағы']] as const).map(([m, l]) => (
             <button key={m} onClick={() => setMode(m)} className={`rounded-lg py-2 ${mode === m ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500'}`}>{l}</button>
@@ -308,7 +324,7 @@ export default function AnswerSheet({
         </ol>
       )}
 
-      {!withText && (
+      {!withText && !ws && (
       <ol className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white">
         {answers.map((a, i) => (
           <li
@@ -337,7 +353,7 @@ export default function AnswerSheet({
         ))}
       </ol>
       )}
-      <p className="mt-3 text-center text-xs text-slate-400">
+      <p className={`mt-3 text-center text-xs text-slate-400 ${ws ? 'hidden' : ''}`}>
         Белгіні алу үшін қайта бас. Жауаптар телефонда сақталып тұрады.
       </p>
 
@@ -361,7 +377,7 @@ export default function AnswerSheet({
             </p>
             {blanks.length > 0 ? (
               <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
-                <b>{blanks.length} сұрақ бос:</b> {blanks.join(', ')}
+                {ws ? <b>Әлі {blanks.length} сөз табылмады.</b> : <><b>{blanks.length} сұрақ бос:</b> {blanks.join(', ')}</>}
               </p>
             ) : (
               <p className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">Барлық сұрақ белгіленді.</p>
