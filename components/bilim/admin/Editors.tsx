@@ -807,6 +807,18 @@ export function WeeklyImport({ groupName, run }: { groupName: string; run: (payl
     try {
       const j = JSON.parse(text)
       // Сұрақ суреттері бар файл: әр пәнді бөлек жібереміз (сұраныс көлемі шектеулі)
+      if (j.test) {
+        const r0 = await run({ action: 'import-test', ...j.test })
+        const done: string[] = []
+        for (const [subject, items] of Object.entries(j.images ?? {})) {
+          setMsg(`Жүктелуде… ${done.length}/${Object.keys(j.images).length}`)
+          const r = await run({ action: 'import-test-questions', id: j.test.id, subject, questions: items })
+          done.push(`${r.subject} (${r.count})`)
+        }
+        setMsg(`✓ «${r0.title}» ${r0.updated ? 'жаңартылды' : 'жасалды'}; сұрақтар: ${done.join(', ')}${r0.scheduled && r0.opens_at ? `. Оқушыларға ${new Date(r0.opens_at).toLocaleString('ru-RU', { timeZone: 'Asia/Almaty', dateStyle: 'short', timeStyle: 'short' })} (Алматы) кезінде ашылады` : ''}.`)
+        setBusy(false)
+        return
+      }
       const bank = j.questions ?? j.images
       if (bank) {
         const done: string[] = []

@@ -29,6 +29,7 @@ import {
 import { askLLM, friendlyError } from '@/lib/llm'
 import { buildPrompt, parseReply, topicPool, type QIn } from '@/lib/topicSuggest'
 import { buildWeekly, weeklyId } from '@/lib/weeklyTest'
+import { buildCustomTest, customId } from '@/lib/customTest'
 import { seasonView } from '@/lib/bilimSeasonServer'
 import { seasonFor } from '@/lib/bilimSeason'
 import { dayKey } from '@/lib/daily'
@@ -385,6 +386,49 @@ export async function POST(req: NextRequest) {
       exam.questions[cfg.id] = clean.map((image, i) => ({ ...(prev[i] ?? {}), image }))
       await saveExam(exam)
       return NextResponse.json({ ok: true, subject: cfg.name, count: clean.length })
+    }
+    // Жеке ресми тест (БТС т.б.): пәндер, кілт, таймер, ашылу уақыты. Сұрақ суреттері кейін пәнге бөлек жүктеледі.
+    if (action === 'import-test') {
+      const group = (await listGroups()).find((g) => g.id === String(b.group ?? ''))
+      if (!group) return bad('Топ табылмады', 404)
+      let ex
+      try {
+        ex = buildCustomTest(group.id, { id: String(b.id ?? ''), title: String(b.title ?? ''), date: String(b.date ?? ''), opens: b.opens, subjects: b.subjects, keys: b.keys, topics: b.topics })
+      } catch (e: any) {
+        return bad(e.message)
+      }
+      const old = await getExam(ex.id)
+      if (old) ex = { ...ex, published: old.published, questions: Object.fromEntries(Object.entries(ex.questions).map(([k, v]) => [k, v.map((q, i) => ({ ...(old.questions[k]?.[i] ?? {}), ...q }))])) as Exam['questions'] }
+      const opens_at = ex.opens_at
+      await saveExam(ex)
+      let scheduled = false
+      if (opens_at && Date.parse(opens_at) > Date.now()) {
+        scheduled = await setOpensAt(ex.id, opens_at)
+        if (!scheduled) await saveExam({ ...ex, open_subjects: [] })
+      } else await setOpensAt(ex.id, null)
+      return NextResponse.json({ ok: true, id: ex.id, title: ex.title, updated: !!old, scheduled, opens_at: scheduled ? opens_at : null })
+    }
+    if (action === 'import-test-questions') {
+      const exam = await getExam(customId(String(b.group ?? ''), String(b.id ?? '')))
+      if (!exam) return bad('Алдымен тестті (кілтімен) жүктеңіз', 404)
+      const cfg = exam.subjects.find((s) => s.id === String(b.subject ?? ''))
+      if (!cfg) return bad('Пән табылмады', 404)
+      const qs: any[] = Array.isArray(b.questions) ? b.questions : []
+      if (qs.length !== cfg.questions) return bad(`${cfg.name}: ${cfg.questions} сұрақ керек`)
+      const prev = exam.questions[cfg.id] ?? []
+      const out: any[] = []
+      for (let i = 0; i < qs.length; i++) {
+        const o: any = { ...(prev[i] ?? {}) }
+        delete o.image
+        const u = cleanUrl(qs[i]?.image)
+        if (!u) return bad(`${cfg.name}: ${i + 1}-сурет жарамсыз`)
+        o.image = u
+        if (qs[i]?.topic) o.topic = String(qs[i].topic).slice(0, 120)
+        out.push(o)
+      }
+      exam.questions[cfg.id] = out
+      await saveExam(exam)
+      return NextResponse.json({ ok: true, subject: cfg.name, count: out.length })
     }
     if (action === 'delete-weekly') {
       if (b.confirm !== true) return bad('Растау керек')
