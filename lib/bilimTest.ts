@@ -39,7 +39,12 @@ const SKILL_KZ: Record<string, string> = {
   'understand the detail of an argument': 'Автордың дәлелдерін толық түсіну',
   'recognise typical features at word, sentence and text level': 'Сөз, сөйлем және мәтін деңгейіндегі тілдік белгілерді тану (сілтеме сөздер, байланыстырғыштар)',
 }
-export const skillKz = (t: string) => SKILL_KZ[t.trim().toLowerCase().replace(/\s+/g, ' ')] ?? t.trim()
+/** Ағылшын дағдысы: қазақшасы + түпнұсқасы жақшада, мыс. «Мәтіннің негізгі ойын түсіну (understand the main points)» */
+export const skillKz = (t: string) => {
+  const en = t.trim().replace(/\s+/g, ' ')
+  const kz = SKILL_KZ[en.toLowerCase()]
+  return kz ? `${kz} (${en})` : en
+}
 export const qTopic = (q: Question | undefined | null) => q?.topic?.trim() || (q?.skill?.trim() ? skillKz(q.skill) : '') // section — тест ішіндегі бөлім тақырыбы (мыс. «A1 · …»)
 
 export type Group = {
