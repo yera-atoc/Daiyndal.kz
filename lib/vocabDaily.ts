@@ -2,6 +2,7 @@ import type { Exam } from './bilimTest'
 import { VOCAB_BANK } from './vocabBank'
 import { VOCAB_BANK_KIDS } from './vocabBankKids'
 import { VOCAB_BANK_PIC } from './vocabBankPic'
+import { VOCAB_BANK_B12 } from './vocabBankB12'
 
 // Күнделікті сөздік тест: әр күні сөз қорынан жаңа 100 сөз (A1–A2).
 // Сұрақ: ағылшын сөзі → дұрыс аударма (қазақша — орысша), 4 нұсқа.
@@ -14,7 +15,8 @@ const START = Date.UTC(2026, 10, 27) // 2026-11-27 — 1-күн
 // Күнделікті тест қосылатын топтар (атауы бойынша)
 // 'std' — A1–A2 сөздер (ересектер, Pre-IELTS); 'kids' — A0–A1 сөздер (кіші сыныптар, «A1-3», барлық 4 сынып)
 // 'pic' — A0: суретке қарап ағылшын сөзін таңдау (күніне 30)
-export type DailyVocabKind = 'std' | 'kids' | 'pic'
+// 'b12' — B1–B2 сөздер (НЗМ 6 сынып, 24.12.2026-дан): тек бүгінгі тест ашық, өткен күндер жабық
+export type DailyVocabKind = 'std' | 'kids' | 'pic' | 'b12'
 export function dailyVocabKind(groupName: string | undefined | null): DailyVocabKind | null {
   const n = groupName ?? ''
   if (/^\s*[aа]0\s*(топ|тобы)?\s*$/i.test(n)) return 'pic'
@@ -22,14 +24,23 @@ export function dailyVocabKind(groupName: string | undefined | null): DailyVocab
   if (/(^|[^0-9])4\s*[-–—·]?\s*(сынып|class|класс|кл\b|grade)/i.test(n)) return 'kids' // барлық 4 сынып топтары: A1 деңгейіндегі 100 сөз
   if (/(^|[^0-9])5\s*[-–—·]?\s*(сынып|class|класс|кл\b|grade)/i.test(n)) return 'std' // барлық 5 сынып топтары: A1–A2, күніне 100 сөз
   if (/english[\s-]*adults|pre[\s-]*ielts/i.test(n)) return 'std'
-  if (/^\s*(нзм|ниш|nis)\s*дайындық\s*тобы\s*[-–—·]?\s*6\s*(сынып|class|класс)/i.test(n)) return 'std' // НЗМ-1 (6 сынып) тобы: күніне 100 сөз
+  if (/^\s*(нзм|ниш|nis)\s*дайындық\s*тобы\s*[-–—·]?\s*6\s*(сынып|class|класс)/i.test(n)) return 'b12' // НЗМ-1 (6 сынып) тобы: күніне 100 сөз, B1–B2
   return null
 }
 export const dailyVocabEnabled = (groupName: string | undefined | null) => dailyVocabKind(groupName) !== null
 
-export const dailyVocabId = (groupId: string, day: string, kind: DailyVocabKind = 'std') =>
-  `${groupId}_vocab-${kind === 'kids' ? 'dayk' : kind === 'pic' ? 'dayp' : 'day'}-${day}`
-export const isDailyVocabId = (id: string) => /_vocab-day[kp]?-\d{4}-\d{2}-\d{2}$/.test(id)
+export const dailyVocabId = (groupId: string, day: string, kind: DailyVocabKind = 'std', variant = 1) =>
+  `${groupId}_vocab-${kind === 'kids' ? 'dayk' : kind === 'pic' ? 'dayp' : kind === 'b12' ? 'dayb' : 'day'}-${day}${variant > 1 ? `-v${variant}` : ''}`
+export const isDailyVocabId = (id: string) => /_vocab-day[kpb]?-\d{4}-\d{2}-\d{2}(-v\d+)?$/.test(id)
+/** Күнделікті тесттің күні (YYYY-MM-DD) */
+export const dailyVocabDay = (id: string) => id.match(/_vocab-day[kpb]?-(\d{4}-\d{2}-\d{2})(-v\d+)?$/)?.[1] ?? ''
+// B1–B2: бірінші күні (24.12.2026) бірден 5 нұсқа, кейін күніне 1 нұсқа (100 сөз)
+const START_B12 = Date.UTC(2026, 11, 24)
+const B12_FIRST_VARIANTS = 5
+export const dailyVariants = (day: string, kind: DailyVocabKind) =>
+  kind === 'b12' && Date.parse(day + 'T00:00:00Z') === START_B12 ? B12_FIRST_VARIANTS : 1
+/** Бұл топта өткен күндердің күнделікті тесттері жабық па (тек бүгінгісі ашық) */
+export const onlyTodayDaily = (kind: DailyVocabKind | null) => kind === 'b12'
 
 /** Күнделікті сөздік тестке уақыт: 10 сұраққа 1 минут (100 сөз — 10 мин, 50 сөз — 5 мин). Басқа дайындықта — пәнде көрсетілсе ғана. */
 export function practiceMinutes(examId: string, cfg: { questions: number; minutes?: number | null }): number | null {
@@ -106,17 +117,19 @@ function balancedKey(len: number, r: () => number): string[] {
   return key
 }
 
-export function dailyVocab(day: string, kind: DailyVocabKind = 'std'): { words: string[]; questions: { text: string; options: string[] }[]; key: string[] } {
+export function dailyVocab(day: string, kind: DailyVocabKind = 'std', variant = 1): { words: string[]; questions: { text: string; options: string[] }[]; key: string[] } {
   if (kind === 'pic') return dailyPic(day)
-  const BANK: Word[] = kind === 'kids' ? VOCAB_BANK_KIDS : VOCAB_BANK
-  const tag = kind === 'kids' ? 'kids-' : ''
-  const n = Math.max(0, Math.round((Date.parse(day + 'T00:00:00Z') - START) / 86400000))
+  const BANK: Word[] = kind === 'kids' ? VOCAB_BANK_KIDS : kind === 'b12' ? VOCAB_BANK_B12 : VOCAB_BANK
+  const tag = kind === 'kids' ? 'kids-' : kind === 'b12' ? 'b12-' : ''
+  const n0 = Math.max(0, Math.round((Date.parse(day + 'T00:00:00Z') - (kind === 'b12' ? START_B12 : START)) / 86400000))
+  // B1–B2: 1-күн 5 блок (нұсқа) алады, келесі күндер — бір-бірден
+  const n = kind === 'b12' ? (n0 === 0 ? variant - 1 : B12_FIRST_VARIANTS - 1 + n0) : n0
   const perCycle = Math.floor(BANK.length / DAILY_VOCAB_SIZE)
   const cycle = Math.floor(n / perCycle)
   const idx = n % perCycle
   const order = shuffle(BANK, rng(`vocab-${tag}cycle-${cycle}`))
   const today = order.slice(idx * DAILY_VOCAB_SIZE, (idx + 1) * DAILY_VOCAB_SIZE)
-  const r = rng(`vocab-${tag}day-${day}`)
+  const r = rng(`vocab-${tag}day-${day}${variant > 1 ? `-v${variant}` : ''}`)
   // Кілт: әр әріп 25 реттен, бір әріп қатарынан үш рет келмейді
   const key: string[] = []
   const cnt: Record<string, number> = { A: 0, B: 0, C: 0, D: 0 }
@@ -140,15 +153,16 @@ export function dailyVocab(day: string, kind: DailyVocabKind = 'std'): { words: 
   return { words: today.map((w) => w[0]), questions, key }
 }
 
-export function dailyVocabExam(groupId: string, day: string, kind: DailyVocabKind = 'std'): Exam {
-  const { questions, key } = dailyVocab(day, kind)
-  const lvl = kind === 'kids' ? ' (A0–A1)' : kind === 'pic' ? ' (A0 · суретпен)' : ''
+export function dailyVocabExam(groupId: string, day: string, kind: DailyVocabKind = 'std', variant = 1): Exam {
+  const { questions, key } = dailyVocab(day, kind, variant)
+  const lvl = kind === 'kids' ? ' (A0–A1)' : kind === 'pic' ? ' (A0 · суретпен)' : kind === 'b12' ? ' (B1–B2)' : ''
+  const vn = dailyVariants(day, kind) > 1 ? ` · ${variant}-нұсқа` : ''
   return {
-    id: dailyVocabId(groupId, day, kind),
+    id: dailyVocabId(groupId, day, kind, variant),
     group_id: groupId,
     month: day.slice(0, 7),
-    title: `Күнделікті сөздік${lvl} · ${dayLabel(day)}`,
-    subjects: [{ id: 'english', name: `Күнделікті ${questions.length} сөз · ${dayLabel(day)}`, short: 'Vocabulary', max: 100, questions: questions.length, options: 4, minutes: Math.max(1, Math.round(questions.length / 10)) }],
+    title: `Күнделікті сөздік${lvl} · ${dayLabel(day)}${vn}`,
+    subjects: [{ id: 'english', name: `Күнделікті ${questions.length} сөз${lvl} · ${dayLabel(day)}${vn}`, short: 'Vocabulary', max: 100, questions: questions.length, options: 4, minutes: Math.max(1, Math.round(questions.length / 10)) }],
     open_subjects: ['english'],
     answer_key: { english: key },
     questions: { english: questions },

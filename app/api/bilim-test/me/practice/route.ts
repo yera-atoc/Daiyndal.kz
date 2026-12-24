@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { currentStudent } from '@/lib/bilimTestAuth'
 import { getExam, listSubmissions } from '@/lib/bilimTestStore'
-import { practiceMinutes } from '@/lib/vocabDaily'
+import { practiceMinutes, isDailyVocabId, dailyVocabDay, dailyVocabKind, onlyTodayDaily, almatyDay } from '@/lib/vocabDaily'
+import { listGroups } from '@/lib/bilimTestStore'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
@@ -15,7 +16,10 @@ export async function GET(req: NextRequest) {
     if (!me) return NextResponse.json({ error: 'Кіру керек' }, { status: 401 })
     const exam = await getExam(req.nextUrl.searchParams.get('exam') ?? '')
     const cfg = exam?.subjects.find((s) => s.id === req.nextUrl.searchParams.get('subject'))
-    if (!exam || !cfg || !exam.practice || exam.group_id !== me.group_id) {
+    // НЗМ 6 (B1–B2): өткен күндердің күнделікті тесттері жабық
+    const closed = !!exam && isDailyVocabId(exam.id) && dailyVocabDay(exam.id) !== almatyDay() &&
+      onlyTodayDaily(dailyVocabKind((await listGroups()).find((g) => g.id === me.group_id)?.name))
+    if (!exam || !cfg || !exam.practice || exam.group_id !== me.group_id || closed) {
       return NextResponse.json({ error: 'Сынақ табылмады' }, { status: 404 })
     }
     const sub = (await listSubmissions(exam.id)).find((s) => s.student_name === me.full_name && s.subject === cfg.id)

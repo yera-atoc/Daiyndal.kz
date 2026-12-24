@@ -1069,7 +1069,7 @@ function Vocab({
                   <div className="min-w-0 flex-1">
                     <div className="font-semibold">
                       {s.name.replace(/^Сөздік · /, '')}
-                      {new RegExp(`_vocab-dayk?-${new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 10)}$`).test(e.id) && (
+                      {new RegExp(`_vocab-day[kpb]?-${new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 10)}(-v\\d+)?$`).test(e.id) && (
                         <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">Бүгін · жаңа</span>
                       )}
                     </div>

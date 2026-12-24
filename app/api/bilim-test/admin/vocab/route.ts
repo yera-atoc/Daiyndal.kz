@@ -3,7 +3,7 @@ import { isAdmin } from '@/lib/requireAdmin'
 import { supabaseAdmin as sb } from '@/lib/supabaseAdmin'
 import { gradeSubject, type SubjectConfig } from '@/lib/bilimTest'
 import { listGroups, listStudents } from '@/lib/bilimTestStore'
-import { almatyDay, dailyVocabKind, isDailyVocabId } from '@/lib/vocabDaily'
+import { almatyDay, dailyVocabKind, isDailyVocabId, dailyVocabDay } from '@/lib/vocabDaily'
 import { eveningVocabEnabled, isEveningVocabId } from '@/lib/eveningVocab'
 import { logServerError } from '@/lib/serverLog'
 
@@ -13,12 +13,12 @@ type ExRow = { id: string; group_id: string; subjects: SubjectConfig[]; answer_k
 type SubRow = { exam_id: string; student_name: string; subject: string; answers: string[]; submitted_at: string }
 export type VocabCell = { pct: number; correct: number; total: number; at: string }
 
-const dayOf = (id: string) => id.slice(-10)
+const dayOf = (id: string) => (isDailyVocabId(id) ? dailyVocabDay(id) : id.slice(-10))
 
 /** Берілген күндердің күнделікті сөздік сынақтары (бір топтікі не барлығы) */
 async function dailyExams(days: string[], groupId: string | undefined, evening: boolean): Promise<ExRow[]> {
   const pat = evening ? '*_evening-vocab-' : '*_vocab-day*-'
-  let q = sb.from('bt_exams').select('id, group_id, subjects, answer_key').or(days.map((d) => `id.like.${pat}${d}`).join(','))
+  let q = sb.from('bt_exams').select('id, group_id, subjects, answer_key').or(days.map((d) => `id.like.${pat}${d}${evening ? '' : '*'}`).join(','))
   if (groupId) q = q.eq('group_id', groupId)
   const { data, error } = await q
   if (error) throw new Error(error.message)

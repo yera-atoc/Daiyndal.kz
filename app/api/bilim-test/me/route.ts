@@ -4,7 +4,7 @@ import { groupMaterials } from '@/lib/teacherAssign'
 import { currentStudent } from '@/lib/bilimTestAuth'
 import { listExams, listGroups, listStudents, listSubmissionsMany, saveExam, finalizeExpiredDrafts } from '@/lib/bilimTestStore'
 import { eveningVocabEnabled, eveningVocabExam, eveningVocabId, isEveningVocabId } from '@/lib/eveningVocab'
-import { almatyDay, dailyVocabKind, dailyVocabExam, dailyVocabId, isDailyVocabId } from '@/lib/vocabDaily'
+import { almatyDay, dailyVocabKind, dailyVocabExam, dailyVocabId, isDailyVocabId, dailyVocabDay, dailyVariants, onlyTodayDaily } from '@/lib/vocabDaily'
 import { DEFAULT_SUBJECTS, examFor, liveSubjects, opensLater, examTitle, gradeSubject, ranking, rowTotal, shortName } from '@/lib/bilimTest'
 import { resultSummary } from '@/lib/bilimTestResults'
 import { isLevelVocabId } from '@/lib/vocabLevel'
@@ -27,10 +27,13 @@ export async function GET() {
     const groupName = groups.find((g) => g.id === me.group_id)?.name
     const today = almatyDay()
     const vk = dailyVocabKind(groupName)
-    if (vk && !all.some((e) => e.id === dailyVocabId(me.group_id, today, vk))) {
-      const ex = dailyVocabExam(me.group_id, today, vk)
-      await saveExam(ex).catch(() => null)
-      all.push({ ...ex, questions: {} })
+    if (vk) {
+      for (let v = 1; v <= dailyVariants(today, vk); v++) {
+        if (all.some((e) => e.id === dailyVocabId(me.group_id, today, vk, v))) continue
+        const ex = dailyVocabExam(me.group_id, today, vk, v)
+        await saveExam(ex).catch(() => null)
+        all.push({ ...ex, questions: {} })
+      }
     }
     // Кешкі «Evening English Vocabulary» (НЗМ-1): бүгінгісі жоқ болса — жасаймыз (19:00-ге дейін кері санақ, 23:00-де жабылады)
     if (eveningVocabEnabled(groupName) && !all.some((e) => e.id === eveningVocabId(me.group_id, today))) {
@@ -46,7 +49,9 @@ export async function GET() {
         e.practice &&
         // Vocabulary бөлімінің тесттері (Daily Vocabulary, өзі жасаған) — өз бетінде көрсетіледі
         !isLevelVocabId(e.id) &&
-        !(isDailyVocabId(e.id) && e.id.slice(-10) < monthAgo) &&
+        !(isDailyVocabId(e.id) && dailyVocabDay(e.id) < monthAgo) &&
+        // НЗМ 6 (B1–B2): тек бүгінгі күнделікті тесттер ашық
+        !(onlyTodayDaily(vk) && isDailyVocabId(e.id) && dailyVocabDay(e.id) !== today) &&
         // Кіші сыныптар тобында ересектердің (A1–A2) күнделікті тесті көрінбейді
         !(vk !== 'std' && /_vocab-day-\d/.test(e.id))
     )
@@ -110,7 +115,7 @@ export async function GET() {
     const practice = []
     // Дайындық: жаңа ай жоғарыда, бір айдың ішінде — 1-нұсқадан 10-нұсқаға қарай
     // Күнделікті сөздік — ең жоғарыда, бүгінгісі бірінші
-    const dayFirst = (a: string, b: string) => Number(isDailyVocabId(b)) - Number(isDailyVocabId(a)) || (isDailyVocabId(a) ? b.localeCompare(a) : 0)
+    const dayFirst = (a: string, b: string) => Number(isDailyVocabId(b)) - Number(isDailyVocabId(a)) || (isDailyVocabId(a) ? dailyVocabDay(b).localeCompare(dailyVocabDay(a)) || a.localeCompare(b) : 0)
     for (const e of [...drills].sort((a, b) => dayFirst(a.id, b.id) || b.month.localeCompare(a.month) || a.id.localeCompare(b.id))) {
       const mine = mySubsBy.get(e.id) ?? []
       practice.push({

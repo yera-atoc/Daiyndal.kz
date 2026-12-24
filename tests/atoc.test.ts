@@ -52,3 +52,20 @@ describe('жеке тапсырма (only)', () => {
     expect(examFor({ subjects: [{ only: ['Asylbek'] }] }, 'Azhar')).toBe(false)
   })
 })
+
+import { dailyVocab, dailyVocabExam, dailyVocabId, dailyVocabKind, isDailyVocabId, dailyVocabDay, dailyVariants } from '@/lib/vocabDaily'
+describe('НЗМ 6: күнделікті B1–B2', () => {
+  it('1-күн 5 нұсқа, сөздері қайталанбайды; келесі күн бір нұсқа', () => {
+    expect(dailyVocabKind('НЗМ дайындық тобы - 6 сынып')).toBe('b12')
+    expect(dailyVariants('2026-12-24', 'b12')).toBe(5)
+    expect(dailyVariants('2026-12-25', 'b12')).toBe(1)
+    const all = [1, 2, 3, 4, 5].flatMap((v) => dailyVocab('2026-12-24', 'b12', v).words)
+    expect(new Set(all).size).toBe(500)
+    expect(dailyVocab('2026-12-25', 'b12').words.length).toBe(100)
+    const id = dailyVocabId('nzm', '2026-12-24', 'b12', 3)
+    expect(id).toBe('nzm_vocab-dayb-2026-12-24-v3')
+    expect(isDailyVocabId(id) && dailyVocabDay(id)).toBe('2026-12-24')
+    expect(dailyVocabExam('nzm', '2026-12-24', 'b12', 2).title).toContain('2-нұсқа')
+    expect(isDailyVocabId('nzm_vocab-day-2026-12-01')).toBe(true)
+  })
+})
