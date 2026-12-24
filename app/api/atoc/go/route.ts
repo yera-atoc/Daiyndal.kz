@@ -3,6 +3,7 @@ import { currentStudent } from '@/lib/bilimTestAuth'
 import { signNeToken } from '@/lib/nisEnglish'
 import { ATOC_NS, ATOC_URL, atocCourse, atocPath } from '@/lib/atoc'
 import { listGroups } from '@/lib/bilimTestStore'
+import { platformLocked } from '@/lib/platformLock'
 
 export const dynamic = 'force-dynamic'
 
@@ -12,6 +13,8 @@ export async function GET(req: NextRequest) {
   const st: any = await currentStudent().catch(() => null)
   if (!st) return NextResponse.redirect(new URL('/bilim-test', req.url))
   const gid = String(st.group_id ?? '')
+  // Бұл топқа AtoC әзірге жабық
+  if (platformLocked(gid)) return NextResponse.redirect(new URL('/bilim-test', req.url))
   const g = (await listGroups().catch(() => [])).find((x: any) => x.id === gid)
   const path = atocPath(atocCourse(gid, g?.name))
   let target: string

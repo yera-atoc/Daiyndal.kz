@@ -62,6 +62,7 @@ import VocabHub, { VocabDailyBanner, useVocab } from '@/components/bilim/VocabHu
 import { vocabLevelEnabled } from '@/lib/vocabLevel'
 import AtocxTab, { AtocxBanner, useAtocx } from '@/components/atocx/AtocxTab'
 import { atocxEnabled } from '@/lib/atocx/groups'
+import { platformLocked } from '@/lib/platformLock'
 
 type OpenExam = { id: string; title: string; shuffle?: boolean; standalone?: boolean; weekly?: boolean; subjects: (SheetSubject & { open: boolean; done: boolean })[] }
 type Summary = {
@@ -492,8 +493,8 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
             <>
               <button onClick={() => { setPrepSel(null); window.scrollTo({ top: 0 }) }} className="mb-3 text-sm font-semibold text-blue-600">← НЗМ дайындық · пәндер</button>
               {prepSel === 'science' && <DiStudyCard />}
-              {(prepSel === 'math' || prepSel === 'quant') && <ZholtayCard />}
-              {prepSel === 'english' && (atocCourse(me.group.id, me.group.name) ? <PlatformLinks atoc={atocCourse(me.group.id, me.group.name)} /> : <NisEnglishCard />)}
+              {(prepSel === 'math' || prepSel === 'quant') && <ZholtayCard locked={platformLocked(me.group.id)} />}
+              {prepSel === 'english' && (atocCourse(me.group.id, me.group.name) ? <PlatformLinks atoc={atocCourse(me.group.id, me.group.name)} locked={platformLocked(me.group.id)} /> : <NisEnglishCard />)}
               <PrepSection
                 kind={prepSel}
                 practice={(me.practice ?? []).filter((e) => prepKind(e.id) === prepSel)}
@@ -504,7 +505,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
             <div>
               <button onClick={() => { setPrepSchool(null); window.scrollTo({ top: 0 }) }} className="mb-3 text-sm font-semibold text-blue-600">← Дайындық</button>
               <h2 className="mb-3 text-xl font-extrabold">НЗМ дайындық</h2>
-              <PlatformLinks math english={!atocCourse(me.group.id, me.group.name)} atoc={atocCourse(me.group.id, me.group.name)} science={hasBioScience(me.group.subjects)} />
+              <PlatformLinks math english={!atocCourse(me.group.id, me.group.name)} atoc={atocCourse(me.group.id, me.group.name)} science={hasBioScience(me.group.subjects)} locked={platformLocked(me.group.id)} />
               <div className="grid grid-cols-2 gap-3">
                 {prepTabs.map((k) => {
                   const n = (me.practice ?? []).filter((e) => prepKind(e.id) === k.kind).length
@@ -704,7 +705,18 @@ function DiStudyCard() {
 // НЗМ дайындық · Математика / Сандық сипаттама: Zholtay.Math платформасына сілтеме
 const ZHOLTAY_URL = 'https://zholtaymath.vercel.app'
 const hasMathQuant = (subjects?: string[]) => !!subjects?.some((x) => /математика|сандық|math|quant/i.test(x))
-function ZholtayCard() {
+function ZholtayCard({ locked }: { locked?: boolean }) {
+  if (locked)
+    return (
+      <div className="mb-4 flex items-center gap-3 rounded-3xl border border-slate-200 bg-white p-4">
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-[28px] font-black leading-none text-white opacity-60" style={{ background: 'linear-gradient(135deg,#4a3fd2,#2a52d8)' }}>Ж</span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-lg font-extrabold leading-tight text-slate-500">Математика · Zholtay.Math</span>
+          <span className="block text-xs text-slate-500">Әзірге жабық. Мұғалім ашқанда осы жерден кіре аласың.</span>
+        </span>
+        <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-500">🔒 Жабық</span>
+      </div>
+    )
   return (
     <a href={ZHOLTAY_URL} target="_blank" rel="noopener" className="relative mb-4 block overflow-hidden rounded-3xl p-4 text-white shadow-md shadow-blue-900/20 transition active:scale-[.99]" style={{ background: 'linear-gradient(135deg,#4a3fd2 0%,#2a52d8 50%,#2f68f2 100%)' }}>
       <span aria-hidden className="pointer-events-none absolute -bottom-9 -right-1 select-none text-[130px] font-black leading-none text-white/10">Ж</span>
@@ -742,7 +754,8 @@ function NisEnglishCard() {
 }
 
 /** Серіктес платформалар: бір қатарда шағын плиткалар (үлкен карточкалар бірінің астына бірі тізілмейді) */
-function PlatformLinks({ science, math, english, atoc }: { science?: boolean; math?: boolean; english?: boolean; atoc?: AtocCourse | null }) {
+function PlatformLinks({ science, math, english, atoc, locked }: { science?: boolean; math?: boolean; english?: boolean; atoc?: AtocCourse | null; locked?: boolean }) {
+  const [note, setNote] = useState(false)
   const items = [
     atoc && { href: ATOC_GO, icon: 'A→C', name: `AtoC · ${ATOC_COURSE_NAMES[atoc]}`, sub: 'Ағылшын тілі · 64 сабақ, ай сайын сынақ', bg: 'linear-gradient(135deg,#05070f,#1f4fe0)' },
     english && { href: NIS_ENGLISH_URL, icon: '📖', name: 'Ағылшын тілі', sub: 'Daiyndal.English · 42 сабақ, 6 сынақ', bg: 'linear-gradient(135deg,#5a0f1c,#9b1c31)' },
@@ -754,17 +767,26 @@ function PlatformLinks({ science, math, english, atoc }: { science?: boolean; ma
     <div className="mb-4">
       <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Дайындық платформалары</p>
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        {items.map((x, i) => (
-          <a key={x.sub} href={x.href} target="_blank" rel="noopener" className={`flex items-center gap-3 px-3 py-2.5 active:bg-slate-50 ${i ? 'border-t border-slate-100' : ''}`}>
-            <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl text-white ${x.icon.length > 2 ? 'text-[11px] font-extrabold' : 'text-lg'}`} style={{ background: x.bg }}>{x.icon}</span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-bold leading-tight">{x.name}</span>
-              <span className="block text-xs text-slate-500">{x.sub}</span>
-            </span>
-            <span className="shrink-0 text-sm font-semibold text-blue-600">Өту →</span>
-          </a>
-        ))}
+        {items.map((x, i) => {
+          const inner = (
+            <>
+              <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl text-white ${x.icon.length > 2 ? 'text-[11px] font-extrabold' : 'text-lg'} ${locked ? 'opacity-60 grayscale-[.4]' : ''}`} style={{ background: x.bg }}>{x.icon}</span>
+              <span className="min-w-0 flex-1">
+                <span className={`block text-[15px] font-bold leading-tight ${locked ? 'text-slate-500' : ''}`}>{x.name}</span>
+                <span className="block text-xs text-slate-500">{x.sub}</span>
+              </span>
+              {locked ? <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-500">🔒 Жабық</span> : <span className="shrink-0 text-sm font-semibold text-blue-600">Өту →</span>}
+            </>
+          )
+          const cls = `flex w-full items-center gap-3 px-3 py-2.5 text-left ${i ? 'border-t border-slate-100' : ''}`
+          return locked ? (
+            <button key={x.sub} type="button" onClick={() => setNote(true)} className={cls}>{inner}</button>
+          ) : (
+            <a key={x.sub} href={x.href} target="_blank" rel="noopener" className={`${cls} active:bg-slate-50`}>{inner}</a>
+          )
+        })}
       </div>
+      {locked && note && <p className="mt-2 rounded-xl bg-slate-100 px-3 py-2 text-xs text-slate-600">Бұл платформа әзірге жабық. Мұғалім ашқанда осы жерден кіре аласың.</p>}
     </div>
   )
 }
@@ -882,7 +904,7 @@ function Tests({
         </div>
       )}
       {!weekly && eventsFor(me.group.id, me.group.name).map((ev) => <EventCountdown key={ev.id} ev={ev} />)}
-      {!weekly && <PlatformLinks science={hasBioScience(me.group.subjects)} math={hasMathQuant(me.group.subjects)} english={isNishGroup(me.group.id, me.group.name) && !atocCourse(me.group.id, me.group.name)} atoc={atocCourse(me.group.id, me.group.name)} />}
+      {!weekly && <PlatformLinks science={hasBioScience(me.group.subjects)} math={hasMathQuant(me.group.subjects)} english={isNishGroup(me.group.id, me.group.name) && !atocCourse(me.group.id, me.group.name)} atoc={atocCourse(me.group.id, me.group.name)} locked={platformLocked(me.group.id)} />}
       {upcomingList.map((u) => (
         <Countdown key={u.id} u={u} skew={me.now ? me.now - Date.now() : 0} onDue={() => onRefresh?.()} />
       ))}
