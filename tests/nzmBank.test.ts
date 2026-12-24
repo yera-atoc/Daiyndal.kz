@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { BANK_DAYS, EN_DAYS_COUNT, KZ_DAYS, RU_DAYS, bankDay, nzmBankDaily } from '@/lib/nzmBank'
 import { EN_DAYS } from '@/lib/nzmBank/en'
+import { RG_DAYS, rgDay } from '@/lib/nzmBank/rg'
+import { readingGrammarDaily } from '@/lib/nzmBank'
 
 const rowsOf = (days: any[][], name: string) => days.flatMap((d, di) => d.map((r, i) => ({ r, where: `${name} ${di + 1}-күн #${i + 1}` })))
 
@@ -50,7 +52,7 @@ describe('НЗМ күндік қор', () => {
 
   it('күн сұрақтары: 6 + 20 + 20, дұрыс жауап әрпі нұсқаларда бар, күн сайын тұрақты', () => {
     const a = nzmBankDaily('2026-12-25')
-    expect(a).toHaveLength(46)
+    expect(a).toHaveLength(58)
     expect(a.slice(0, 6).every((q) => q.passage && q.section.startsWith('Ағылшын'))).toBe(true)
     expect(a.filter((q) => q.section === 'Қазақ тілі')).toHaveLength(20)
     expect(a.filter((q) => q.section === 'Орыс тілі')).toHaveLength(20)
@@ -71,5 +73,42 @@ describe('НЗМ күндік қор', () => {
     }
     const total = Object.values(cnt).reduce((x, y) => x + y, 0)
     for (const v of Object.values(cnt)) expect(v / total).toBeGreaterThan(0.18)
+  })
+})
+
+describe('Reading Grammar күндік қоры', () => {
+  it('15 күн × 2 мәтін × 6 сұрақ, 4 әртүрлі нұсқа, түсіндірме бар', () => {
+    expect(RG_DAYS).toHaveLength(15)
+    const bad: string[] = []
+    RG_DAYS.forEach((d, di) => {
+      expect(d).toHaveLength(2)
+      d.forEach((t, ti) => {
+        expect(t.rows).toHaveLength(6)
+        expect(t.passage.length).toBeGreaterThan(200)
+        t.rows.forEach((r, i) => {
+          if (new Set([r[1], r[2], r[3], r[4]]).size !== 4) bad.push(`${di + 1}-күн ${ti + 1}-мәтін #${i + 1}`)
+          if (!r.every((x) => typeof x === 'string' && x.trim())) bad.push(`${di + 1}-күн бос өріс`)
+        })
+      })
+    })
+    expect(bad).toEqual([])
+  })
+  it('25 желтоқсаннан басталады, 15 күнде қайталанады', () => {
+    expect(readingGrammarDaily('2026-12-24')).toEqual([])
+    expect(rgDay('2026-12-25')).toBe(0)
+    expect(rgDay('2027-01-09')).toBe(0)
+    const q = readingGrammarDaily('2026-12-25')
+    expect(q).toHaveLength(12)
+    expect(q.every((x) => x.section === 'Reading Grammar' && x.passage && /^[A-D]$/.test(x.answer))).toBe(true)
+    expect(q.every((x) => x.explain.includes('Грамматика:'))).toBe(true)
+  })
+  it('дұрыс жауап әріптері 15 күнде біркелкі таралған', () => {
+    const c: Record<string, number> = { A: 0, B: 0, C: 0, D: 0 }
+    for (let d = 0; d < 15; d++) {
+      const day = new Date(Date.UTC(2026, 11, 25 + d)).toISOString().slice(0, 10)
+      for (const q of readingGrammarDaily(day)) c[q.answer]++
+    }
+    expect(Object.values(c).reduce((x, y) => x + y, 0)).toBe(180)
+    for (const n of Object.values(c)) expect(n).toBeGreaterThan(25)
   })
 })

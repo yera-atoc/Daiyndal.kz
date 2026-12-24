@@ -10,6 +10,7 @@ import { RU_1 } from './ru1'
 import { RU_2 } from './ru2'
 import { RU_3 } from './ru3'
 import type { Row } from './types'
+import { RG_DAYS, rgDay } from './rg'
 
 export const BANK_START = '2026-12-22'
 export const BANK_DAYS = 15
@@ -54,12 +55,25 @@ export function bankDay(day: string): number {
   return d < 0 ? -1 : d % BANK_DAYS
 }
 
+/** Reading Grammar: күніне 2 мәтін × 6 сұрақ (грамматика мәтін ішінде). Тақырыбы түсіндірмеде ғана — сұрақта жасырын. */
+export function readingGrammarDaily(day: string): DailyQ[] {
+  const g = rgDay(day)
+  if (g < 0) return []
+  return RG_DAYS[g].flatMap((t, ti) =>
+    t.rows.map((row, i) => {
+      const r: Row = [row[0], row[1], row[2], row[3], row[4], `${row[5]}\nГрамматика: ${t.focus}`]
+      return toQuestion(r, `rg:${g}:${ti}:${i}`, 'Reading Grammar', `Reading Grammar · ${ti + 1}-мәтін · ${t.title}`, `${t.title}\n\n${t.passage}`)
+    }),
+  )
+}
+
 export function nzmBankDaily(day: string): DailyQ[] {
   const d = bankDay(day)
   if (d < 0) return []
   const en = EN_DAYS[d]
   const out: DailyQ[] = []
   en.rows.forEach((row, i) => out.push(toQuestion(row, `en:${d}:${i}`, 'Ағылшын тілі · мәтін', `НИШ формат · ${en.title}`, `${en.title}\n\n${en.passage}`)))
+  out.push(...readingGrammarDaily(day))
   KZ_DAYS[d].forEach((row, i) => out.push(toQuestion(row, `kz:${d}:${i}`, 'Қазақ тілі', `Қазақ тілі · ${d + 1}-күн`)))
   RU_DAYS[d].forEach((row, i) => out.push(toQuestion(row, `ru:${d}:${i}`, 'Орыс тілі', `Русский язык · ${d + 1}-й день`)))
   return out
