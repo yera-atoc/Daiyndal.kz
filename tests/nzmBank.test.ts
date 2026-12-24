@@ -77,8 +77,8 @@ describe('НЗМ күндік қор', () => {
 })
 
 describe('Reading Grammar күндік қоры', () => {
-  it('15 күн × 2 мәтін × 6 сұрақ, 4 әртүрлі нұсқа, түсіндірме бар', () => {
-    expect(RG_DAYS).toHaveLength(15)
+  it('30 күн × 2 мәтін × 6 сұрақ, 4 әртүрлі нұсқа, түсіндірме бар', () => {
+    expect(RG_DAYS).toHaveLength(30)
     const bad: string[] = []
     RG_DAYS.forEach((d, di) => {
       expect(d).toHaveLength(2)
@@ -93,22 +93,23 @@ describe('Reading Grammar күндік қоры', () => {
     })
     expect(bad).toEqual([])
   })
-  it('25 желтоқсаннан басталады, 15 күнде қайталанады', () => {
+  it('25 желтоқсаннан басталады, 30 күнде қайталанады', () => {
     expect(readingGrammarDaily('2026-12-24')).toEqual([])
     expect(rgDay('2026-12-25')).toBe(0)
-    expect(rgDay('2027-01-09')).toBe(0)
+    expect(rgDay('2027-01-09')).toBe(15)
+    expect(rgDay('2027-01-24')).toBe(0)
     const q = readingGrammarDaily('2026-12-25')
     expect(q).toHaveLength(12)
     expect(q.every((x) => x.section === 'Reading Grammar' && x.passage && /^[A-D]$/.test(x.answer))).toBe(true)
     expect(q.every((x) => x.explain.includes('Грамматика:'))).toBe(true)
   })
-  it('дұрыс жауап әріптері 15 күнде біркелкі таралған', () => {
+  it('дұрыс жауап әріптері 30 күнде біркелкі таралған', () => {
     const c: Record<string, number> = { A: 0, B: 0, C: 0, D: 0 }
-    for (let d = 0; d < 15; d++) {
+    for (let d = 0; d < 30; d++) {
       const day = new Date(Date.UTC(2026, 11, 25 + d)).toISOString().slice(0, 10)
       for (const q of readingGrammarDaily(day)) c[q.answer]++
     }
-    expect(Object.values(c).reduce((x, y) => x + y, 0)).toBe(180)
-    for (const n of Object.values(c)) expect(n).toBeGreaterThan(25)
+    expect(Object.values(c).reduce((x, y) => x + y, 0)).toBe(360)
+    for (const n of Object.values(c)) expect(n).toBeGreaterThan(60)
   })
 })
