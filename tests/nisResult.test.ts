@@ -5,7 +5,9 @@ import { isNisExam } from '@/components/bilim/NisResultBlock'
 describe('NIS талдауы: тақырып пен дағды', () => {
   it('topic болмаса — skill тақырып ретінде алынады', () => {
     expect(qTopic({ topic: 'Процент', skill: 'x' })).toBe('Процент')
-    expect(qTopic({ skill: 'understand the main points' })).toBe('understand the main points')
+    expect(qTopic({ skill: 'understand the main points' })).toBe('Мәтіннің негізгі ойын түсіну')
+    expect(qTopic({ skill: 'Recognise the attitude or opinion of the writer' })).toBe('Автордың көзқарасын, пікірін анықтау')
+    expect(qTopic({ skill: 'Мәтін мазмұнын түсіну' })).toBe('Мәтін мазмұнын түсіну')
     expect(qTopic(undefined)).toBe('')
     const s = { id: 'english', name: 'Ағылшын', questions: 3, options: 4, max: 30 } as any
     const st = topicStats(s, ['A', 'B', 'C'], ['A', 'C', ''], [{ skill: 'S1' }, { skill: 'S1' }, { skill: 'S2' }])

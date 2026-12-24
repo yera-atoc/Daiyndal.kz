@@ -30,7 +30,17 @@ export type SubjectConfig = {
 // options — жауап нұсқаларының мәтіні (онлайн дайындық сынағында көрсетіледі).
 export type Question = { text?: string; image?: string; topic?: string; skill?: string; passage?: string; options?: string[]; section?: string } // skill — NIS дағдысы (тест кезінде көрсетілмейді, талдауда тақырып орнына)
 /** Талдаудағы тақырып: topic, болмаса NIS дағдысы (skill) */
-export const qTopic = (q: Question | undefined | null) => q?.topic?.trim() || q?.skill?.trim() || '' // section — тест ішіндегі бөлім тақырыбы (мыс. «A1 · …»)
+// NIS есебіндегі ағылшын тілі дағдылары — бала мен ата-анаға түсінікті болу үшін қазақша
+const SKILL_KZ: Record<string, string> = {
+  'understand the main points': 'Мәтіннің негізгі ойын түсіну',
+  'understand independently specific information and details': 'Мәтіннен нақты ақпарат пен детальдарды өз бетімен табу',
+  'understand with little support specific information and details': 'Мәтіннен нақты ақпарат пен детальдарды табу',
+  'recognise the attitude or opinion of the writer': 'Автордың көзқарасын, пікірін анықтау',
+  'understand the detail of an argument': 'Автордың дәлелдерін толық түсіну',
+  'recognise typical features at word, sentence and text level': 'Сөз, сөйлем және мәтін деңгейіндегі тілдік белгілерді тану (сілтеме сөздер, байланыстырғыштар)',
+}
+export const skillKz = (t: string) => SKILL_KZ[t.trim().toLowerCase().replace(/\s+/g, ' ')] ?? t.trim()
+export const qTopic = (q: Question | undefined | null) => q?.topic?.trim() || (q?.skill?.trim() ? skillKz(q.skill) : '') // section — тест ішіндегі бөлім тақырыбы (мыс. «A1 · …»)
 
 export type Group = {
   id: string
