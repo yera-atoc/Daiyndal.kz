@@ -51,6 +51,7 @@ import { ReadingCard, ReadingView, useReading } from '@/components/bilim/Reading
 import { RoleModels, RoleModelsCard } from '@/components/bilim/RoleModels'
 import { LevelBanner, LevelUpTab, invalidateLevelUp } from '@/components/bilim/LevelUp'
 import ChampionPath from '@/components/bilim/ChampionPath'
+import DubaraPath from '@/components/bilim/DubaraPath'
 import { isNishGroup } from '@/lib/levelUp'
 import { ATOC_COURSE_NAMES, ATOC_GO, atocCourse, type AtocCourse } from '@/lib/atoc'
 import { coachAllowed } from '@/lib/coach'
@@ -306,6 +307,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
   const rd = useReading(isNishGroup(me.group.id, me.group.name))
   const [reading, setReading] = useState(false)
   const [heroes, setHeroes] = useState(false)
+  const [road, setRoad] = useState<'champ' | 'dubara'>('champ')
   const overlay = reading || heroes || !!partOpen
   const hasPath = !!(me.season && seasonFor(me.group.id, me.group.name)) || isNishGroup(me.group.id, me.group.name)
   const vocabOn = vocabLevelEnabled(me.group.id)
@@ -439,7 +441,17 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
           </div>
         )}
         {!sheet && !drill && !daily && !overlay && !detail && !gate && tab === 'path' && me.season && seasonFor(me.group.id, me.group.name) && (
-          <ChampionPath season={me.season} cfg={seasonFor(me.group.id, me.group.name)!} results={mainResults} nish={nish} />
+          <>
+            <div className="mb-3 grid grid-cols-2 gap-1 rounded-2xl bg-slate-100 p-1 text-sm font-bold">
+              <button onClick={() => setRoad('champ')} className={`rounded-xl py-2.5 ${road === 'champ' ? 'bg-white text-amber-700 shadow-sm' : 'text-slate-500'}`}>🏆 Чемпион жолы</button>
+              <button onClick={() => setRoad('dubara')} className={`rounded-xl py-2.5 ${road === 'dubara' ? 'bg-white text-red-600 shadow-sm' : 'text-slate-500'}`}>⚠️ Дүбәра жолы</button>
+            </div>
+            {road === 'champ' ? (
+              <ChampionPath season={me.season} cfg={seasonFor(me.group.id, me.group.name)!} results={mainResults} nish={nish} />
+            ) : (
+              <DubaraPath season={me.season} cfg={seasonFor(me.group.id, me.group.name)!} results={mainResults} todayLeft={planItems.filter((x) => !x.done).length} todayAll={planItems.length} onChampion={() => { setRoad('champ'); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />
+            )}
+          </>
         )}
         {!sheet && !drill && !daily && !overlay && !detail && tab === 'path' && (
           <div className="mb-5">
