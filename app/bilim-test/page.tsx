@@ -49,6 +49,7 @@ import MistakeDrill, { mistakeCount } from '@/components/bilim/MistakeDrill'
 import { DailyCard, DailyParts, DailyRunner, useDaily, type DailyData } from '@/components/bilim/Daily'
 import { ReadingCard, ReadingView, useReading } from '@/components/bilim/Reading'
 import { RoleModels, RoleModelsCard } from '@/components/bilim/RoleModels'
+import { StudyMethods, StudyMethodsCard } from '@/components/bilim/StudyMethods'
 import { LevelBanner, LevelUpTab, invalidateLevelUp } from '@/components/bilim/LevelUp'
 import ChampionPath from '@/components/bilim/ChampionPath'
 import DubaraPath from '@/components/bilim/DubaraPath'
@@ -308,7 +309,8 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
   const [reading, setReading] = useState(false)
   const [heroes, setHeroes] = useState(false)
   const [road, setRoad] = useState<'champ' | 'dubara'>('champ')
-  const overlay = reading || heroes || !!partOpen
+  const [methods, setMethods] = useState(false)
+  const overlay = reading || heroes || methods || !!partOpen
   const hasPath = !!(me.season && seasonFor(me.group.id, me.group.name)) || isNishGroup(me.group.id, me.group.name)
   const vocabOn = vocabLevelEnabled(me.group.id)
   const vq = useVocab(vocabOn)
@@ -363,6 +365,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
     setPartOpen(null)
     setReading(false)
     setHeroes(false)
+    setMethods(false)
     setDetail(null)
     window.scrollTo({ top: 0 })
   }
@@ -444,7 +447,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
           <>
             <div className="mb-3 grid grid-cols-2 gap-1 rounded-2xl bg-slate-100 p-1 text-sm font-bold">
               <button onClick={() => setRoad('champ')} className={`rounded-xl py-2.5 ${road === 'champ' ? 'bg-white text-amber-700 shadow-sm' : 'text-slate-500'}`}>🏆 Чемпион жолы</button>
-              <button onClick={() => setRoad('dubara')} className={`rounded-xl py-2.5 ${road === 'dubara' ? 'bg-white text-red-600 shadow-sm' : 'text-slate-500'}`}>⚠️ Дүбәра жолы</button>
+              <button onClick={() => setRoad('dubara')} className={`rounded-xl py-2.5 ${road === 'dubara' ? 'bg-white text-red-600 shadow-sm' : 'text-slate-500'}`}>📉 Регресс жолы</button>
             </div>
             {road === 'champ' ? (
               <ChampionPath season={me.season} cfg={seasonFor(me.group.id, me.group.name)!} results={mainResults} nish={nish} />
@@ -498,6 +501,8 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
               onChanged={() => { refresh(); vq.reload() }}
             />
           </div>
+        ) : methods ? (
+          <StudyMethods onBack={() => { setMethods(false); window.scrollTo({ top: 0 }) }} />
         ) : heroes ? (
           <RoleModels onBack={() => { setHeroes(false); window.scrollTo({ top: 0 }) }} />
         ) : reading && rd.data ? (
@@ -513,6 +518,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
         ) : tab === 'path' ? (
           <div className="mx-auto max-w-xl">
             {rd.data && <ReadingCard data={rd.data} onOpen={() => { setReading(true); window.scrollTo({ top: 0 }) }} />}
+            <StudyMethodsCard onOpen={() => { setMethods(true); window.scrollTo({ top: 0 }) }} />
             {nish && <RoleModelsCard onOpen={() => { setHeroes(true); window.scrollTo({ top: 0 }) }} />}
           </div>
         ) : tab === 'tests' ? (

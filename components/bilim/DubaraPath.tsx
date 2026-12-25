@@ -1,6 +1,6 @@
 'use client'
 
-// «Дүбәра жолы»: чемпион жолының қарама-қарсысы — дайындалмаса не болатынын оқушының өз деректерімен көрсетеді.
+// «Регресс жолы»: чемпион жолының қарама-қарсысы — дайындалмаса не болатынын оқушының өз деректерімен көрсетеді.
 // Мақсаты — қорқыту емес, таңдауды көрнекі ету: екі жол, екі нәтиже.
 import { useEffect, useMemo, useState } from 'react'
 import { countdown, type SeasonConfig, type SeasonView } from '@/lib/bilimSeason'
@@ -52,7 +52,7 @@ export default function DubaraPath({ season, cfg, results, todayLeft, todayAll, 
   const signals = [
     { on: !!w && w.week.activeDays < 4, text: `Осы аптада ${w?.week.activeDays ?? 0} күн ғана белсенді болдың`, why: 'Аптасына 4 күннен аз дайындалатын оқушының білімі өспейді — тек орнында тұрады.' },
     { on: todayAll > 0 && todayLeft > 0, text: `Бүгінгі ${todayAll} тапсырманың ${todayLeft}-і орындалмаған`, why: '«Ертең жасаймын» деген әр күн — емтиханда жоғалған балл.' },
-    { on: !!w && w.prev.tasks > 0 && w.week.tasks < w.prev.tasks, text: `Осы апта өткен аптадан аз жұмыс істедің (${w?.week.tasks} < ${w?.prev.tasks})`, why: 'Қарқын түскенін байқамай қалу — дүбәра жолының алғашқы белгісі.' },
+    { on: !!w && w.prev.tasks > 0 && w.week.tasks < w.prev.tasks, text: `Осы апта өткен аптадан аз жұмыс істедің (${w?.week.tasks} < ${w?.prev.tasks})`, why: 'Қарқын түскенін байқамай қалу — регресс жолының алғашқы белгісі.' },
     { on: !!w && w.week.pct !== null && w.week.pct < 60, text: `Күнделікті тестте дұрыс жауап ${w?.week.pct}%`, why: 'Қатеңді талдамасаң, сол қате емтиханда қайталанады.' },
   ]
   const mine = signals.filter((s) => s.on)
@@ -77,7 +77,7 @@ export default function DubaraPath({ season, cfg, results, todayLeft, todayAll, 
   return (
     <section className="mb-5 overflow-hidden rounded-2xl border border-red-200 bg-gradient-to-b from-red-50 to-white">
       <div className="px-4 pt-4">
-        <h3 className="text-lg font-extrabold text-red-700">⚠️ Дүбәра жолы</h3>
+        <h3 className="text-lg font-extrabold text-red-700">📉 Регресс жолы</h3>
         <p className="mt-0.5 text-sm text-slate-600">Егер бүгіннен бастап дайындалмасаң, не болады? Сенің өз нәтижеңмен есептедік.</p>
       </div>
 
@@ -108,7 +108,7 @@ export default function DubaraPath({ season, cfg, results, todayLeft, todayAll, 
           <div className="text-[11px] text-emerald-800">{NIS_GRANT_2026.filter((s) => champ >= s.min).length} мектептің грант шегі</div>
         </div>
         <div className="rounded-xl bg-red-50 p-2.5">
-          <div className="text-xs font-semibold text-red-700">Дүбәра жолы</div>
+          <div className="text-xs font-semibold text-red-700">Регресс жолы</div>
           <div className="text-2xl font-black text-red-700 tabular-nums">~{fail}</div>
           <div className="text-[11px] text-red-800">{schoolsFail} мектеп{schoolsNow > schoolsFail ? ` (қазір ${schoolsNow})` : ''}</div>
         </div>
@@ -117,13 +117,29 @@ export default function DubaraPath({ season, cfg, results, todayLeft, todayAll, 
         Шартты болжам: дайындықсыз әр апта сайын білімнің ~1,2%-ы ұмытылады. Ал басқа оқушылар осы уақытта алға жылжиды — сондықтан нақты айырма бұдан да үлкен болады.
       </p>
 
+      <div className="mx-4 mt-3 grid grid-cols-3 gap-2 text-center">
+        <div className="rounded-xl border border-slate-200 bg-white p-2">
+          <div className="text-xl font-black tabular-nums">{days}</div>
+          <div className="text-[11px] text-slate-500">күн қалды</div>
+        </div>
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-2">
+          <div className="text-xl font-black tabular-nums text-emerald-700">{days}</div>
+          <div className="text-[11px] text-emerald-800">сағат — күніне 1 сағат оқысаң</div>
+        </div>
+        <div className="rounded-xl border border-red-200 bg-red-50 p-2">
+          <div className="text-xl font-black tabular-nums text-red-700">0</div>
+          <div className="text-[11px] text-red-800">сағат — регресс жолында</div>
+        </div>
+      </div>
+      <p className="px-4 pt-1.5 text-xs text-slate-500">Күніне 30 минутты «кейін» деп қалдырсаң, емтиханға дейін ~{Math.round(days / 2)} сағат жоғалады — бұл {Math.max(1, Math.round(days / 2 / 40))} апталық толық курс.</p>
+
       {subjRisk.some((r) => r.after < r.min) && (
         <div className="mx-4 mt-3 rounded-xl border border-red-300 bg-white p-3 text-sm">
           <b className="text-red-700">🚫 Пәндік шекті балл</b>
           <ul className="mt-1 space-y-1">
             {subjRisk.map((r) => (
               <li key={r.name}>
-                {r.name}: қазір <b>{r.now}</b>, дүбәра жолымен <b className={r.after < r.min ? 'text-red-600' : ''}>~{r.after}</b> — шегі <b>{r.min}</b>/{r.max}.
+                {r.name}: қазір <b>{r.now}</b>, регресс жолымен <b className={r.after < r.min ? 'text-red-600' : ''}>~{r.after}</b> — шегі <b>{r.min}</b>/{r.max}.
                 {r.after < r.min && <span className="text-red-600"> Шектен төмен = жалпы балың қанша болса да грант жоқ.</span>}
               </li>
             ))}
@@ -132,7 +148,7 @@ export default function DubaraPath({ season, cfg, results, todayLeft, todayAll, 
       )}
 
       <div className="mt-3 border-t border-red-100 bg-white px-4 py-3">
-        <div className="text-sm font-extrabold">{mine.length ? `🔴 Сенде қазір ${mine.length} белгі бар` : '🟢 Сенде қазір дүбәра белгісі жоқ — солай жалғастыр!'}</div>
+        <div className="text-sm font-extrabold">{mine.length ? `🔴 Сенде қазір ${mine.length} белгі бар` : '🟢 Сенде қазір регресс белгісі жоқ — солай жалғастыр!'}</div>
         {mine.length > 0 && (
           <ul className="mt-2 space-y-1.5">
             {mine.map((s) => (
@@ -146,7 +162,7 @@ export default function DubaraPath({ season, cfg, results, todayLeft, todayAll, 
       </div>
 
       <div className="border-t border-red-100 bg-white px-4 py-3">
-        <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Дүбәраның 7 әдеті — бұлар 100% құлатады</div>
+        <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Регрессің 7 әдеті — бұлар 100% құлатады</div>
         <ol className="space-y-1.5">
           {HABITS.map(([h, d], i) => (
             <li key={h} className="flex gap-2 text-sm">
@@ -159,7 +175,7 @@ export default function DubaraPath({ season, cfg, results, todayLeft, todayAll, 
 
       <div className="bg-slate-900 px-4 py-4 text-center text-white">
         <p className="text-lg font-extrabold">Жол екеу. Таңдау — сенде.</p>
-        <p className="mt-1 text-sm text-white/70">Дүбәра жолына түсу үшін ештеңе істемеу жеткілікті. Чемпион жолы — күн сайынғы кішкене қадам.</p>
+        <p className="mt-1 text-sm text-white/70">Регресс жолына түсу үшін ештеңе істемеу жеткілікті. Чемпион жолы — күн сайынғы кішкене қадам.</p>
         <button onClick={onChampion} className="mt-3 rounded-xl bg-amber-400 px-5 py-2.5 font-extrabold text-slate-900">🏆 Чемпион жолын таңдаймын</button>
       </div>
     </section>
