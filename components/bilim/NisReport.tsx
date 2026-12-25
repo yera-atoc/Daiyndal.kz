@@ -335,7 +335,7 @@ export default function NisReport({ exam, student, groupName, subs, cohort, note
               </div>
             )}
           </Page>
-          {sub && chunks(s.questions, 34).map(([from, to], pi) => (
+          {sub && !s.manual && chunks(s.questions, 34).map(([from, to], pi) => (
             <Page key={`${s.id}-t${pi}`} student={student} title={exam.title}>
               <H sub={pi ? `жалғасы · ${from + 1}–${to} тапсырмалар` : 'әр тапсырманың тақырыбы, жауабы және уақыты'}>{nm(s)} · тапсырмалар талдауы</H>
               <table className="mt-[4mm] w-full border-collapse text-[8pt]">

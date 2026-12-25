@@ -10,6 +10,7 @@ import {
   topicStats,
   weakTopics,
   type ScoreRow,
+  monthKey,
 } from '@/lib/bilimTest'
 import { buildForecast, type HistPoint } from '@/lib/bilimTestForecast'
 
@@ -69,7 +70,7 @@ export default function ReportPages(props: ReportPagesInput) {
   const MAX = examMax(exam)
 
   // Тарих: осы айға дейінгі нақты нәтижелер (осы ай — нақты есептелген мән)
-  const past = history.filter((h) => h.month < exam.month && h.total !== null)
+  const past = history.filter((h) => monthKey(h.month) < monthKey(exam.month) && h.total !== null)
   const points: ChartPoint[] = [
     ...past.map((h) => ({ month: h.month, value: h.total!, max: h.max || MAX, kind: 'actual' as const })),
     ...(nowTotal !== null ? [{ month: exam.month, value: nowTotal, max: fc?.max ?? MAX, kind: 'actual' as const }] : []),

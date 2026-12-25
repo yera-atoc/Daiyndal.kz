@@ -21,3 +21,20 @@ describe('NIS талдауы: тақырып пен дағды', () => {
     expect(isNisExam({ subjects: [{ id: 'english' }] as any })).toBe(false)
   })
 })
+
+import { gradeSubject, manualScore, monthKey, monthName, isManualExam } from '@/lib/bilimTest'
+describe('Сыртқы сынақ: тек балл', () => {
+  it('«=318» түріндегі балл есептеледі, max-тан аспайды', () => {
+    const s = { id: 'math', name: 'М', short: 'М', questions: 40, options: 4, max: 400, manual: true } as any
+    expect(manualScore(['=318'])).toBe(318)
+    expect(manualScore(['A'])).toBeNull()
+    expect(gradeSubject(s, undefined, ['=318'])?.score).toBe(318)
+    expect(gradeSubject(s, [], ['=999'])?.score).toBe(400)
+    expect(isManualExam({ subjects: [s] })).toBe(true)
+  })
+  it('нақты күні бар сынақ айлық БТС-тардың арасына түседі', () => {
+    expect(['2026-12', '2026-12-19', '2026-11'].sort((a, b) => monthKey(a).localeCompare(monthKey(b)))).toEqual(['2026-11', '2026-12-19', '2026-12'])
+    expect(monthName('2026-12-19')).toBe('19.12')
+    expect(monthName('2026-12')).not.toBe('2026-12')
+  })
+})

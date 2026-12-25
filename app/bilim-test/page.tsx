@@ -25,6 +25,7 @@ import {
   sign,
   commonDelta,
   rowTotal,
+  isManualExam,
   qTopic,
   topicStats,
   weakTopics,
@@ -1237,6 +1238,23 @@ function ResultDetail({ examId, onBack, startMistakes = false }: { examId: strin
   const qs = exam.questions?.[cur.s.id] ?? []
   const stats = cur.sub ? topicStats(cur.s, key, cur.sub.answers, qs) : []
   const weak = weakTopics(stats)
+
+  // Сыртқы сынақ (тек балл енгізілген): жауап парағы жоқ — пәндер бойынша балл ғана
+  if (isManualExam(exam)) {
+    const totals = data.table.map((r) => r.total).filter((x): x is number => typeof x === 'number')
+    return (
+      <>
+        <button onClick={onBack} className="-ml-2 rounded-lg px-2 py-1 text-sm text-blue-600">← Нәтижелерім</button>
+        <h1 className="mt-2 text-2xl font-bold">{exam.title}</h1>
+        <p className="mt-1 text-sm text-slate-500">Сыртқы сынақ: жауап парағы жоқ, тек балдар енгізілген.</p>
+        <div className="mt-4 grid grid-cols-2 gap-2.5">
+          <Stat label="Балл" value={total !== null ? `${total}` : '—'} sub={total !== null ? `${max}-ден · ${fmtPct(pct(total, max))}` : ''} />
+          <Stat label="Топтағы орны" value={rank ? `${rank.place} / ${rank.of}` : '—'} sub={delta !== null ? `${monthName(prev!.month)}мен салыстырғанда: ${sign(delta)}` : ''} />
+        </div>
+        <NisResultBlock exam={exam} subs={subs.filter((x) => x.student_name === data.student)} cohort={totals.length > 1 ? { min: Math.min(...totals), max: Math.max(...totals) } : null} />
+      </>
+    )
+  }
 
   return (
     <>

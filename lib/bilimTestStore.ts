@@ -13,6 +13,7 @@ import {
   type ScoreRow,
   type Student,
   type Submission,
+  monthKey,
 } from './bilimTest'
 import type { HistPoint } from './bilimTestForecast'
 
@@ -108,7 +109,7 @@ export async function listExams(groupId?: string, practice: 'none' | 'only' | 't
     .map(normExam)
     .filter((e) => !groupId || e.group_id === groupId)
     .filter((e) => practice === 'all' || (practice === 'only' ? e.practice : practice === 'tests' ? !e.practice && !!e.standalone : !e.practice && !e.standalone))
-    .sort((a, b) => a.month.localeCompare(b.month) || a.id.localeCompare(b.id))
+    .sort((a, b) => monthKey(a.month).localeCompare(monthKey(b.month)) || a.id.localeCompare(b.id))
 }
 
 export async function getExam(id: string, full = true): Promise<Exam | null> {
@@ -414,8 +415,8 @@ export async function previousScores(
   const [exams, students] = await Promise.all([listExams(exam.group_id), listStudents(exam.group_id)])
   const legacy = students.flatMap((s) => Object.keys(s.legacy_scores ?? {}))
   const months = Array.from(new Set([...legacy, ...exams.map((e) => e.month)]))
-    .filter((m) => m < exam.month)
-    .sort()
+    .filter((m) => monthKey(m) < monthKey(exam.month))
+    .sort((a, b) => monthKey(a).localeCompare(monthKey(b)))
   const prev = months[months.length - 1]
   if (!prev) return null
   const dbExam = exams.find((e) => e.month === prev)
@@ -440,19 +441,19 @@ export async function groupHistories(exam: Exam): Promise<Record<string, HistPoi
   // Сайтқа дейінгі (Excel) айлар
   for (const st of students) {
     for (const [month, row] of Object.entries(st.legacy_scores ?? {})) {
-      if (month > exam.month || exams.some((e) => e.month === month)) continue
+      if (monthKey(month) > monthKey(exam.month) || exams.some((e) => e.month === month)) continue
       out[st.full_name].push({ month, title: examTitle(month), scores: row, total: rowTotal(row), max: maxOf(row, exam.subjects) })
     }
   }
   // Сайттағы сынақтар
-  for (const e of exams.filter((x) => x.month <= exam.month)) {
+  for (const e of exams.filter((x) => monthKey(x.month) <= monthKey(exam.month))) {
     const scores = scoresForExam(e, await listSubmissions(e.id))
     for (const [name, row] of Object.entries(scores)) {
       if (!out[name]) continue
       out[name].push({ month: e.month, title: e.title, scores: row, total: rowTotal(row), max: maxOf(row, e.subjects) })
     }
   }
-  for (const k of Object.keys(out)) out[k].sort((a, b) => a.month.localeCompare(b.month))
+  for (const k of Object.keys(out)) out[k].sort((a, b) => monthKey(a.month).localeCompare(monthKey(b.month)))
   return out
 }
 

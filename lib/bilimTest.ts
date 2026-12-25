@@ -23,6 +23,8 @@ export type SubjectConfig = {
   only?: string[]
   // Жауапты басқан бойда дұрыс/қате екені көрсетіледі (жауап өзгертілмейді)
   instant?: boolean
+  // Сыртқы сынақ (мыс. НЗМ-нің өз пробнигі): жауап парағы жоқ, тек балл енгізіледі — answers = ['=318']
+  manual?: boolean
 }
 
 // Бір сұрақтың мазмұны (міндетті емес): мәтіні, суреті, тақырыбы.
@@ -226,6 +228,7 @@ const MONTHS = [
 ]
 
 export function monthName(month: string): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(month)) return `${month.slice(8, 10)}.${month.slice(5, 7)}` // нақты күні бар сынақ (мыс. 19.12)
   const m = Number(month.slice(5, 7))
   return MONTHS[m - 1] ?? month
 }
@@ -281,11 +284,20 @@ export type Graded = {
   score: number
 }
 
+/** Қолмен енгізілген балл (сыртқы сынақ): answers = ['=318'] → 318, әйтпесе null */
+export function manualScore(answers: string[] | undefined): number | null {
+  return answers?.length === 1 && /^=\d+$/.test(answers[0]) ? Number(answers[0].slice(1)) : null
+}
+/** Барлық пәні тек балл түрінде енгізілген сыртқы сынақ */
+export const isManualExam = (exam: { subjects: SubjectConfig[] }) => exam.subjects.length > 0 && exam.subjects.every((s) => s.manual)
+
 export function gradeSubject(
   s: SubjectConfig,
   key: string[] | undefined,
   answers: string[]
 ): Graded | null {
+  const m = manualScore(answers)
+  if (m !== null) return { correct: 0, wrong: [], blank: [], score: Math.min(m, s.max) }
   if (!key || key.filter(Boolean).length === 0) return null
   let correct = 0
   let weighted = 0
@@ -402,3 +414,6 @@ export function weakTopics(stats: { topic: string; correct: number; total: numbe
 export const subjectFor = (s: Pick<SubjectConfig, 'only'>, name: string) => !s.only?.length || s.only.includes(name)
 /** Сынақта осы оқушыға арналған кемі бір пән бар ма */
 export const examFor = (e: { subjects: Pick<SubjectConfig, 'only'>[] }, name: string) => e.subjects.some((s) => subjectFor(s, name))
+
+/** Сынақтарды уақыт ретімен салыстыру кілті: «2026-12» (айлық БТС, ай соңында) → «2026-12-28»; «2026-12-19» → өзі */
+export const monthKey = (month: string) => (/^\d{4}-\d{2}$/.test(month) ? `${month}-28` : month)

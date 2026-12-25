@@ -3,6 +3,7 @@ import { seasonFor } from './bilimSeason'
 // Әдіс: әр пән бойынша әр айда «максимумға дейінгі қалған айырманың» бір бөлігі жабылады,
 // оқушының өз өсу қарқыны жоғары болса — сол қарқын алынады. Нәтиже ешқашан төмендемейді.
 import type { Exam, ScoreRow, SubjectConfig } from './bilimTest'
+import { monthKey } from './bilimTest'
 
 export type HistPoint = { month: string; title: string; scores: ScoreRow; total: number | null; max: number }
 
@@ -66,7 +67,7 @@ export function buildForecast(exam: Exam, nowRow: ScoreRow, history: HistPoint[]
   if (!end) return null
   const months = monthsBetween(exam.month, end)
   if (!months.length) return null
-  const before = history.filter((h) => h.month < exam.month).pop()
+  const before = history.filter((h) => monthKey(h.month) < monthKey(exam.month)).pop()
   const perSubject: Record<string, number[]> = {}
   for (const s of exam.subjects) {
     const now = nowRow[s.id]

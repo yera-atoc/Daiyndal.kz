@@ -88,7 +88,9 @@ export default function StudentProfile({
                         {g ? <><b style={{ color: BRAND.text }}>{g.score}</b> / {s.max}{g.score !== g.correct || s.max !== s.questions ? ` · ${g.correct}/${s.questions} дұрыс` : ''}</> : sub ? 'кілт жоқ' : 'тапсырмаған'}
                       </span>
                     </div>
-                    {editing === s.id ? (
+                    {s.manual ? (
+                      <p className="mt-1 text-xs" style={{ color: BRAND.muted }}>Сыртқы сынақ: тек балл енгізілген</p>
+                    ) : editing === s.id ? (
                       <SheetEditor
                         s={s}
                         initial={sub?.answers ?? []}
@@ -104,7 +106,7 @@ export default function StudentProfile({
                         + Жауаптарын қолмен енгізу
                       </button>
                     ) : null}
-                    {sub && editing !== s.id && (
+                    {sub && !s.manual && editing !== s.id && (
                       <>
                         <div className="mt-2 flex flex-wrap gap-1 text-[11px] font-semibold tabular-nums">
                           {sub.answers.map((v, i) => {

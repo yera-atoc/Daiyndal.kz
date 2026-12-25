@@ -12,6 +12,7 @@ import {
   sign,
   topicStats,
   type Exam,
+  monthKey,
 } from '@/lib/bilimTest'
 import { BRAND, type Resp } from './shared'
 import { opensLater } from '@/lib/bilimTest'
@@ -126,7 +127,7 @@ export default function Dashboard({ data, exam, onOpenStudent }: { data: Resp; e
         months.set(h.month, e)
       }
     }
-    const trend: ChartPoint[] = Array.from(months, ([month, v]) => ({ month, value: Math.round(v.sum / v.n), max: v.max, kind: 'actual' as const })).sort((x, y) => x.month.localeCompare(y.month))
+    const trend: ChartPoint[] = Array.from(months, ([month, v]) => ({ month, value: Math.round(v.sum / v.n), max: v.max, kind: 'actual' as const })).sort((x, y) => monthKey(x.month).localeCompare(monthKey(y.month)))
 
     return { roster, submitted, rk, max, totals, avgTotal, full, missing, movers, avgDelta, subjects, hard, topics, trend }
   }, [data, exam])

@@ -27,7 +27,7 @@ export default function NisResultBlock({ exam, subs, cohort }: { exam: Exam; sub
     return { s, sub, g, score, pct: s.max ? Math.round((score / s.max) * 100) : 0 }
   })
   const done = rows.filter((r) => r.sub)
-  const [open, setOpen] = useState<string | null>(() => [...done].sort((a, b) => a.pct - b.pct)[0]?.s.id ?? null)
+  const [open, setOpen] = useState<string | null>(() => [...done].filter((r) => !r.s.manual).sort((a, b) => a.pct - b.pct)[0]?.s.id ?? null)
   if (!done.length) return null
   const total = done.reduce((a, r) => a + r.score, 0)
   const max = rows.reduce((a, r) => a + r.s.max, 0)
@@ -64,7 +64,7 @@ export default function NisResultBlock({ exam, subs, cohort }: { exam: Exam; sub
       <div className="divide-y divide-slate-100">
         {rows.map(({ s, sub, g, score, pct }) => {
           const lv = level(pct)
-          const isOpen = open === s.id && !!sub
+          const isOpen = open === s.id && !!sub && !s.manual
           const key = exam.answer_key[s.id] ?? []
           const qs = exam.questions?.[s.id] ?? []
           const stats = sub ? topicStats(s, key, sub.answers, qs) : []
@@ -75,7 +75,7 @@ export default function NisResultBlock({ exam, subs, cohort }: { exam: Exam; sub
           const fast = times ? times.filter((t, i) => t > 0 && t < FAST && sub!.answers[i]).length : 0
           return (
             <div key={s.id}>
-              <button onClick={() => setOpen(isOpen ? null : s.id)} disabled={!sub} className="flex w-full items-center gap-3 px-4 py-3 text-left disabled:opacity-60">
+              <button onClick={() => setOpen(isOpen ? null : s.id)} disabled={!sub || s.manual} className={`flex w-full items-center gap-3 px-4 py-3 text-left ${sub ? '' : 'disabled:opacity-60'}`}>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <span className="font-semibold">{NAMES[s.id] ?? s.name}</span>
@@ -89,7 +89,7 @@ export default function NisResultBlock({ exam, subs, cohort }: { exam: Exam; sub
                   <div className="text-lg font-extrabold leading-none" style={{ color: sub ? lv.c : '#94A3B8' }}>{sub ? `${pct}%` : '—'}</div>
                   <div className="text-[11px] text-slate-500">{sub ? `${score} / ${s.max}` : 'тапсырмаған'}</div>
                 </div>
-                {sub && <span className={`text-slate-400 transition ${isOpen ? 'rotate-90' : ''}`}>›</span>}
+                {sub && !s.manual && <span className={`text-slate-400 transition ${isOpen ? 'rotate-90' : ''}`}>›</span>}
               </button>
 
               {isOpen && sub && (

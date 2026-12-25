@@ -5,7 +5,7 @@ import { classStudents } from './lessonServer'
 import { HW, type HwMark } from './lesson'
 import { paymentStatus, waPhone } from './payments'
 import { reportToken } from './reportToken'
-import { examTitle, rowTotal, scoresForExam, type ScoreRow } from './bilimTest'
+import { examTitle, monthKey, rowTotal, scoresForExam, type ScoreRow } from './bilimTest'
 import { getStudent, listExams, listSubmissions } from './bilimTestStore'
 import { notesOf, reportMessage, type BtReport, type ReportClass, type StudentReport } from './report'
 
@@ -159,7 +159,7 @@ export async function btReport(btId: string): Promise<BtReport | null> {
     const subj = e.subjects.filter((x) => x.id in row)
     rows.push({ month: e.month, title: e.title || examTitle(e.month), row, max: subj.reduce((a, x) => a + x.max, 0), all, subjects: e.subjects })
   }
-  rows.sort((a, b) => a.month.localeCompare(b.month))
+  rows.sort((a, b) => monthKey(a.month).localeCompare(monthKey(b.month)))
   const last = rows[rows.length - 1]
   if (!last) return null
   const prev = rows[rows.length - 2]
