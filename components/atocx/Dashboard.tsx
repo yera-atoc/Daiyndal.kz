@@ -36,7 +36,7 @@ export default function Dashboard({ data, prep, fresh, onTest, onReview, act, re
           Тест аяқталды. Қателерің төмендегі «Қателермен жұмысқа» түсті — бүгіннен қайталай бастауға болады.
         </p>
       )}
-      {examPrep && prep!.goal && <Today prep={prep!} act={act} reload={reloadPrep} />}
+      {examPrep && prep!.plan.length > 0 && <Today prep={prep!} act={act} reload={reloadPrep} />}
       {r && <Report r={r} prep={prep} />}
       <Mistakes data={data} onReview={onReview} />
       {data.last && <Retake data={data} onTest={onTest} />}
@@ -57,7 +57,7 @@ function Route({ pos, target, r, prep, data, onTest, editGoal }: { pos: number |
           <span className="font-display text-[15px] font-bold" style={{ color: C.blue }}>
             Ato<span style={{ color: C.red }}>C</span> English
           </span>
-          {prep?.enabled && r && (
+          {prep?.enabled && (
             <button onClick={editGoal} className="text-sm font-semibold underline decoration-dotted underline-offset-4" style={{ color: goal ? C.mute : C.blue }}>
               {goal ? 'Мақсатты өзгерту' : 'Мақсат таңдау'}
             </button>
@@ -69,7 +69,9 @@ function Route({ pos, target, r, prep, data, onTest, editGoal }: { pos: number |
         <p className="mt-1.5 text-[15px] leading-snug" style={{ color: C.mute }}>
           {cur === null
             ? 'Деңгей тесті сенің қай бекетте тұрғаныңды анықтайды: Vocabulary, Grammar, Reading, Listening және сөйлем құрау. 20–40 минут.'
-            : goal && prep?.target
+            : !r && !data.open
+              ? 'Бұл — сөздік тесті бойынша шамамен деңгей. Нақты деңгей мен күнделікті жоспар үшін толық деңгей тестін тапсыр.'
+              : goal && prep?.target
               ? prep.pace?.ready
                 ? `${prep.exam!.short} ${goal.target} мақсатына жеттің. Енді деңгейді бекіт.`
                 : `Мақсат — ${prep.exam!.short} ${goal.target}, яғни ${prep.target.cefr}.${prep.pace?.weeks != null ? ` Емтиханға ${prep.pace.weeks} апта.` : ''}`
@@ -118,7 +120,7 @@ function Route({ pos, target, r, prep, data, onTest, editGoal }: { pos: number |
       </div>
 
       {/* Төменгі жолақ: болжам немесе тест */}
-      {cur === null || data.open ? (
+      {cur === null || data.open || !r ? (
         <div className="border-t px-5 py-4" style={{ borderColor: C.rule }}>
           <button onClick={onTest} className="w-full rounded-2xl py-3.5 text-[17px] font-bold text-white active:scale-[.99]" style={{ background: C.blue }}>
             {data.open ? 'Деңгей тестін жалғастыру' : 'Деңгей тестін бастау'}
