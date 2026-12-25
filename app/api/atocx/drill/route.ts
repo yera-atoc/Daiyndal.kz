@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
     if (!me) return NextResponse.json({ error: 'Кіру керек' }, { status: 401 })
     const b = await req.json().catch(() => null)
     const id = String(b?.id ?? '')
-    if (!/^(v|vr|g|s|lv|ls|ds|dc):/.test(id)) return NextResponse.json({ error: 'Сұрақ табылмады' }, { status: 404 })
+    if (!/^(v|vr|g|s|lv|ls|ds|dc|r|l|cr|cl):/.test(id)) return NextResponse.json({ error: 'Сұрақ табылмады' }, { status: 404 })
     const c = check(id, String(b?.answer ?? ''))
     if (!c) return NextResponse.json({ error: 'Сұрақ табылмады' }, { status: 404 })
     // Duolingo тапсырмалары қайталауға түспейді (әр жолы жаңадан жасалады)

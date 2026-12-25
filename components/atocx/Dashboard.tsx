@@ -4,7 +4,7 @@
 // дағдылар — ресми нәтиже парағы сияқты кесте (A1–C2 бағандары), бүгінгі жоспар — сабақ кестесі.
 import { useState } from 'react'
 import type { Cefr } from '@/lib/cefr'
-import type { PlanItem, PrepData, Result, View } from './AtocxTab'
+import type { CourseView, PlanItem, PrepData, Result, View } from './AtocxTab'
 
 const CEFR: Cefr[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']
 const C = { ink: '#0F1B3D', blue: '#2A5BD7', red: '#E5383B', green: '#16935B', rule: '#DDE3EE', mute: '#5C6880', paper: '#F5F7FB' }
@@ -20,9 +20,10 @@ type Props = {
   act: (it: PlanItem) => void
   reloadPrep: () => void
   editGoal: () => void
+  openLesson: (k: string) => void
 }
 
-export default function Dashboard({ data, prep, fresh, onTest, onReview, act, reloadPrep, editGoal }: Props) {
+export default function Dashboard({ data, prep, fresh, onTest, onReview, act, reloadPrep, editGoal, openLesson }: Props) {
   const r = fresh ?? data.last
   const examPrep = !!prep?.enabled
   // Маршруттағы орын: болжам (емтихан дағдыларының орташасы) бар болса — соны, әйтпесе деңгей тестінің жалпы деңгейі
@@ -37,6 +38,7 @@ export default function Dashboard({ data, prep, fresh, onTest, onReview, act, re
         </p>
       )}
       {examPrep && prep!.plan.length > 0 && <Today prep={prep!} act={act} reload={reloadPrep} />}
+      {prep?.course && <Course c={prep.course} open={openLesson} />}
       {r && <Report r={r} prep={prep} />}
       <Mistakes data={data} onReview={onReview} />
       {data.last && <Retake data={data} onTest={onTest} />}
@@ -149,6 +151,51 @@ function Cell({ label, value, sub, accent, border }: { label: string; value: str
       <div className="font-display text-[26px] font-extrabold leading-tight tabular-nums" style={{ color: accent ?? C.ink }}>{value}</div>
       <div className="text-[11px]" style={{ color: C.mute }}>{sub}</div>
     </div>
+  )
+}
+
+// ─── Бағдарлама: деңгейдің 12 сабағы ───
+function Course({ c, open }: { c: CourseView; open: (k: string) => void }) {
+  const done = c.units.filter((u) => u.done).length
+  const curIdx = c.units.findIndex((u) => u.key === c.current)
+  return (
+    <section>
+      <div className="flex items-baseline justify-between px-1">
+        <h2 className="font-display text-xl font-extrabold">Бағдарлама · {c.level}</h2>
+        <span className="text-sm tabular-nums" style={{ color: C.mute }}>{done} / {c.units.length} сабақ</span>
+      </div>
+      <div className="mt-2 h-1.5 overflow-hidden rounded-full" style={{ background: C.rule }}>
+        <div className="h-full rounded-full transition-all" style={{ width: `${(done / c.units.length) * 100}%`, background: C.green }} />
+      </div>
+      <div className="mt-3 overflow-hidden rounded-[22px] border bg-white" style={{ borderColor: C.rule }}>
+        {c.units.map((u, i) => {
+          const cur = u.key === c.current
+          const locked = !u.done && !cur && curIdx >= 0 && i > curIdx
+          return (
+            <button
+              key={u.key}
+              disabled={locked}
+              onClick={() => open(u.key)}
+              className={`flex w-full items-center gap-3 px-4 py-3 text-left ${i ? 'border-t' : ''} ${locked ? 'opacity-45' : ''}`}
+              style={{ borderColor: C.rule, background: cur ? '#EEF3FF' : undefined }}
+            >
+              <span
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-extrabold tabular-nums"
+                style={u.done ? { background: C.green, color: '#fff' } : cur ? { background: C.blue, color: '#fff' } : { background: C.paper, color: C.mute }}
+              >
+                {u.done ? '✓' : locked ? '🔒' : u.n}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[15px] font-semibold">{u.topic}</span>
+                {cur && <span className="block text-xs" style={{ color: C.blue }}>Келесі сабақ · ~30 минут</span>}
+              </span>
+              {!locked && <span className="text-sm font-bold" style={{ color: u.done ? C.mute : C.blue }}>{u.done ? 'Қайталау' : 'Бастау →'}</span>}
+            </button>
+          )
+        })}
+      </div>
+      {done === c.units.length && <p className="mt-2 px-1 text-sm" style={{ color: C.green }}>Барлық сабақ өтті — келесі деңгейге өт! 🎉</p>}
+    </section>
   )
 }
 

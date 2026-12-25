@@ -9,6 +9,7 @@ import { atocxView, type AtocxView } from './server'
 import { examPrepEnabled } from './groups'
 import { EXAM_INFO, EXAM_SKILLS, estimate, idxToCefr, idxToScore, pace, scoreToIdx, type ExamId, type ExamSkill, type Inputs } from './exams'
 import type { DrillSkill } from './engine'
+import { courseView, type CourseView } from './courseServer'
 
 export type Goal = { exam: ExamId; target: number; exam_date: string | null }
 
@@ -71,13 +72,13 @@ async function crmMock(btId: string): Promise<Inputs['mock']> {
 }
 
 export type PlanItem = {
-  id: 'placement' | 'review' | 'vocab' | 'drill' | 'skill' | 'det' | 'mock'
+  id: 'placement' | 'review' | 'vocab' | 'lesson' | 'drill' | 'skill' | 'det' | 'mock'
   icon: string
   title: string
   sub: string
   minutes: number
   done: boolean
-  action: { type: 'ai'; kind: 'writing' | 'speaking' } | { type: 'detmock' } | { type: 'review' } | { type: 'vocab' } | { type: 'drill'; skill: DrillSkill; item: 'drill' | 'skill' | 'det' } | { type: 'link'; href: string; manual: true } | { type: 'placement' }
+  action: { type: 'ai'; kind: 'writing' | 'speaking' } | { type: 'detmock' } | { type: 'review' } | { type: 'vocab' } | { type: 'drill'; skill: DrillSkill; item: 'drill' | 'skill' | 'det' } | { type: 'link'; href: string; manual: true } | { type: 'placement' } | { type: 'lesson'; unit: string }
 }
 
 export type PrepView = {
@@ -89,6 +90,7 @@ export type PrepView = {
   pace?: ReturnType<typeof pace>
   plan: PlanItem[]
   streak: number
+  course?: CourseView
 }
 
 const SKILL_TASK: Record<ExamSkill, (exam: ExamId) => { title: string; sub: string; href: string; minutes: number; icon: string }> = {
@@ -142,6 +144,7 @@ export async function prepView(me: Student, ax?: AtocxView): Promise<PrepView> {
     done.push('vocab')
   }
   const p = view.last
+  const course = p ? await courseView(me.id, view).catch(() => null) : null
   const inp: Inputs = {
     placement: p ? { vocab: p.skills.vocab.level, grammar: p.skills.grammar.level, reading: p.skills.reading.level, sentence: p.skills.sentence.level, listening: p.skills.listening ? p.skills.listening.level : undefined, at: p.at } : null,
     vocab: v ? { level: v.level.level, progress: v.level.top ? 0.9 : v.level.passes / v.level.need } : null,
@@ -159,12 +162,15 @@ export async function prepView(me: Student, ax?: AtocxView): Promise<PrepView> {
   if (v) plan.push({ id: 'vocab', icon: '📚', title: `Daily Vocabulary ${v.today.level}`, sub: `${v.today.total} жаңа сөз`, minutes: 4, done: v.today.done, action: { type: 'vocab' } })
   if (p) {
     // Ең әлсіз «негіз» дағдысы: Grammar / Vocabulary / сөйлем құрау (күн сайын кезектесіп, ең әлсізі жиірек)
+    // Бағдарламаның келесі сабағы (ереже + 25–30 жаттығу): күнделікті жоспардың негізі
+    const cu = course?.current ? course.units.find((u) => u.key === course.current) : null
+    if (cu) plan.push({ id: 'lesson', icon: '📘', title: `Сабақ ${course!.level} · ${cu.n}/12: ${cu.topic}`, sub: 'Ереже → Grammar → Vocabulary → Reading → Listening → үй тапсырмасы', minutes: 30, done: done.includes('lesson'), action: { type: 'lesson', unit: cu.key } })
     const base = (['grammar', 'vocab', 'sentence'] as const).slice().sort((a, b) => lvIdx(p.skills[a].level) - lvIdx(p.skills[b].level))
     const dayN = Math.round(Date.parse(today) / 86400000)
     const pick = base[[0, 1, 0, 2][dayN % 4]]
     const names = { grammar: 'Grammar', vocab: 'Vocabulary', sentence: 'Сөйлем құрау' }
     const lvl = p.skills[pick].level ?? 'A1'
-    plan.push({ id: 'drill', icon: '🧩', title: `${names[pick]} жаттығуы, ${lvl}`, sub: 'Қатесі «Қателермен жұмысқа» түседі', minutes: 6, done: done.includes('drill'), action: { type: 'drill', skill: pick, item: 'drill' } })
+    if (!cu) plan.push({ id: 'drill', icon: '🧩', title: `${names[pick]} жаттығуы, ${lvl}`, sub: 'Қатесі «Қателермен жұмысқа» түседі', minutes: 6, done: done.includes('drill'), action: { type: 'drill', skill: pick, item: 'drill' } })
     // Емтихан дағдысы: ең әлсізі; Listening/Speaking әлі тексерілмесе — соларға басымдық
     const ranked = [...EXAM_SKILLS].sort((a, b) => (est.skills[a].idx ?? -1) - (est.skills[b].idx ?? -1))
     const sk = ranked[dayN % 2 === 0 ? 0 : 1]
@@ -203,6 +209,7 @@ export async function prepView(me: Student, ax?: AtocxView): Promise<PrepView> {
     ...(goal && targetIdx !== null ? { target: { score: goal.target, cefr: idxToCefr(targetIdx), idx: targetIdx }, pace: pace(est.overall, targetIdx, goal.exam_date, today) } : {}),
     plan,
     streak: await planStreak(me.id, today),
+    ...(course ? { course } : {}),
   }
 }
 

@@ -60,7 +60,8 @@ export function useAtocx(on: boolean) {
 }
 
 export default function AtocxTab({ data, reload, onVocab }: { data: View | null; reload: () => void; onVocab?: () => void }) {
-  const [mode, setMode] = useState<'home' | 'test' | 'review' | 'drill' | 'ai' | 'detmock'>('home')
+  const [mode, setMode] = useState<'home' | 'test' | 'review' | 'drill' | 'ai' | 'detmock' | 'lesson'>('home')
+  const [unit, setUnit] = useState<string>('')
   const [aiKind, setAiKind] = useState<'writing' | 'speaking'>('writing')
   const [drill, setDrill] = useState<{ skill: string; item: string }>({ skill: 'grammar', item: 'drill' })
   const [fresh, setFresh] = useState<Result | null>(null)
@@ -81,8 +82,10 @@ export default function AtocxTab({ data, reload, onVocab }: { data: View | null;
   if (mode === 'review') return <Review onExit={back} />
   if (mode === 'ai') return <AiTask kind={aiKind} onExit={back} />
   if (mode === 'detmock') return <DetMock onExit={back} />
+  if (mode === 'lesson') return <Lesson key={unit} unit={unit} onExit={back} onNext={(k) => { setUnit(k); window.scrollTo({ top: 0 }) }} />
   const onTest = () => { setFresh(null); setMode('test'); window.scrollTo({ top: 0 }) }
   const onReview = () => { setMode('review'); window.scrollTo({ top: 0 }) }
+  const openLesson = (k: string) => { setUnit(k); setMode('lesson'); window.scrollTo({ top: 0 }) }
   const act = (it: PlanItem) => {
     const a = it.action
     if (a.type === 'placement') onTest()
@@ -90,13 +93,14 @@ export default function AtocxTab({ data, reload, onVocab }: { data: View | null;
     else if (a.type === 'vocab') onVocab?.()
     else if (a.type === 'detmock') { setMode('detmock'); window.scrollTo({ top: 0 }) }
     else if (a.type === 'ai') { setAiKind(a.kind); setMode('ai'); window.scrollTo({ top: 0 }) }
+    else if (a.type === 'lesson') openLesson(a.unit)
     else if (a.type === 'drill') { setDrill({ skill: a.skill, item: a.item }); setMode('drill'); window.scrollTo({ top: 0 }) }
   }
   const p = prep.data
   // Емтиханға дайындық тобы: мақсат таңдалмаса (не өзгертсе) — алдымен мақсат
   if (p?.enabled && (goalEdit || (!p.goal && data.last && !goalSkip)))
     return <GoalForm p={p} onSaved={() => { setGoalEdit(false); prep.reload() }} onCancel={() => { setGoalEdit(false); setGoalSkip(true) }} />
-  return <Dashboard data={data} prep={p} fresh={fresh} onTest={onTest} onReview={onReview} act={act} reloadPrep={prep.reload} editGoal={() => setGoalEdit(true)} />
+  return <Dashboard data={data} prep={p} fresh={fresh} onTest={onTest} onReview={onReview} act={act} reloadPrep={prep.reload} editGoal={() => setGoalEdit(true)} openLesson={openLesson} />
 }
 
 // ─── Сұрақ карточкасы ───
@@ -394,14 +398,15 @@ function Placement({ onExit, onDone }: { onExit: () => void; onDone: (r: Result)
 }
 
 // ─── Қателермен жұмыс ───
-function Review({ onExit, getUrl = '/api/atocx/review', postUrl = '/api/atocx/review', title = '🔁 Қателермен жұмыс', onFinish }: { onExit: () => void; getUrl?: string; postUrl?: string; title?: string; onFinish?: () => void }) {
-  const [qs, setQs] = useState<Q[] | null>(null)
+function Review({ onExit, getUrl = '/api/atocx/review', postUrl = '/api/atocx/review', title = '🔁 Қателермен жұмыс', onFinish, initial, onDone }: { onExit: () => void; getUrl?: string; postUrl?: string; title?: string; onFinish?: () => void; initial?: Q[]; onDone?: (s: { ok: number; all: number }) => void }) {
+  const [qs, setQs] = useState<Q[] | null>(initial ?? null)
   const [i, setI] = useState(0)
   const [v, setV] = useState('')
   const [fb, setFb] = useState<{ correct: boolean; right: string; option?: string; why?: string; mastered: boolean } | null>(null)
   const [score, setScore] = useState({ ok: 0, all: 0, mastered: 0 })
   const [busy, setBusy] = useState(false)
   useEffect(() => {
+    if (initial) return
     fetch(getUrl, { cache: 'no-store' })
       .then((r) => r.json())
       .then((j) => setQs(j.questions ?? []))
@@ -437,7 +442,10 @@ function Review({ onExit, getUrl = '/api/atocx/review', postUrl = '/api/atocx/re
   const go = () => {
     setFb(null)
     setV('')
-    if (i === qs.length - 1) onFinish?.()
+    if (i === qs.length - 1) {
+      onFinish?.()
+      if (onDone) return onDone({ ok: score.ok, all: score.all })
+    }
     setI(i + 1)
     window.scrollTo({ top: 0 })
   }
@@ -502,8 +510,9 @@ export type PlanItem = {
   sub: string
   minutes: number
   done: boolean
-  action: { type: 'ai'; kind: 'writing' | 'speaking' } | { type: 'detmock' } | { type: 'review' } | { type: 'vocab' } | { type: 'drill'; skill: string; item: string } | { type: 'link'; href: string; manual: true } | { type: 'placement' }
+  action: { type: 'ai'; kind: 'writing' | 'speaking' } | { type: 'detmock' } | { type: 'review' } | { type: 'vocab' } | { type: 'drill'; skill: string; item: string } | { type: 'link'; href: string; manual: true } | { type: 'placement' } | { type: 'lesson'; unit: string }
 }
+export type CourseView = { start: Cefr; level: Cefr; units: { key: string; n: number; topic: string; done: boolean; full: boolean }[]; current: string | null; doneTotal: number }
 export type PrepData = {
   enabled: boolean
   goal: { exam: ExamId; target: number; exam_date: string | null } | null
@@ -513,6 +522,7 @@ export type PrepData = {
   pace?: { gap: number | null; days: number | null; weeks: number | null; minutesPerDay: number | null; ready: boolean }
   plan: PlanItem[]
   streak: number
+  course?: CourseView
 }
 const EXAMS: { id: ExamId; name: string; targets: number[] }[] = [
   { id: 'ielts', name: 'IELTS Academic', targets: [4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5] },
@@ -904,6 +914,123 @@ function DetMock({ onExit }: { onExit: () => void }) {
         </section>
       ) : null)}
       <button onClick={onExit} className="mt-4 w-full rounded-2xl bg-blue-600 py-3 text-lg font-extrabold text-white">Жоспарға оралу →</button>
+    </div>
+  )
+}
+
+// ─── Бағдарлама сабағы: ереже → жаттығулар → нәтиже және үй тапсырмасы ───
+type LessonData = { key: string; level: Cefr; n: number; topic: string; theory: { rule: string; forms: string[]; ex: string[] } | null; write: string | null; pass: number; questions: Q[] }
+function Lesson({ unit, onExit, onNext }: { unit: string; onExit: () => void; onNext: (k: string) => void }) {
+  const [d, setD] = useState<LessonData | null>(null)
+  const [err, setErr] = useState('')
+  const [stage, setStage] = useState<'theory' | 'quiz' | 'done'>('theory')
+  const [res, setRes] = useState<{ ok: number; all: number; passed: boolean } | null>(null)
+  const [next, setNext] = useState<string | null>(null)
+  useEffect(() => {
+    fetch(`/api/atocx/lesson${unit ? `?unit=${encodeURIComponent(unit)}` : ''}`, { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((j) => (j.questions ? setD(j) : setErr(j.error || 'Сабақ жүктелмеді')))
+      .catch(() => setErr('Сабақ жүктелмеді'))
+  }, [unit])
+  if (err) return <div className="mx-auto max-w-xl rounded-3xl bg-white p-6 text-center">{err}<div><button onClick={onExit} className="mt-4 font-bold text-blue-600">← Артқа</button></div></div>
+  if (!d) return <div className="mx-auto h-72 max-w-xl animate-pulse rounded-3xl bg-slate-100" />
+  const finish = async (s: { ok: number; all: number }) => {
+    const j = await post<{ passed: boolean }>('/api/atocx/lesson', { unit: d.key, ...s }).catch(() => ({ passed: false }))
+    setRes({ ...s, passed: j.passed })
+    setStage('done')
+    window.scrollTo({ top: 0 })
+    if (j.passed) {
+      const p = await fetch('/api/atocx/prep', { cache: 'no-store' }).then((r) => r.json()).catch(() => null)
+      setNext(p?.course?.current ?? null)
+    }
+  }
+  if (stage === 'quiz') return <Review initial={d.questions} postUrl="/api/atocx/drill" title={`📘 ${d.level} · ${d.n}/12`} onExit={onExit} onDone={finish} />
+  if (stage === 'done' && res) {
+    const pct = res.all ? Math.round((res.ok / res.all) * 100) : 0
+    return (
+      <div className="mx-auto max-w-xl space-y-4" style={{ color: '#0F1B3D' }}>
+        <div className="rounded-[28px] bg-white p-6 text-center shadow-[0_1px_0_#DDE3EE,0_12px_32px_-18px_rgba(15,27,61,.35)]">
+          <div className="text-5xl">{res.passed ? '🏆' : '💪'}</div>
+          <h2 className="mt-2 font-display text-2xl font-extrabold">{res.passed ? 'Сабақ өтті!' : 'Тағы бір рет көрейік'}</h2>
+          <p className="mt-1 text-[#5C6880]">{res.ok} / {res.all} дұрыс · {pct}%{res.passed ? '' : ` · өту үшін ${Math.round(d.pass * 100)}% керек`}</p>
+          <p className="mt-2 text-sm text-[#5C6880]">Қате жауаптар «Қателермен жұмысқа» түсті — ертеңнен бастап қайталанады.</p>
+        </div>
+        {d.write && (
+          <div className="rounded-[22px] border border-[#DDE3EE] bg-white p-5">
+            <div className="text-xs font-bold uppercase tracking-wide text-[#5C6880]">✍️ Үй тапсырмасы · Writing</div>
+            <p className="mt-2 text-[16px] leading-relaxed">{d.write}</p>
+            <p className="mt-2 text-sm text-[#5C6880]">Дәптерге жазып, мұғаліміңе көрсет.</p>
+          </div>
+        )}
+        <div className="grid gap-2">
+          {res.passed && next && next !== d.key && (
+            <button onClick={() => onNext(next)} className="rounded-2xl bg-[#2A5BD7] py-3.5 text-lg font-extrabold text-white">Келесі сабақ →</button>
+          )}
+          {!res.passed && (
+            <button onClick={() => { setRes(null); setStage('theory'); window.scrollTo({ top: 0 }) }} className="rounded-2xl bg-[#2A5BD7] py-3.5 text-lg font-extrabold text-white">Ережені қайталап, қайта өту</button>
+          )}
+          <button onClick={onExit} className="rounded-2xl border border-[#DDE3EE] bg-white py-3 font-bold">Жоспарға оралу</button>
+        </div>
+      </div>
+    )
+  }
+  const parts = [
+    ['🧩', 'Grammar', d.questions.filter((q) => q.skill === 'grammar').length],
+    ['📚', 'Vocabulary', d.questions.filter((q) => q.skill === 'vocab').length],
+    ['✍️', 'Сөйлем құрау', d.questions.filter((q) => q.skill === 'sentence').length],
+    ['📖', 'Reading', d.questions.filter((q) => q.skill === 'reading').length],
+    ['🎧', 'Listening', d.questions.filter((q) => q.skill === 'listening').length],
+  ] as const
+  return (
+    <div className="mx-auto max-w-xl space-y-4" style={{ color: '#0F1B3D' }}>
+      <button onClick={onExit} className="text-sm font-semibold text-slate-500">← Артқа</button>
+      <div className="rounded-[28px] bg-white p-5 shadow-[0_1px_0_#DDE3EE,0_12px_32px_-18px_rgba(15,27,61,.35)]">
+        <div className="flex items-center gap-2 text-sm font-bold text-[#5C6880]">
+          <span className={`rounded-md px-1.5 py-0.5 text-xs font-black text-white ${LC[d.level]}`}>{d.level}</span>
+          {d.n}-сабақ / 12
+        </div>
+        <h1 className="mt-2 font-display text-[26px] font-extrabold leading-tight">{d.topic}</h1>
+        {d.theory ? (
+          <>
+            <p className="mt-3 text-[16px] leading-relaxed">{d.theory.rule}</p>
+            <div className="mt-4 rounded-2xl bg-[#F5F7FB] p-4">
+              <div className="text-xs font-bold uppercase tracking-wide text-[#5C6880]">Формула</div>
+              <ul className="mt-2 space-y-1.5 text-[15px] font-semibold">
+                {d.theory.forms.map((f, i) => <li key={i}>• {f}</li>)}
+              </ul>
+            </div>
+            <div className="mt-4">
+              <div className="text-xs font-bold uppercase tracking-wide text-[#5C6880]">Мысалдар</div>
+              <ul className="mt-2 space-y-2 text-[15px]">
+                {d.theory.ex.map((e, i) => {
+                  const [en, kz] = e.split(' — ')
+                  return (
+                    <li key={i}>
+                      <b>{en}</b>
+                      {kz && <span className="text-[#5C6880]"> — {kz}</span>}
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          </>
+        ) : (
+          <p className="mt-3 text-[15px] text-[#5C6880]">Бұл деңгейдің ережесі дайындалып жатыр. Жаттығулар бар.</p>
+        )}
+      </div>
+      <div className="rounded-[22px] border border-[#DDE3EE] bg-white p-4">
+        <div className="text-sm font-bold">Сабақтың жоспары · {d.questions.length} тапсырма · ~30 минут</div>
+        <div className="mt-2 flex flex-wrap gap-2 text-sm">
+          {parts.filter((p) => p[2] > 0).map(([ic, name, n]) => (
+            <span key={name} className="rounded-full bg-[#F5F7FB] px-3 py-1">{ic} {name} · {n}</span>
+          ))}
+          {d.write && <span className="rounded-full bg-[#F5F7FB] px-3 py-1">✍️ Үй тапсырмасы</span>}
+        </div>
+        <p className="mt-2 text-xs text-[#5C6880]">Сабақ өту үшін {Math.round(d.pass * 100)}% дұрыс жауап керек.</p>
+      </div>
+      <button onClick={() => { setStage('quiz'); window.scrollTo({ top: 0 }) }} className="w-full rounded-2xl bg-[#2A5BD7] py-4 text-lg font-extrabold text-white">
+        Жаттығуды бастау →
+      </button>
     </div>
   )
 }

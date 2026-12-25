@@ -7,6 +7,7 @@ import { GRAMMAR_BANK } from './grammarBank'
 import { READING_BANK } from './readingBank'
 import SENT_JSON from './sentenceBank.json'
 import { LISTENING_BANK } from './listeningBank'
+import { COURSE_GRAMMAR, levelTopics, unitData } from './course'
 
 export type Skill = 'vocab' | 'grammar' | 'reading' | 'listening' | 'sentence'
 export const SKILLS: Skill[] = ['vocab', 'grammar', 'reading', 'listening', 'sentence']
@@ -90,8 +91,11 @@ function vocabQ(level: Cefr, t: number, i: number): Q {
   }
   return { kind: 'mc', id: `v:${level}:${t}:${i}`, skill: 'vocab', level, topic: VOCAB_TOPICS[level][t][0], prompt: w[0], hint: 'Аудармасын таңда', options: shuffle([vText(w), ...ds.map(vText)]) }
 }
+/** Grammar: деңгей тестінің банкі + бағдарлама сабақтарының сұрақтары */
+const GRAMMAR_ALL = [...GRAMMAR_BANK, ...COURSE_GRAMMAR]
+const gFind = (id: string) => GRAMMAR_ALL.find((x) => x.id === id)
 function grammarQ(id: string): Q | null {
-  const g = GRAMMAR_BANK.find((x) => x.id === id)
+  const g = gFind(id)
   if (!g) return null
   return { kind: 'mc', id: `g:${g.id}`, skill: 'grammar', level: g.level, topic: g.topic, prompt: g.q, hint: 'Бос орынға дұрыс нұсқаны таңда', options: shuffle([...g.options]) }
 }
@@ -122,6 +126,7 @@ export function questionFor(id: string): Q | null {
   if (k === 'g') return grammarQ(a)
   if (k === 'r') return readingQ(a, +b)
   if (k === 's' && CEFR.includes(a as Cefr)) return sentenceQ(a as Cefr, +b)
+  if (k === 'cr' || k === 'cl') return courseQ(k, a, +b)
   return null
 }
 
@@ -164,7 +169,7 @@ export function check(id: string, answer: string): Check | null {
     return { correct: ans === q[1], right: q[1], option: q[1], skill: 'listening', level: t.level, topic: t.title }
   }
   if (k === 'g') {
-    const g = GRAMMAR_BANK.find((x) => x.id === a)
+    const g = gFind(a)
     if (!g) return null
     const right = g.options[g.a]
     return { correct: ans === right, right: g.q.replace('___', right), option: right, why: g.why, skill: 'grammar', level: g.level, topic: g.topic }
@@ -180,7 +185,61 @@ export function check(id: string, answer: string): Check | null {
     if (!s) return null
     return { correct: normSentence(ans) === normSentence(s[0]), right: s[0], why: s[1], skill: 'sentence', level: a as Cefr, topic: s[2] }
   }
+  if (k === 'cr' || k === 'cl') {
+    const u = courseItem(k, a)
+    const q = u?.part.q[+b]
+    if (!u || !q) return null
+    return { correct: ans === q[1], right: q[1], option: q[1], skill: k === 'cr' ? 'reading' : 'listening', level: u.level, topic: u.part.title }
+  }
   return null
+}
+
+// ─── Бағдарлама сабағы ───
+// cr:B1-3:0 — сабақтың Reading мәтінінің 0-сұрағы; cl:B1-3:1 — Listening диалогының 1-сұрағы
+function courseItem(k: string, key: string) {
+  const m = /^([ABC][12])-(\d{1,2})$/.exec(key)
+  if (!m) return null
+  const u = unitData(m[1] as Cefr, +m[2])
+  if (!u) return null
+  return { level: m[1] as Cefr, part: k === 'cr' ? { title: u.read.title, q: u.read.q, text: u.read.text } : { title: u.listen.title, q: u.listen.q, lines: u.listen.lines } }
+}
+function courseQ(k: 'cr' | 'cl', key: string, qi: number): Q | null {
+  const u = courseItem(k, key)
+  const q = u?.part.q[qi]
+  if (!u || !q) return null
+  const p = u.part as any
+  return k === 'cr'
+    ? { kind: 'mc', id: `cr:${key}:${qi}`, skill: 'reading', level: u.level, topic: p.title, prompt: q[0], passage: { title: p.title, text: p.text }, options: shuffle(q.slice(1)) }
+    : { kind: 'mc', id: `cl:${key}:${qi}`, skill: 'listening', level: u.level, topic: p.title, prompt: q[0], hint: 'Диалогты тыңда', audio: p.lines, options: shuffle(q.slice(1)) }
+}
+
+/** Сабақтың жаттығулары: Grammar (тақырып бойынша) → Vocabulary → сөйлем құрау → Reading → Listening.
+ *  C1–C2 (мазмұны әлі жоқ) — банктегі сұрақтар мен деңгейдің мәтіндері. */
+export function lessonSet(level: Cefr, n: number): Q[] {
+  const u = unitData(level, n)
+  const topic = u?.topic ?? levelTopics(level)[n - 1]
+  const gram = shuffle(GRAMMAR_ALL.filter((g) => g.level === level && g.topic === topic)).slice(0, 10).map((g) => grammarQ(g.id)!)
+  // Сөздік: сабақтың екі тақырыбынан 4 + 4 сөз (бір бағытта аударма, екіншісінде ағылшын сөзі)
+  const [t1, t2] = u?.vocab ?? [(2 * (n - 1)) % VB[level].length, (2 * (n - 1) + 1) % VB[level].length]
+  const pick = (t: number, k: number) => shuffle(nonCog(level, t).length >= k ? nonCog(level, t) : VB[level][t].map((_, i) => i)).slice(0, k)
+  const vocab = [...pick(t1, 4).map((i) => vocabQ(level, t1, i)), ...pick(t2, 4).map((i) => vocabRevQ(level, t2, i))]
+  const sent = shuffle(SENT_OK[level]).slice(0, 3).map((k) => sentenceQ(level, k)!)
+  let read: Q[]
+  let listen: Q[]
+  if (u) {
+    const key = `${level}-${n}`
+    read = u.read.q.map((_, i) => courseQ('cr', key, i)!)
+    listen = u.listen.q.map((_, i) => courseQ('cl', key, i)!)
+  } else {
+    const texts = READING_BANK.filter((x) => x.level === level)
+    const t = texts[(n - 1) % Math.max(1, texts.length)]
+    read = t ? t.q.map((_, i) => readingQ(t.id, i)!) : []
+    const ds = LISTENING_BANK.filter((x) => x.level === level)
+    const d = ds[(n - 1) % Math.max(1, ds.length)]
+    listen = d ? d.q.map((_, i) => dialogQ(d.id, i)!) : []
+  }
+  const ls = shuffle(SENT_OK[level]).slice(0, 2).map((k) => listenSentQ(level, k)!)
+  return [...gram, ...vocab, ...sent, ...read, ...listen, ...ls]
 }
 
 // ─── Деңгей тесті ───
@@ -276,9 +335,9 @@ export function drillSet(skill: DrillSkill, level: Cefr): Q[] {
   const i = CEFR.indexOf(level)
   const next = CEFR[Math.min(5, i + 1)]
   if (skill === 'grammar') {
-    const pool = shuffle(GRAMMAR_BANK.filter((g) => g.level === level))
+    const pool = shuffle(GRAMMAR_ALL.filter((g) => g.level === level))
       .slice(0, 5)
-      .concat(shuffle(GRAMMAR_BANK.filter((g) => g.level === next && next !== level)).slice(0, 3))
+      .concat(shuffle(GRAMMAR_ALL.filter((g) => g.level === next && next !== level)).slice(0, 3))
     return shuffle(pool.length >= DRILL_SIZE.grammar ? pool : shuffle(GRAMMAR_BANK.filter((g) => g.level === level))).slice(0, DRILL_SIZE.grammar).map((g) => grammarQ(g.id)!)
   }
   if (skill === 'vocab') {
