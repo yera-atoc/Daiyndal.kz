@@ -157,7 +157,7 @@ export async function prepView(me: Student, ax?: AtocxView): Promise<PrepView> {
 
   // ── Бүгінгі жоспар ──
   const plan: PlanItem[] = []
-  if (!p && !view.open) plan.push({ id: 'placement', icon: '🎯', title: 'Деңгей тестін тапсыр', sub: 'Жоспар сенің деңгейіңе қарай құрылады', minutes: 30, done: false, action: { type: 'placement' } })
+  if (!p) plan.push({ id: 'placement', icon: '🎯', title: view.open ? 'Деңгей тестін аяқта' : 'Деңгей тестін тапсыр', sub: 'Тест біткен соң сенің деңгейіңе 12 сабақтық бағдарлама ашылады', minutes: 30, done: false, action: { type: 'placement' } })
   if (view.srs.learning > 0) plan.push({ id: 'review', icon: '🔁', title: 'Қателермен жұмыс', sub: view.srs.due ? `${Math.min(15, view.srs.due)} сұрақ бүгін қайталанады` : 'Бүгінгі қайталау бітті', minutes: 5, done: view.srs.due === 0, action: { type: 'review' } })
   if (v) plan.push({ id: 'vocab', icon: '📚', title: `Daily Vocabulary ${v.today.level}`, sub: `${v.today.total} жаңа сөз`, minutes: 4, done: v.today.done, action: { type: 'vocab' } })
   if (p) {
