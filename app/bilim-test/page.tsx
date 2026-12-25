@@ -496,6 +496,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
           />
           </>
         ) : tab === 'weekly' ? (
+          <>
           <Tests
             me={me}
             done={done}
@@ -504,6 +505,8 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
             onPractice={() => {}}
             onRefresh={refresh}
           />
+          <WeeklyResults list={mainResults} onOpen={setDetail} />
+          </>
         ) : tab === 'level' ? (
           <LevelUpTab name={me.student.name} />
         ) : tab === 'coach' ? (
@@ -1214,6 +1217,40 @@ function Vocab({
       )}
       {!open.length && !rows.length && !hub && <Empty title="Сөздік тест әлі жоқ" text="Мұғалім қосқанда осында пайда болады." />}
     </div>
+  )
+}
+
+/** «Апталық» бөлімі: барлық өткен апталық тесттердің нәтижелері (жаңасы жоғарыда) */
+function WeeklyResults({ list, onOpen }: { list: Summary[]; onOpen: (id: string) => void }) {
+  const weeks = list
+    .map((r) => ({ r, date: (r as { weekDate?: string }).weekDate || (/_w-(\d{4}-\d{2}-\d{2})/.exec(r.examId)?.[1] ?? '') }))
+    .filter((x) => x.date)
+    .sort((a, b) => b.date.localeCompare(a.date))
+  if (!weeks.length) return null
+  return (
+    <section className="mx-auto mt-6 max-w-xl">
+      <h2 className="mb-2 px-1 text-sm font-semibold uppercase tracking-wide text-slate-400">Апталық тесттердің нәтижелері</h2>
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+        {weeks.map(({ r, date }, i) => {
+          const p = r.score !== null && r.max ? r.score / r.max : 0
+          return (
+            <button key={r.examId} onClick={() => onOpen(r.examId)} className={`flex w-full items-center gap-3 px-4 py-3 text-left active:bg-slate-50 ${i ? 'border-t border-slate-100' : ''}`}>
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-amber-50 text-center leading-none">
+                <span><b className="block text-base">{date.slice(8, 10)}</b><span className="text-[10px] text-amber-700">{date.slice(5, 7)}-ай</span></span>
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold">{r.title}</span>
+                <span className="mt-1 flex items-center gap-2">
+                  <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full bg-blue-600" style={{ width: `${p * 100}%` }} /></span>
+                  {r.place ? <span className="text-xs tabular-nums text-slate-500">{r.place}/{r.of} орын</span> : null}
+                </span>
+              </span>
+              <span className="shrink-0 text-right text-sm"><b className="text-base tabular-nums">{r.score ?? '—'}</b><span className="text-slate-400"> / {r.max}</span></span>
+            </button>
+          )
+        })}
+      </div>
+    </section>
   )
 }
 

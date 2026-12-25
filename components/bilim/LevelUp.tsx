@@ -139,7 +139,7 @@ const Label = ({ children }: { children: React.ReactNode }) => (
   <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{children}</div>
 )
 
-type Resp = { data: LU | null; board: BoardRow[]; week: WeekRow[]; event: LevelEvent | null; stored: boolean }
+type Resp = { data: LU | null; board: BoardRow[]; week: WeekRow[]; event: LevelEvent | null; stored: boolean; goalScore?: number }
 let cache: { at: number; p: Promise<Resp> } | null = null
 /** Кабинеттегі жолақ пен «Деңгей» бөлімі бір сұраумен (1 минут кэш) */
 export function loadLevelUp(fresh = false): Promise<Resp> {
@@ -147,7 +147,7 @@ export function loadLevelUp(fresh = false): Promise<Resp> {
   const p = fetch('/api/bilim-test/levelup', { cache: 'no-store' }).then(async (r) => {
     const j = await r.json()
     if (!r.ok) throw new Error(j.error || 'Қате')
-    return { data: j.data ?? null, board: j.board ?? [], week: j.week ?? [], event: j.event ?? null, stored: j.stored !== false }
+    return { data: j.data ?? null, board: j.board ?? [], week: j.week ?? [], event: j.event ?? null, stored: j.stored !== false, goalScore: Number(j.goalScore) || 0 }
   })
   cache = { at: Date.now(), p }
   p.catch(() => (cache = null))

@@ -29,7 +29,7 @@ export async function GET() {
       event = levelEvent(state.seen_level ? { level: state.seen_level, rank: state.seen_rank } : null, { level: data.level, rank: data.rank.id })
       if (!state.seen_level) await saveState(me.id, { ...state, seen_level: data.level, seen_rank: data.rank.id }).catch(() => {})
     }
-    return NextResponse.json({ name: me.full_name, data, board, week, event, stored: !!state }, { headers: { 'Cache-Control': 'no-store' } })
+    return NextResponse.json({ name: me.full_name, data, board, week, event, stored: !!state, goalScore: state?.points?.score ?? 0 }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (e: any) {
     return NextResponse.json({ error: e.message }, { status: 500 })
   }
@@ -45,6 +45,16 @@ export async function POST(req: NextRequest) {
     if (!state) return NextResponse.json({ error: 'Деңгей кестесі әлі жоқ: Supabase-те 20261104_03_levelup.sql іске қосу керек' }, { status: 503 })
     const body = await req.json().catch(() => null)
     // 'goal' — оқушы мақсат мектебін өзі таңдайды (0 — автоматты: ең жақын грант шегі)
+    // 'goalScore' — «Чемпион жолы»: оқушының өз мақсат баллы (0 — қойылмаған)
+    if (body?.action === 'goalScore') {
+      const v = Math.round(Number(body?.score))
+      if (!Number.isFinite(v) || v < 0 || v > 1500) return NextResponse.json({ error: 'Балл қате' }, { status: 400 })
+      const pts = { ...(state.points ?? {}) }
+      if (v) pts.score = v
+      else delete pts.score
+      await saveState(me.id, { ...state, points: pts })
+      return NextResponse.json({ ok: true, goalScore: v })
+    }
     if (body?.action === 'goal') {
       const goal = Number(body?.goal)
       if (!Number.isInteger(goal) || goal < 0 || goal > NIS_GRANT_2026.length) return NextResponse.json({ error: 'Мектеп қате' }, { status: 400 })
@@ -68,11 +78,11 @@ export async function POST(req: NextRequest) {
       if (data.points.free <= 0) return NextResponse.json({ error: 'Бос ұпай жоқ. Келесі деңгейде тағы беріледі' }, { status: 400 })
       next.points[sub] = (next.points[sub] ?? 0) + 1
     } else if (body?.action === 'reset') {
-      next.points = state.points?.goal ? { goal: state.points.goal } : {}
+      next.points = { ...(state.points?.goal ? { goal: state.points.goal } : {}), ...(state.points?.score ? { score: state.points.score } : {}) }
     } else return NextResponse.json({ error: 'Белгісіз әрекет' }, { status: 400 })
     await saveState(me.id, next)
     const out = await computeLevelUp(me, next)
-    return NextResponse.json({ name: me.full_name, ...out, event: null, stored: true })
+    return NextResponse.json({ name: me.full_name, ...out, event: null, stored: true, goalScore: next.points.score ?? 0 })
   } catch (e: any) {
     return NextResponse.json({ error: e.message }, { status: 500 })
   }
