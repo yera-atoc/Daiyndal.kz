@@ -899,6 +899,7 @@ function Tests({
   const practice = weekly ? [] : (me.practice ?? []).filter((e) => isVocab(e) === english && !prepKind(e.id))
   const openList = me.open.filter((e) => isVocab(e) === english && !!e.weekly === weekly && !isLessonTest(e.id, me.group.name))
   const upcomingList = (me.upcoming ?? []).filter((u) => !!u.weekly === weekly)
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   if (english) return <Vocab open={openList} practice={practice} done={done} hub={hub} onOpen={onOpen} onPractice={onPractice} />
   return (
     <div className="mx-auto max-w-xl">
@@ -918,52 +919,74 @@ function Tests({
           text={weekly ? 'Мұғалім апталық тестті ашқанда осында пайда болады.' : practice.length ? 'Мұғалім сынақты ашқанда осында пайда болады. Әзірге төмендегі дайындық сынағын тапсырып көр.' : 'Мұғалім сынақты ашқанда осында пайда болады.'}
         />
       )}
-      {openList.map((e) => (
-        <section key={e.id} className="mb-6">
-          <h1 className="text-xl font-bold">{e.standalone ? e.title : `${e.title}: Білім тексеру`}</h1>
-          {e.shuffle && (
-            <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
-              <b>Жеке нұсқа.</b> Әр оқушының сұрақтары мен жауаптарының реті әртүрлі. Жауапты <b>өз парағыңдағы</b> нөмір мен әріп бойынша белгіле.
-            </p>
-          )}
-          <div className="mt-3 space-y-2.5">
-            {e.subjects.map((s) => {
-              const can = s.open && !s.done
-              return (
-                <button
-                  key={s.id}
-                  disabled={!can}
-                  onClick={() => onOpen(e.id, s)}
-                  className={`flex w-full items-center justify-between rounded-2xl border p-4 text-left ${can ? 'border-blue-200 bg-white shadow-sm active:scale-[.99]' : 'border-slate-200 bg-slate-100/60'}`}
-                >
-                  <div>
-                    <div className={`text-lg font-semibold ${can ? '' : 'text-slate-500'}`}>{s.name}</div>
-                    <div className="text-sm text-slate-500">{s.questions} сұрақ{s.minutes ? ` · ⏱ ${s.minutes} мин` : ""}{s.penalty ? ` · дұрыс +${+(s.per ?? 0).toFixed(2)}, қате −${s.penalty}` : ""}</div>
-                  </div>
-                  {s.done ? (
-                    <span className="rounded-full bg-emerald-100 px-3 py-1 text-sm font-semibold text-emerald-700">Тапсырылды ✓</span>
-                  ) : s.open ? (
-                    <span className="rounded-full bg-blue-600 px-3 py-1 text-sm font-semibold text-white">Бастау →</span>
-                  ) : (
-                    <span className="rounded-full bg-slate-200 px-3 py-1 text-sm text-slate-500">Жабық</span>
-                  )}
-                </button>
-              )
-            })}
-          </div>
-        </section>
-      ))}
+      {/* Сынақтар жинақы: әр сынақ — бір жол. Басса, пәндері ашылады. Тапсырылмаған пәні бар сынақ өзі ашық тұрады */}
+      {[...openList].sort((a, b) => +b.subjects.some((x) => x.open && !x.done) - +a.subjects.some((x) => x.open && !x.done)).map((e) => {
+        const doneN = e.subjects.filter((x) => x.done).length
+        const pending = e.subjects.some((x) => x.open && !x.done)
+        const isOpen = expanded[e.id] ?? pending
+        return (
+          <section key={e.id} className="mb-3 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <button onClick={() => setExpanded((m) => ({ ...m, [e.id]: !isOpen }))} className="flex w-full items-center gap-3 px-4 py-3.5 text-left active:bg-slate-50" aria-expanded={isOpen}>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[17px] font-bold">{e.title}</div>
+                <div className="mt-0.5 text-sm text-slate-500">
+                  {e.subjects.length} пән · {doneN === e.subjects.length ? <span className="font-semibold text-emerald-700">бәрі тапсырылды ✓</span> : `${doneN}/${e.subjects.length} тапсырылды`}
+                </div>
+              </div>
+              {pending && !isOpen && <span className="shrink-0 rounded-full bg-blue-600 px-2.5 py-0.5 text-xs font-semibold text-white">Тапсыру керек</span>}
+              <span className={`shrink-0 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`}>▾</span>
+            </button>
+            {isOpen && (
+              <div className="border-t border-slate-100 px-3 pb-3 pt-2">
+                {e.shuffle && (
+                  <p className="mb-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                    <b>Жеке нұсқа.</b> Әр оқушының сұрақтары мен жауаптарының реті әртүрлі. Жауапты <b>өз парағыңдағы</b> нөмір мен әріп бойынша белгіле.
+                  </p>
+                )}
+                <div className="space-y-2">
+                  {e.subjects.map((s) => {
+                    const can = s.open && !s.done
+                    return (
+                      <button
+                        key={s.id}
+                        disabled={!can}
+                        onClick={() => onOpen(e.id, s)}
+                        className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3.5 py-3 text-left ${can ? 'border-blue-200 bg-white active:scale-[.99]' : 'border-transparent bg-slate-50'}`}
+                      >
+                        <div className="min-w-0">
+                          <div className={`font-semibold ${can ? '' : 'text-slate-600'}`}>{s.name}</div>
+                          <div className="text-xs text-slate-500">{s.questions} сұрақ{s.minutes ? ` · ⏱ ${s.minutes} мин` : ''}{s.penalty ? ` · дұрыс +${+(s.per ?? 0).toFixed(2)}, қате −${s.penalty}` : ''}</div>
+                        </div>
+                        {s.done ? (
+                          <span className="shrink-0 text-sm font-semibold text-emerald-600">✓</span>
+                        ) : s.open ? (
+                          <span className="shrink-0 rounded-full bg-blue-600 px-3 py-1 text-sm font-semibold text-white">Бастау →</span>
+                        ) : (
+                          <span className="shrink-0 rounded-full bg-slate-200 px-2.5 py-0.5 text-xs text-slate-500">Жабық</span>
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+          </section>
+        )
+      })}
 
+      {practice.length > 0 && <h2 className="mb-2 mt-6 px-1 text-sm font-semibold uppercase tracking-wide text-slate-400">Дайындық сынақтары</h2>}
       {practice.map((e) => {
         const doneN = e.subjects.filter((s) => s.score !== null).length
         return (
-          <section key={e.id} className="mb-6 mt-8">
-            <div className="flex items-baseline justify-between gap-3">
-              <h2 className="text-xl font-bold">Дайындық: {e.title.replace(/ \d{4}$/, '')} сынағы</h2>
-              <span className="shrink-0 text-sm text-slate-500">{doneN}/{e.subjects.length}</span>
-            </div>
-            <p className="mt-1 text-sm text-slate-500">Өткен айдың сынағы. Өзің тапсырып, бірден тексер: қай жерде қателескеніңді көресің. Ресми нәтижеге кірмейді, қайта тапсыруға болады.</p>
-            <div className="mt-3 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+          <section key={e.id} className="mb-3 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <button onClick={() => setExpanded((m) => ({ ...m, [e.id]: !m[e.id] }))} className="flex w-full items-center gap-3 px-4 py-3.5 text-left active:bg-slate-50" aria-expanded={!!expanded[e.id]}>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[17px] font-bold">Дайындық: {e.title.replace(/ \d{4}$/, '')}</div>
+                <div className="mt-0.5 text-sm text-slate-500">Өткен айдың сынағы · өзіңді тексер · {doneN}/{e.subjects.length}</div>
+              </div>
+              <span className={`shrink-0 text-slate-400 transition-transform ${expanded[e.id] ? 'rotate-180' : ''}`}>▾</span>
+            </button>
+            {expanded[e.id] && <div className="border-t border-slate-100">
               {e.subjects.map((s, i) => {
                 const p = s.score !== null ? s.score / s.max : 0
                 return (
@@ -993,7 +1016,7 @@ function Tests({
                   </button>
                 )
               })}
-            </div>
+            </div>}
           </section>
         )
       })}
