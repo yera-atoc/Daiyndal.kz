@@ -46,7 +46,7 @@ import FullAnalysis from '@/components/bilim/FullAnalysis'
 import NisResultBlock, { isNisExam } from '@/components/bilim/NisResultBlock'
 import { mmss } from '@/components/bilim/NisReport'
 import MistakeDrill, { mistakeCount } from '@/components/bilim/MistakeDrill'
-import { DailyCard, DailyRunner, useDaily } from '@/components/bilim/Daily'
+import { DailyCard, DailyParts, DailyRunner, useDaily, type DailyData } from '@/components/bilim/Daily'
 import { LevelBanner, LevelUpTab, invalidateLevelUp } from '@/components/bilim/LevelUp'
 import ChampionPath from '@/components/bilim/ChampionPath'
 import { isNishGroup } from '@/lib/levelUp'
@@ -292,6 +292,14 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
     if (pp) setPopup(pp.text)
   }, [opening?.examId, opening?.subject.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const dq = useDaily(!!dailyTrack(me.group.id, me.group.name))
+  // НИШ: пән бойынша бөлек күнделікті тесттер (жаратылыстану 25, қазақ 10, орыс 10; ағылшын — «Ағылшын тілі» бөлімінде)
+  const nishDaily = dailyTrack(me.group.id, me.group.name) === 'nzm' && isNishGroup(me.group.id, me.group.name)
+  const dSci = useDaily(nishDaily, 'sci')
+  const dKz = useDaily(nishDaily, 'kz')
+  const dRu = useDaily(nishDaily, 'ru')
+  const dEn = useDaily(nishDaily, 'en')
+  const parts: Record<string, ReturnType<typeof useDaily>> = { sci: dSci, kz: dKz, ru: dRu, en: dEn }
+  const [partOpen, setPartOpen] = useState<string | null>(null)
   const vocabOn = vocabLevelEnabled(me.group.id)
   const vq = useVocab(vocabOn)
   const atocxOn = atocxEnabled(me.group.id, me.group.name)
@@ -324,6 +332,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
     invalidateLevelUp()
     setDrill(null)
     setDaily(false)
+    setPartOpen(null)
     setDetail(null)
     window.scrollTo({ top: 0 })
   }
@@ -448,6 +457,10 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
               onChanged={() => { refresh(); vq.reload() }}
             />
           </div>
+        ) : partOpen && parts[partOpen]?.data ? (
+          <div className="mx-auto max-w-xl">
+            <DailyRunner data={parts[partOpen].data!} onBack={() => { invalidateLevelUp(); setPartOpen(null); window.scrollTo({ top: 0 }) }} onDone={parts[partOpen].setData} />
+          </div>
         ) : daily && dq.data ? (
           <div className="mx-auto max-w-xl">
             <DailyRunner data={dq.data} onBack={() => { invalidateLevelUp(); setDaily(false); window.scrollTo({ top: 0 }) }} onDone={dq.setData} />
@@ -457,6 +470,11 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
           {atocxOn && <AtocxBanner data={ax.data} onOpen={() => go('atocx')} />}
           {vocabOn && <VocabDailyBanner data={vq.data} onOpen={() => go('english')} />}
           {dq.data && <DailyCard data={dq.data} onOpen={() => { setDaily(true); window.scrollTo({ top: 0 }) }} />}
+          {nishDaily && (
+            <div className="mx-auto max-w-xl">
+              <DailyParts items={[dSci.data, dKz.data, dRu.data].filter(Boolean) as DailyData[]} onOpen={(d) => { setPartOpen(d.part ?? null); window.scrollTo({ top: 0 }) }} />
+            </div>
+          )}
           <Tests
             me={me}
             done={done}
@@ -482,6 +500,11 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
           <AtocxTab data={ax.data} reload={ax.reload} onVocab={() => go('english')} />
         ) : tab === 'english' ? (
           <>
+          {nishDaily && dEn.data && (
+            <div className="mx-auto max-w-xl">
+              <DailyParts title="Күнделікті тест" items={[dEn.data]} onOpen={() => { setPartOpen('en'); window.scrollTo({ top: 0 }) }} />
+            </div>
+          )}
           {vocabOn && (
             <div className="mx-auto max-w-xl">
               <VocabHub data={vq.data} onPractice={(examId, subjectId) => { setDone(null); setDrill({ examId, subjectId }); window.scrollTo({ top: 0 }) }} />
