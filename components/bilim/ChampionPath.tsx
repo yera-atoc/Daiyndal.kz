@@ -32,8 +32,8 @@ const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0)
 export function buildPath(season: SeasonView, results: WeeklyResult[]): Step[] {
   const me = season.rows.find((r) => r.me)
   const weeks = results
-    .filter((r) => isWeeklyId(r.examId))
-    .map((r) => ({ ...r, date: weekDate(r.examId) }))
+    .filter((r) => isWeeklyId(r.examId) || !!(r as { weekDate?: string }).weekDate)
+    .map((r) => ({ ...r, date: (r as { weekDate?: string }).weekDate || weekDate(r.examId) }))
     .sort((a, b) => a.date.localeCompare(b.date))
   const steps: Step[] = []
   let prev: number | null = null

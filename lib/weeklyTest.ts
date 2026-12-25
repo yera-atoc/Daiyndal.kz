@@ -5,6 +5,15 @@ import { NZM_MINUTES } from './bilimTimer'
 
 const ID_RE = /_w-(\d{4}-\d{2}-\d{2})(?:-(\d+))?$/
 export const isWeeklyId = (id: string | undefined | null) => !!id && ID_RE.test(id)
+/** Апталық тесттің күні: id-ден (`_w-2026-12-13`) не атауынан («05.12 апталық тест» + айы) */
+export function weeklyDate(e: { id: string; title: string; month?: string | null }): string | null {
+  const m = ID_RE.exec(e.id)
+  if (m) return m[1]
+  if (!/апталық/i.test(e.title)) return null
+  const t = /(\d{2})\.(\d{2})/.exec(e.title)
+  const year = /^(\d{4})-/.exec(e.month ?? '')?.[1]
+  return t && year ? `${year}-${t[2]}-${t[1]}` : null
+}
 export const weeklyId = (groupId: string, date: string) => `${groupId}_w-${date}`
 
 export const dayLabel = (date: string) => `${date.slice(8, 10)}.${date.slice(5, 7)}.${date.slice(0, 4)}`

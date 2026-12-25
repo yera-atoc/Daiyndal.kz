@@ -47,6 +47,7 @@ import NisResultBlock, { isNisExam } from '@/components/bilim/NisResultBlock'
 import { mmss } from '@/components/bilim/NisReport'
 import MistakeDrill, { mistakeCount } from '@/components/bilim/MistakeDrill'
 import { DailyCard, DailyParts, DailyRunner, useDaily, type DailyData } from '@/components/bilim/Daily'
+import { ReadingCard, ReadingView, useReading } from '@/components/bilim/Reading'
 import { LevelBanner, LevelUpTab, invalidateLevelUp } from '@/components/bilim/LevelUp'
 import ChampionPath from '@/components/bilim/ChampionPath'
 import { isNishGroup } from '@/lib/levelUp'
@@ -300,6 +301,9 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
   const dEn = useDaily(nishDaily, 'en')
   const parts: Record<string, ReturnType<typeof useDaily>> = { sci: dSci, kz: dKz, ru: dRu, en: dEn }
   const [partOpen, setPartOpen] = useState<string | null>(null)
+  // «BELES Journal»: күннің мақаласы (НИШ топтары)
+  const rd = useReading(isNishGroup(me.group.id, me.group.name))
+  const [reading, setReading] = useState(false)
   const vocabOn = vocabLevelEnabled(me.group.id)
   const vq = useVocab(vocabOn)
   const atocxOn = atocxEnabled(me.group.id, me.group.name)
@@ -315,7 +319,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
 
   const mainResults = me.results.filter((r) => !isVocabResult(r))
   const vocabResults = me.results.filter(isVocabResult)
-  const hasWeekly = me.open.some((e) => e.weekly) || (me.upcoming ?? []).some((u) => u.weekly) || me.results.some((r) => isWeeklyId(r.examId))
+  const hasWeekly = me.open.some((e) => e.weekly) || (me.upcoming ?? []).some((u) => u.weekly) || me.results.some((r) => isWeeklyId(r.examId) || !!(r as { weekDate?: string }).weekDate)
   const hasVocab = !!me && (vocabOn || (me.practice ?? []).some(isVocab) || me.open.some(isVocab) || vocabResults.length > 0)
   const hasLessons = lessonsFor(me.group.name).length > 0 || (me.materials ?? []).length > 0
   const hasPlan = plannerEnabled(me.group.name, me.group.id)
@@ -333,6 +337,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
     setDrill(null)
     setDaily(false)
     setPartOpen(null)
+    setReading(false)
     setDetail(null)
     window.scrollTo({ top: 0 })
   }
@@ -457,6 +462,8 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
               onChanged={() => { refresh(); vq.reload() }}
             />
           </div>
+        ) : reading && rd.data ? (
+          <ReadingView data={rd.data} onBack={() => { invalidateLevelUp(); setReading(false); rd.load(); window.scrollTo({ top: 0 }) }} onData={rd.setData} load={rd.load} />
         ) : partOpen && parts[partOpen]?.data ? (
           <div className="mx-auto max-w-xl">
             <DailyRunner data={parts[partOpen].data!} onBack={() => { invalidateLevelUp(); setPartOpen(null); window.scrollTo({ top: 0 }) }} onDone={parts[partOpen].setData} />
@@ -467,6 +474,11 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
           </div>
         ) : tab === 'tests' ? (
           <>
+          {rd.data && (
+            <div className="mx-auto max-w-xl">
+              <ReadingCard data={rd.data} onOpen={() => { setReading(true); window.scrollTo({ top: 0 }) }} />
+            </div>
+          )}
           {atocxOn && <AtocxBanner data={ax.data} onOpen={() => go('atocx')} />}
           {vocabOn && <VocabDailyBanner data={vq.data} onOpen={() => go('english')} />}
           {dq.data && <DailyCard data={dq.data} onOpen={() => { setDaily(true); window.scrollTo({ top: 0 }) }} />}
