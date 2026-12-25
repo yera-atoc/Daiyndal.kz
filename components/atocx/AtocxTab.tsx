@@ -61,7 +61,7 @@ export function useAtocx(on: boolean) {
 }
 
 export default function AtocxTab({ data, reload, onVocab }: { data: View | null; reload: () => void; onVocab?: () => void }) {
-  const [mode, setMode] = useState<'home' | 'test' | 'review' | 'drill' | 'ai' | 'detmock' | 'lesson'>('home')
+  const [mode, setMode] = useState<'home' | 'test' | 'review' | 'drill' | 'ai' | 'detmock' | 'lesson' | 'writing'>('home')
   const [unit, setUnit] = useState<string>('')
   const [aiKind, setAiKind] = useState<'writing' | 'speaking'>('writing')
   const [drill, setDrill] = useState<{ skill: string; item: string }>({ skill: 'grammar', item: 'drill' })
@@ -82,6 +82,7 @@ export default function AtocxTab({ data, reload, onVocab }: { data: View | null;
     )
   if (mode === 'review') return <Review onExit={back} />
   if (mode === 'ai') return <AiTask kind={aiKind} onExit={back} />
+  if (mode === 'writing') return <AiTask kind="writing" api="/api/atocx/writing" onExit={back} />
   if (mode === 'detmock') return <DetMock onExit={back} />
   if (mode === 'lesson') return <Lesson key={unit} unit={unit} onExit={back} onNext={(k) => { setUnit(k); window.scrollTo({ top: 0 }) }} />
   const onTest = () => { setFresh(null); setMode('test'); window.scrollTo({ top: 0 }) }
@@ -101,7 +102,7 @@ export default function AtocxTab({ data, reload, onVocab }: { data: View | null;
   // Емтиханға дайындық тобы: мақсат таңдалмаса (не өзгертсе) — алдымен мақсат
   if (p?.enabled && (goalEdit || (!p.goal && data.last && !goalSkip)))
     return <GoalForm p={p} onSaved={() => { setGoalEdit(false); prep.reload() }} onCancel={() => { setGoalEdit(false); setGoalSkip(true) }} />
-  return <Dashboard data={data} prep={p} fresh={fresh} onTest={onTest} onReview={onReview} act={act} reloadPrep={prep.reload} editGoal={() => setGoalEdit(true)} openLesson={openLesson} />
+  return <Dashboard data={data} prep={p} fresh={fresh} onTest={onTest} onReview={onReview} act={act} reloadPrep={prep.reload} editGoal={() => setGoalEdit(true)} openLesson={openLesson} openWriting={() => { setMode('writing'); window.scrollTo({ top: 0 }) }} />
 }
 
 // ─── Сұрақ карточкасы ───
@@ -608,11 +609,12 @@ function GoalForm({ p, onSaved, onCancel }: { p: PrepData; onSaved: () => void; 
 
 // ─── Writing / Speaking: ИИ бағалайды (мақсаттағы емтихан форматында) ───
 type AiRes = { band: number; scores: Record<string, number>; summary: string; strengths: string[]; improve: string[]; fixes: { from: string; to: string; why: string }[]; better?: string; words?: number; wpm?: number; note?: string }
-type AiTaskData = { available: boolean; exam: ExamId; kind: 'writing' | 'speaking'; bank: { task: string; title: string; hint: string; minWords?: number; seconds?: number; prep?: number }; topic: { id: string; text: string; target?: string }; used: { writing: number; speaking: number }; limits: { writing: number; speaking: number } }
-const SCALE: Record<ExamId, string> = { ielts: '/ 9', toefl: '/ 6', det: '/ 160' }
+type AiTaskData = { available: boolean; exam: ExamId | 'level'; level?: Cefr; own?: Cefr; kind: 'writing' | 'speaking'; bank: { task: string; title: string; hint: string; minWords?: number; seconds?: number; prep?: number }; topic: { id: string; text: string; target?: string }; used: { writing: number; speaking: number }; limits: { writing: number; speaking: number } }
+const SCALE: Record<ExamId | 'level', string> = { ielts: '/ 9', toefl: '/ 6', det: '/ 160', level: '/ 9 · IELTS шкаласы' }
 const CRIT: Record<string, string> = { ta: 'Task', cc: 'Coherence', lr: 'Vocabulary', gra: 'Grammar', fc: 'Fluency', p: 'Pronunciation', score: 'Score', cefr: 'CEFR' }
 
-function AiTask({ kind, onExit }: { kind: 'writing' | 'speaking'; onExit: () => void }) {
+function AiTask({ kind, onExit, api = '/api/atocx/ai' }: { kind: 'writing' | 'speaking'; onExit: () => void; api?: string }) {
+  const [lvl, setLvl] = useState<Cefr | null>(null)
   const [d, setD] = useState<AiTaskData | null>(null)
   const [text, setText] = useState('')
   const [secs, setSecs] = useState(0)
@@ -624,9 +626,10 @@ function AiTask({ kind, onExit }: { kind: 'writing' | 'speaking'; onExit: () => 
   const t0 = useRef(0)
   const tick = useRef<any>(null)
   useEffect(() => {
-    fetch(`/api/atocx/ai?kind=${kind}`, { cache: 'no-store' }).then((r) => r.json()).then(setD).catch(() => setErr('Жүктелмеді'))
+    setD(null)
+    fetch(`${api}?kind=${kind}${lvl ? `&level=${lvl}` : ''}`, { cache: 'no-store' }).then((r) => r.json()).then(setD).catch(() => setErr('Жүктелмеді'))
     return () => { clearInterval(tick.current); ctl.current?.stop().catch(() => null) }
-  }, [kind])
+  }, [kind, api, lvl])
   // Writing: уақыт есептегіші
   useEffect(() => {
     if (kind !== 'writing' || res) return
@@ -671,7 +674,7 @@ function AiTask({ kind, onExit }: { kind: 'writing' | 'speaking'; onExit: () => 
     setBusy(true)
     setErr('')
     try {
-      const j = await post<{ result: AiRes }>('/api/atocx/ai', { kind, task: d.bank.task, topicId: d.topic.id, answer: text, seconds: secs })
+      const j = await post<{ result: AiRes }>(api, { kind, task: d.bank.task, topicId: d.topic.id, answer: text, seconds: secs })
       setRes(j.result)
       window.scrollTo({ top: 0 })
     } catch (e: any) {
@@ -728,6 +731,16 @@ function AiTask({ kind, onExit }: { kind: 'writing' | 'speaking'; onExit: () => 
         </div>
       ) : (
         <>
+          {d.level && (
+            <div className="mt-3 flex flex-wrap items-center gap-1.5 text-sm">
+              <span className="mr-1 text-slate-500">Деңгей:</span>
+              {CEFR.map((l) => (
+                <button key={l} onClick={() => { setText(''); setSecs(0); setLvl(l) }} className={`rounded-lg px-2.5 py-1 font-bold ${l === d.level ? `${LC[l]} text-white` : 'bg-slate-100 text-slate-600'}`}>
+                  {l}{l === d.own ? ' •' : ''}
+                </button>
+              ))}
+            </div>
+          )}
           <section className="mt-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="text-xs font-semibold uppercase tracking-wide text-slate-400">{d.bank.hint}</div>
             <p className="mt-2 whitespace-pre-line text-[16px] font-semibold leading-relaxed">{d.topic.text}</p>

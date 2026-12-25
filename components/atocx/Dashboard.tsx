@@ -21,9 +21,10 @@ type Props = {
   reloadPrep: () => void
   editGoal: () => void
   openLesson: (k: string) => void
+  openWriting: () => void
 }
 
-export default function Dashboard({ data, prep, fresh, onTest, onReview, act, reloadPrep, editGoal, openLesson }: Props) {
+export default function Dashboard({ data, prep, fresh, onTest, onReview, act, reloadPrep, editGoal, openLesson, openWriting }: Props) {
   const r = fresh ?? data.last
   const examPrep = !!prep?.enabled
   // Маршруттағы орын: болжам (емтихан дағдыларының орташасы) бар болса — соны, әйтпесе деңгей тестінің жалпы деңгейі
@@ -39,6 +40,14 @@ export default function Dashboard({ data, prep, fresh, onTest, onReview, act, re
       )}
       {examPrep && prep!.plan.length > 0 && <Today prep={prep!} act={act} reload={reloadPrep} />}
       {prep?.course && <Course c={prep.course} open={openLesson} />}
+      <button onClick={openWriting} className="flex w-full items-center gap-4 rounded-[22px] border bg-white px-5 py-4 text-left active:scale-[.99]" style={{ borderColor: C.rule }}>
+        <span className="text-3xl">✍️</span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-display text-lg font-extrabold">Writing · ИИ тексереді</span>
+          <span className="block text-sm" style={{ color: C.mute }}>Деңгейіңе сай тапсырма. IELTS критерийлерімен баға, қателер және жақсартылған нұсқа</span>
+        </span>
+        <span className="font-bold" style={{ color: C.blue }}>→</span>
+      </button>
       {r && <Report r={r} prep={prep} />}
       <Mistakes data={data} onReview={onReview} />
       {data.last && <Retake data={data} onTest={onTest} />}

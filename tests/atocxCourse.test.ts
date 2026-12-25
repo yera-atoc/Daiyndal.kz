@@ -56,3 +56,17 @@ describe('AtoC бағдарламасы', () => {
     expect(c2.current).toBe('B1-1')
   })
 })
+
+import { WRITING_TASKS, findWritingTopic, writingTasksFor } from '@/lib/atocx/writingTasks'
+describe('AtoC Writing деңгей бойынша', () => {
+  it('әр деңгейде 2 тапсырма түрі, 12 тақырып, id бірегей', () => {
+    for (const l of CEFR) {
+      const b = writingTasksFor(l)
+      expect(b).toHaveLength(2)
+      expect(b.flatMap((x) => x.topics)).toHaveLength(12)
+    }
+    const ids = WRITING_TASKS.flatMap((b) => b.topics.map((t) => t.id))
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(findWritingTopic('b1_email', 'b1_email-3')?.topic?.text).toMatch(/hotel/)
+  })
+})
