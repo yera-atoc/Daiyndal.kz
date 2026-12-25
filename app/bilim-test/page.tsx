@@ -48,6 +48,7 @@ import { mmss } from '@/components/bilim/NisReport'
 import MistakeDrill, { mistakeCount } from '@/components/bilim/MistakeDrill'
 import { DailyCard, DailyParts, DailyRunner, useDaily, type DailyData } from '@/components/bilim/Daily'
 import { ReadingCard, ReadingView, useReading } from '@/components/bilim/Reading'
+import { RoleModels, RoleModelsCard } from '@/components/bilim/RoleModels'
 import { LevelBanner, LevelUpTab, invalidateLevelUp } from '@/components/bilim/LevelUp'
 import ChampionPath from '@/components/bilim/ChampionPath'
 import { isNishGroup } from '@/lib/levelUp'
@@ -304,6 +305,8 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
   // «BELES Journal»: күннің мақаласы (НИШ топтары)
   const rd = useReading(isNishGroup(me.group.id, me.group.name))
   const [reading, setReading] = useState(false)
+  const [heroes, setHeroes] = useState(false)
+  const overlay = reading || heroes || !!partOpen
   const vocabOn = vocabLevelEnabled(me.group.id)
   const vq = useVocab(vocabOn)
   const atocxOn = atocxEnabled(me.group.id, me.group.name)
@@ -356,6 +359,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
     setDaily(false)
     setPartOpen(null)
     setReading(false)
+    setHeroes(false)
     setDetail(null)
     window.scrollTo({ top: 0 })
   }
@@ -421,21 +425,21 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
       </header>
 
       <main className="mx-auto max-w-3xl px-4 pb-32 pt-5">
-        {!sheet && !drill && !daily && !detail && !gate && tab === 'tests' && <FestiveBanner name={me.student.name} />}
-        {!sheet && !drill && !daily && !detail && !gate && tab === 'tests' && nish && (
+        {!sheet && !drill && !daily && !overlay && !detail && !gate && tab === 'tests' && <FestiveBanner name={me.student.name} />}
+        {!sheet && !drill && !daily && !overlay && !detail && !gate && tab === 'tests' && nish && (
           <div className="mb-4">
             <LevelBanner onOpen={() => { setTab('level'); window.scrollTo({ top: 0 }) }} />
           </div>
         )}
-        {!sheet && !drill && !daily && !detail && seasonFor(me.group.id, me.group.name) && (
+        {!sheet && !drill && !daily && !overlay && !detail && seasonFor(me.group.id, me.group.name) && (
           <div className="mb-5">
             <ExamCountdown cfg={seasonFor(me.group.id, me.group.name)!} compact />
           </div>
         )}
-        {!sheet && !drill && !daily && !detail && !gate && tab === 'tests' && me.season && seasonFor(me.group.id, me.group.name) && (
+        {!sheet && !drill && !daily && !overlay && !detail && !gate && tab === 'tests' && me.season && seasonFor(me.group.id, me.group.name) && (
           <ChampionPath season={me.season} cfg={seasonFor(me.group.id, me.group.name)!} results={mainResults} nish={nish} />
         )}
-        {!sheet && !drill && !daily && !detail && tab === 'tests' && (
+        {!sheet && !drill && !daily && !overlay && !detail && tab === 'tests' && (
           <div className="mb-5">
             <QuoteCard seed={me.student.name} />
           </div>
@@ -480,6 +484,8 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
               onChanged={() => { refresh(); vq.reload() }}
             />
           </div>
+        ) : heroes ? (
+          <RoleModels onBack={() => { setHeroes(false); window.scrollTo({ top: 0 }) }} />
         ) : reading && rd.data ? (
           <ReadingView data={rd.data} onBack={() => { invalidateLevelUp(); setReading(false); rd.load(); window.scrollTo({ top: 0 }) }} onData={rd.setData} load={rd.load} />
         ) : partOpen && parts[partOpen]?.data ? (
@@ -495,6 +501,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
           {rd.data && (
             <div className="mx-auto max-w-xl">
               <ReadingCard data={rd.data} onOpen={() => { setReading(true); window.scrollTo({ top: 0 }) }} />
+              <RoleModelsCard onOpen={() => { setHeroes(true); window.scrollTo({ top: 0 }) }} />
             </div>
           )}
           {atocxOn && <AtocxBanner data={ax.data} onOpen={() => go('atocx')} />}
