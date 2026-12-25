@@ -121,8 +121,7 @@ export default function ChampionPath({ season, cfg, results, nish }: { season: S
           const W = arr.reduce((a, y) => a + y.w, 0)
           return { ...x, add: Math.min(x.max - x.score, round5((gap * x.w) / W)) }
         })
-        .filter((x) => x.add > 0)
-        .sort((a, b) => b.add - a.add)
+        .sort((a, b) => b.add - a.add || a.score / a.max - b.score / b.max)
     : []
   const schools = goal ? NIS_GRANT_2026.filter((x) => goal >= x.min).length : 0
   const topicFor = (id: string) => lu?.growth?.find((g) => g.id === id)?.topic ?? lu?.skills?.find((k) => k.subject === id && k.level <= 2)?.topic ?? null
@@ -221,16 +220,22 @@ export default function ChampionPath({ season, cfg, results, nish }: { season: S
                       <li key={x.id} className="rounded-lg bg-slate-50 px-3 py-2 text-sm">
                         <div className="flex items-baseline justify-between gap-2">
                           <b>{x.name}</b>
-                          <span className="tabular-nums text-slate-600">{x.score} → {x.score + x.add} <b className="text-emerald-700">+{x.add}</b></span>
+                          {x.add > 0 ? (
+                            <span className="tabular-nums text-slate-600">{x.score} → {x.score + x.add} <b className="text-emerald-700">+{x.add}</b></span>
+                          ) : (
+                            <span className="tabular-nums text-slate-600">{x.score} / {x.max}</span>
+                          )}
                         </div>
-                        <div className="text-xs text-slate-500">{t ? `«${t}» тақырыбынан бастап, ` : ''}күнделікті тест + қатемен жұмыс</div>
+                        <div className="text-xs text-slate-500">
+                          {x.score >= x.max ? '✓ Толық балл — осы деңгейді ұстап тұр' : x.add > 0 ? `${t ? `«${t}» тақырыбынан бастап, ` : ''}күнделікті тест + қатемен жұмыс` : 'Жақсы деңгей — апталық тесттерде тұрақтылықты сақта'}
+                        </div>
                       </li>
                     )
                   })}
                 </ul>
               )}
               <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                💡 Ең көп балл <b>{plan[0]?.name ?? 'әлсіз пәннен'}</b> келеді. Күн сайын осы пәннің күнделікті тестін тапсыр, әр апталық тесттен кейін қатеңді талда.
+                💡 Ең көп балл <b>{plan.find((x) => x.add > 0)?.name ?? 'әлсіз пәннен'}</b> келеді. Күн сайын осы пәннің күнделікті тестін тапсыр, әр апталық тесттен кейін қатеңді талда.
               </p>
             </>
           ) : (

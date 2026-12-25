@@ -8,7 +8,7 @@ import { lessonsFor, isLessonTest } from '@/lib/lessons'
 import { useCallback, useEffect, useState } from 'react'
 import { StudentCrosswords } from '@/components/teacher/Crossword'
 import { crosswordsFor } from '@/lib/crosswordAssign'
-import { BarChart3, CalendarCheck, ClipboardCheck, Sparkles, Trophy } from 'lucide-react'
+import { BarChart3, CalendarCheck, ClipboardCheck, Flag, Trophy } from 'lucide-react'
 import { popupBefore, popupFor } from '@/lib/popups'
 import PhysFormulas from '@/components/bilim/PhysFormulas'
 import { formulasAllowed } from '@/lib/physFormulas'
@@ -100,7 +100,7 @@ type Practice = {
 type Upcoming = { id: string; weekly?: boolean; title: string; opens_at: string; subjects: string[] }
 type TMaterial = { id: string; title: string; description: string | null; url: string | null; subject: string; created_at: string }
 type Me = { student: { id: string; name: string }; group: { id: string; name: string; subjects?: string[] }; open: OpenExam[]; upcoming?: Upcoming[]; now?: number; results: Summary[]; practice?: Practice[]; season?: SeasonView | null; materials?: TMaterial[] }
-type Tab = 'atocx' | 'crossword' | 'tests' | 'formulas' | 'prep' | 'weekly' | 'level' | 'coach' | 'english' | 'lessons' | 'plan' | 'shorts' | 'results' | 'rating'
+type Tab = 'path' | 'atocx' | 'crossword' | 'tests' | 'formulas' | 'prep' | 'weekly' | 'level' | 'coach' | 'english' | 'lessons' | 'plan' | 'shorts' | 'results' | 'rating'
 // Сөздік тесттер «Ағылшын тілі» бөліміне шығады
 const isVocab = (e: { id: string; title: string }) => /сөздік/i.test(e.title) || /_sozdik-v|vocab/i.test(e.id)
 /** Сөздік тесттің нәтижесі «Нәтижелерім»-де емес, «Ағылшын тілі» бөлімінде тұрады */
@@ -307,6 +307,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
   const [reading, setReading] = useState(false)
   const [heroes, setHeroes] = useState(false)
   const overlay = reading || heroes || !!partOpen
+  const hasPath = !!(me.season && seasonFor(me.group.id, me.group.name)) || isNishGroup(me.group.id, me.group.name)
   const vocabOn = vocabLevelEnabled(me.group.id)
   const vq = useVocab(vocabOn)
   const atocxOn = atocxEnabled(me.group.id, me.group.name)
@@ -334,7 +335,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
   const openTab = (t: Tab) => { setTab(t); window.scrollTo({ top: 0 }) }
   if (rd.data?.list[0]) {
     const a = rd.data.list[0]
-    planItems.push({ id: 'read', icon: '📰', title: 'Күннің мақаласы', sub: a.title, minutes: 5, done: a.done, go: () => { if (rd.data?.day !== a.day) rd.load(); setTab('tests'); setReading(true); window.scrollTo({ top: 0 }) } })
+    planItems.push({ id: 'read', icon: '📰', title: 'Күннің мақаласы', sub: a.title, minutes: 5, done: a.done, go: () => { if (rd.data?.day !== a.day) rd.load(); setTab('path'); setReading(true); window.scrollTo({ top: 0 }) } })
   }
   if (dq.data?.questions.length) planItems.push({ id: 'daily', icon: '➗', title: nishDaily ? 'Математика · күнделікті тест' : 'Күннің сұрақтары', sub: `${dq.data.questions.length} сұрақ`, minutes: Math.max(5, Math.round(dq.data.questions.length * 0.8)), done: !!dq.data.result, go: () => { setTab('tests'); setDaily(true); window.scrollTo({ top: 0 }) } })
   for (const [k, icon, h] of [['sci', '🔬', dSci], ['kz', '🇰🇿', dKz], ['ru', '📘', dRu], ['en', '🇬🇧', dEn]] as const) {
@@ -396,6 +397,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
           <nav className="no-scrollbar mx-auto flex max-w-3xl gap-1 overflow-x-auto px-2">
             {([
               ['tests', 'Сынақ'],
+              ...(hasPath ? [['path', '🏆 Чемпион жолы']] : []),
               ...(hasShorts ? [['shorts', '▶ Shorts']] : []),
               ...(hasFormulas ? [['formulas', 'Формулалар']] : []),
               ...(hasPlan ? [['plan', 'Жоспар']] : []),
@@ -425,8 +427,8 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
       </header>
 
       <main className="mx-auto max-w-3xl px-4 pb-32 pt-5">
-        {!sheet && !drill && !daily && !overlay && !detail && !gate && tab === 'tests' && <FestiveBanner name={me.student.name} />}
-        {!sheet && !drill && !daily && !overlay && !detail && !gate && tab === 'tests' && nish && (
+        {!sheet && !drill && !daily && !overlay && !detail && !gate && tab === 'path' && <FestiveBanner name={me.student.name} />}
+        {!sheet && !drill && !daily && !overlay && !detail && !gate && tab === 'path' && nish && (
           <div className="mb-4">
             <LevelBanner onOpen={() => { setTab('level'); window.scrollTo({ top: 0 }) }} />
           </div>
@@ -436,10 +438,10 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
             <ExamCountdown cfg={seasonFor(me.group.id, me.group.name)!} compact />
           </div>
         )}
-        {!sheet && !drill && !daily && !overlay && !detail && !gate && tab === 'tests' && me.season && seasonFor(me.group.id, me.group.name) && (
+        {!sheet && !drill && !daily && !overlay && !detail && !gate && tab === 'path' && me.season && seasonFor(me.group.id, me.group.name) && (
           <ChampionPath season={me.season} cfg={seasonFor(me.group.id, me.group.name)!} results={mainResults} nish={nish} />
         )}
-        {!sheet && !drill && !daily && !overlay && !detail && tab === 'tests' && (
+        {!sheet && !drill && !daily && !overlay && !detail && tab === 'path' && (
           <div className="mb-5">
             <QuoteCard seed={me.student.name} />
           </div>
@@ -496,14 +498,13 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
           <div className="mx-auto max-w-xl">
             <DailyRunner data={dq.data} onBack={() => { invalidateLevelUp(); setDaily(false); window.scrollTo({ top: 0 }) }} onDone={dq.setData} />
           </div>
+        ) : tab === 'path' ? (
+          <div className="mx-auto max-w-xl">
+            {rd.data && <ReadingCard data={rd.data} onOpen={() => { setReading(true); window.scrollTo({ top: 0 }) }} />}
+            {nish && <RoleModelsCard onOpen={() => { setHeroes(true); window.scrollTo({ top: 0 }) }} />}
+          </div>
         ) : tab === 'tests' ? (
           <>
-          {rd.data && (
-            <div className="mx-auto max-w-xl">
-              <ReadingCard data={rd.data} onOpen={() => { setReading(true); window.scrollTo({ top: 0 }) }} />
-              <RoleModelsCard onOpen={() => { setHeroes(true); window.scrollTo({ top: 0 }) }} />
-            </div>
-          )}
           {atocxOn && <AtocxBanner data={ax.data} onOpen={() => go('atocx')} />}
           {vocabOn && <VocabDailyBanner data={vq.data} onOpen={() => go('english')} />}
           {dq.data && <DailyCard data={dq.data} onOpen={() => { setDaily(true); window.scrollTo({ top: 0 }) }} />}
@@ -676,10 +677,10 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
           <div className="mx-auto flex max-w-3xl">
             {([
               ['tests', 'Сынақ', ClipboardCheck],
+              ...(hasPath ? [['path', 'Жолым', Flag]] : []),
               ...(hasWeekly ? [['weekly', 'Апталық', CalendarCheck]] : []),
               ['results', 'Нәтижелерім', BarChart3],
               ['rating', 'Рейтинг', Trophy],
-              ...(nish ? [['level', 'Деңгей', Sparkles]] : []),
             ] as [Tab, string, typeof Trophy][]).map(([t, l, Icon]) => {
               const on = tab === t && !detail
               return (
