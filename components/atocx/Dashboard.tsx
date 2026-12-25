@@ -70,7 +70,7 @@ function Route({ pos, target, r, prep, data, onTest, editGoal }: { pos: number |
         </h1>
         <p className="mt-1.5 text-[15px] leading-snug" style={{ color: C.mute }}>
           {cur === null
-            ? 'Деңгей тесті сенің қай бекетте тұрғаныңды анықтайды: Vocabulary, Grammar, Reading, Listening және сөйлем құрау. 20–40 минут.'
+            ? 'Деңгей тесті сенің қай бекетте тұрғаныңды анықтайды: Vocabulary, Grammar, Reading және сөйлем құрау. 15–30 минут.'
             : !r && !data.open
               ? 'Бұл — сөздік тесті бойынша шамамен деңгей. Нақты деңгей мен күнделікті жоспар үшін толық деңгей тестін тапсыр.'
               : goal && prep?.target
@@ -281,7 +281,6 @@ function Row({ it, first, act, reload }: { it: PlanItem; first: boolean; act: (i
 // ─── Нәтиже парағы: дағдылар × CEFR ───
 const ROWS: { k: string; name: string; exam?: 'reading' | 'listening' | 'writing' | 'speaking'; base?: 'vocab' | 'grammar' | 'reading' | 'listening' | 'sentence' }[] = [
   { k: 'reading', name: 'Reading', exam: 'reading', base: 'reading' },
-  { k: 'listening', name: 'Listening', exam: 'listening', base: 'listening' },
   { k: 'writing', name: 'Writing', exam: 'writing' },
   { k: 'speaking', name: 'Speaking', exam: 'speaking' },
   { k: 'vocab', name: 'Vocabulary', base: 'vocab' },
@@ -342,7 +341,7 @@ function Report({ r, prep }: { r: Result; prep: PrepData | null }) {
         })}
       </div>
       <p className="mt-2 px-1 text-[12px] leading-snug" style={{ color: C.mute }}>
-        Көк жолақ — сенің деңгейің{t !== null ? ', қызыл жиек — мақсатың' : ''}. «?» — әлі тексерілмеген: Writing пен Speaking-ті жоспардағы тапсырма, Listening-ті тест не mock анықтайды.
+        Көк жолақ — сенің деңгейің{t !== null ? ', қызыл жиек — мақсатың' : ''}. «?» — әлі тексерілмеген: Writing пен Speaking-ті жоспардағы тапсырма анықтайды.
       </p>
     </section>
   )

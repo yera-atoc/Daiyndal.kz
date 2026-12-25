@@ -8,7 +8,7 @@ import { vocabView } from '../vocabLevelServer'
 import { atocxView, type AtocxView } from './server'
 import { examPrepEnabled } from './groups'
 import { EXAM_INFO, EXAM_SKILLS, estimate, idxToCefr, idxToScore, pace, scoreToIdx, type ExamId, type ExamSkill, type Inputs } from './exams'
-import type { DrillSkill } from './engine'
+import { LISTENING_ON, type DrillSkill } from './engine'
 import { courseView, type CourseView } from './courseServer'
 
 export type Goal = { exam: ExamId; target: number; exam_date: string | null }
@@ -164,7 +164,7 @@ export async function prepView(me: Student, ax?: AtocxView): Promise<PrepView> {
     // Ең әлсіз «негіз» дағдысы: Grammar / Vocabulary / сөйлем құрау (күн сайын кезектесіп, ең әлсізі жиірек)
     // Бағдарламаның келесі сабағы (ереже + 25–30 жаттығу): күнделікті жоспардың негізі
     const cu = course?.current ? course.units.find((u) => u.key === course.current) : null
-    if (cu) plan.push({ id: 'lesson', icon: '📘', title: `Сабақ ${course!.level} · ${cu.n}/12: ${cu.topic}`, sub: 'Ереже → Grammar → Vocabulary → Reading → Listening → үй тапсырмасы', minutes: 30, done: done.includes('lesson'), action: { type: 'lesson', unit: cu.key } })
+    if (cu) plan.push({ id: 'lesson', icon: '📘', title: `Сабақ ${course!.level} · ${cu.n}/12: ${cu.topic}`, sub: LISTENING_ON ? 'Ереже → Grammar → Vocabulary → Reading → Listening → үй тапсырмасы' : 'Ереже → Grammar → Vocabulary → Reading → үй тапсырмасы', minutes: 30, done: done.includes('lesson'), action: { type: 'lesson', unit: cu.key } })
     const base = (['grammar', 'vocab', 'sentence'] as const).slice().sort((a, b) => lvIdx(p.skills[a].level) - lvIdx(p.skills[b].level))
     const dayN = Math.round(Date.parse(today) / 86400000)
     const pick = base[[0, 1, 0, 2][dayN % 4]]
@@ -172,7 +172,7 @@ export async function prepView(me: Student, ax?: AtocxView): Promise<PrepView> {
     const lvl = p.skills[pick].level ?? 'A1'
     if (!cu) plan.push({ id: 'drill', icon: '🧩', title: `${names[pick]} жаттығуы, ${lvl}`, sub: 'Қатесі «Қателермен жұмысқа» түседі', minutes: 6, done: done.includes('drill'), action: { type: 'drill', skill: pick, item: 'drill' } })
     // Емтихан дағдысы: ең әлсізі; Listening/Speaking әлі тексерілмесе — соларға басымдық
-    const ranked = [...EXAM_SKILLS].sort((a, b) => (est.skills[a].idx ?? -1) - (est.skills[b].idx ?? -1))
+    const ranked = EXAM_SKILLS.filter((x) => LISTENING_ON || x !== 'listening').sort((a, b) => (est.skills[a].idx ?? -1) - (est.skills[b].idx ?? -1))
     const sk = ranked[dayN % 2 === 0 ? 0 : 1]
     if (sk === 'writing' || sk === 'speaking') {
       const w = sk === 'writing'

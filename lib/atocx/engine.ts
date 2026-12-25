@@ -11,6 +11,9 @@ import { COURSE_GRAMMAR, levelTopics, unitData } from './course'
 
 export type Skill = 'vocab' | 'grammar' | 'reading' | 'listening' | 'sentence'
 export const SKILLS: Skill[] = ['vocab', 'grammar', 'reading', 'listening', 'sentence']
+/** Listening уақытша өшірулі: деңгей тестінде, сабақтарда және күнделікті жоспарда жоқ (қайта қосу — true) */
+export const LISTENING_ON = false
+export const ACTIVE_SKILLS: Skill[] = SKILLS.filter((s) => LISTENING_ON || s !== 'listening')
 export const SKILL_NAMES: Record<Skill, string> = { vocab: 'Vocabulary', grammar: 'Grammar', reading: 'Reading', listening: 'Listening', sentence: 'Сөйлем құрау' }
 
 /** Клиентке берілетін сұрақ (кілтсіз) */
@@ -239,7 +242,7 @@ export function lessonSet(level: Cefr, n: number): Q[] {
     listen = d ? d.q.map((_, i) => dialogQ(d.id, i)!) : []
   }
   const ls = shuffle(SENT_OK[level]).slice(0, 2).map((k) => listenSentQ(level, k)!)
-  return [...gram, ...vocab, ...sent, ...read, ...listen, ...ls]
+  return LISTENING_ON ? [...gram, ...vocab, ...sent, ...read, ...listen, ...ls] : [...gram, ...vocab, ...sent, ...read]
 }
 
 // ─── Деңгей тесті ───
@@ -282,7 +285,7 @@ export type PlacementResult = { v?: number; overall: Cefr; label: string; skills
 
 /** Бөлімнің келесі блогы: блок өтпесе (60 %-дан төмен) немесе C2 біткенде — бөлім аяқталады */
 export function nextStep(blocks: Block[]): { skill: Skill; level: Cefr } | null {
-  for (const sk of SKILLS) {
+  for (const sk of ACTIVE_SKILLS) {
     const mine = blocks.filter((b) => b.skill === sk)
     if (!mine.length) return { skill: sk, level: 'A1' }
     const last = mine[mine.length - 1]
@@ -296,7 +299,7 @@ export function nextStep(blocks: Block[]): { skill: Skill; level: Cefr } | null 
 export function placementResult(blocks: Block[], weakTopics: { skill: Skill; topic: string; level: Cefr }[] = []): PlacementResult {
   const skills = {} as Record<Skill, SkillResult>
   const idx: number[] = []
-  for (const sk of SKILLS) {
+  for (const sk of ACTIVE_SKILLS) {
     const mine = blocks.filter((b) => b.skill === sk)
     let lvl: Cefr | null = null
     for (const b of mine) if (blockPassed(b)) lvl = b.level

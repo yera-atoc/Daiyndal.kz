@@ -49,8 +49,9 @@ describe('atocx engine', () => {
     expect(r.skills.vocab.level).toBe('A2')
     expect(r.skills.grammar.level).toBe('A1')
     expect(r.skills.sentence.level).toBeNull()
-    expect(r.skills.listening.level).toBe('A1')
-    expect(r.overall).toBe('A1') // (1+0+0+0-1)/5 = 0 → A1
+    // Listening уақытша өшірулі — нәтижеге кірмейді
+    expect(r.skills.listening).toBeUndefined()
+    expect(r.overall).toBe('A1') // (1+0+0-1)/4 = 0 → A1
   })
   it('srs: wrong → tomorrow, 3 correct in a row → mastered', () => {
     let s = srsAfter(null, false, '2026-12-23')

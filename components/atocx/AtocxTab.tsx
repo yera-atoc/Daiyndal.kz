@@ -27,7 +27,8 @@ export type View = {
 }
 
 const CEFR: Cefr[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']
-const SKILLS: Skill[] = ['vocab', 'grammar', 'reading', 'listening', 'sentence']
+// Listening уақытша өшірулі (lib/atocx/engine.ts → LISTENING_ON)
+const SKILLS: Skill[] = ['vocab', 'grammar', 'reading', 'sentence']
 const SK: Record<Skill, { name: string; icon: string }> = {
   vocab: { name: 'Vocabulary', icon: '📚' },
   grammar: { name: 'Grammar', icon: '🧩' },
