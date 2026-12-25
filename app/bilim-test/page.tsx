@@ -1,7 +1,7 @@
 'use client'
 
 import Lessons from '@/components/bilim/Lessons'
-import StudentPlanner from '@/components/planner/StudentPlanner'
+import AutoPlan, { type PlanItem } from '@/components/planner/AutoPlan'
 import { QuestBoard, useQuests } from '@/components/planner/Quests'
 import { plannerEnabled } from '@/lib/planner'
 import { lessonsFor, isLessonTest } from '@/lib/lessons'
@@ -326,6 +326,24 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
   const shorts = shortsFor(me.student.name, me.group.name, me.group.id)
   const hasShorts = shorts.length > 0
   const hasFormulas = formulasAllowed(me.group.id, me.group.name)
+  // «Жоспар»: бүгінгі тапсырмалар — сайт өзі жинайды, орындалғанын өзі белгілейді
+  const planItems: PlanItem[] = []
+  const openTab = (t: Tab) => { setTab(t); window.scrollTo({ top: 0 }) }
+  if (rd.data?.list[0]) {
+    const a = rd.data.list[0]
+    planItems.push({ id: 'read', icon: '📰', title: 'Күннің мақаласы', sub: a.title, minutes: 5, done: a.done, go: () => { if (rd.data?.day !== a.day) rd.load(); setTab('tests'); setReading(true); window.scrollTo({ top: 0 }) } })
+  }
+  if (dq.data?.questions.length) planItems.push({ id: 'daily', icon: '➗', title: nishDaily ? 'Математика · күнделікті тест' : 'Күннің сұрақтары', sub: `${dq.data.questions.length} сұрақ`, minutes: Math.max(5, Math.round(dq.data.questions.length * 0.8)), done: !!dq.data.result, go: () => { setTab('tests'); setDaily(true); window.scrollTo({ top: 0 }) } })
+  for (const [k, icon, h] of [['sci', '🔬', dSci], ['kz', '🇰🇿', dKz], ['ru', '📘', dRu], ['en', '🇬🇧', dEn]] as const) {
+    const d = h.data
+    if (d?.questions.length) planItems.push({ id: k, icon, title: `${d.trackName} · күнделікті тест`, sub: `${d.questions.length} сұрақ`, minutes: Math.max(5, Math.round(d.questions.length * 0.8)), done: !!d.result, go: () => { setTab(k === 'en' ? 'english' : 'tests'); setPartOpen(k); window.scrollTo({ top: 0 }) } })
+  }
+  if (vq.data?.today) planItems.push({ id: 'vocab', icon: '📚', title: `Daily Vocabulary · ${vq.data.today.level}`, sub: `${vq.data.today.total} сөз`, minutes: 5, done: !!vq.data.today.done, go: () => openTab('english') })
+  for (const e of me.open.filter((x) => !isVocab(x) && !isLessonTest(x.id, me.group.name))) {
+    const left = e.subjects.filter((x) => x.open && !x.done)
+    if (!left.length) continue
+    planItems.push({ id: `exam:${e.id}`, icon: e.weekly ? '🗓️' : '📝', title: e.title, sub: `${left.length} пән тапсырылмаған: ${left.map((x) => x.name).join(', ')}`, minutes: left.reduce((a, x) => a + (x.minutes || 20), 0), done: false, go: () => openTab(e.weekly ? 'weekly' : 'tests') })
+  }
   const crosswords = crosswordsFor(me.group.id)
   const prepTabs = PREP_KINDS.filter((k) => (me.practice ?? []).some((e) => prepKind(e.id) === k.kind))
   const go = (t: Tab) => {
@@ -624,7 +642,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
         ) : tab === 'shorts' && hasShorts ? (
           <Shorts subjects={shorts} />
         ) : tab === 'plan' ? (
-          <StudentPlanner />
+          <AutoPlan items={planItems} name={me.student.name} />
         ) : tab === 'lessons' ? (
           <Lessons
             groupName={me.group.name}
