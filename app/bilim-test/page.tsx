@@ -101,6 +101,8 @@ type Me = { student: { id: string; name: string }; group: { id: string; name: st
 type Tab = 'atocx' | 'crossword' | 'tests' | 'formulas' | 'prep' | 'weekly' | 'level' | 'coach' | 'english' | 'lessons' | 'plan' | 'shorts' | 'results' | 'rating'
 // Сөздік тесттер «Ағылшын тілі» бөліміне шығады
 const isVocab = (e: { id: string; title: string }) => /сөздік/i.test(e.title) || /_sozdik-v|vocab/i.test(e.id)
+/** Сөздік тесттің нәтижесі «Нәтижелерім»-де емес, «Ағылшын тілі» бөлімінде тұрады */
+const isVocabResult = (r: { examId: string; title: string }) => isVocab({ id: r.examId, title: r.title })
 
 async function api<T>(url: string, body?: unknown): Promise<T> {
   const r = await fetch(url, {
@@ -303,8 +305,10 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
   const nish = isNishGroup(me.group.id, me.group.name)
   const coach = coachAllowed(me.group.id, me.group.name)
 
+  const mainResults = me.results.filter((r) => !isVocabResult(r))
+  const vocabResults = me.results.filter(isVocabResult)
   const hasWeekly = me.open.some((e) => e.weekly) || (me.upcoming ?? []).some((u) => u.weekly) || me.results.some((r) => isWeeklyId(r.examId))
-  const hasVocab = !!me && (vocabOn || (me.practice ?? []).some(isVocab) || me.open.some(isVocab))
+  const hasVocab = !!me && (vocabOn || (me.practice ?? []).some(isVocab) || me.open.some(isVocab) || vocabResults.length > 0)
   const hasLessons = lessonsFor(me.group.name).length > 0 || (me.materials ?? []).length > 0
   const hasPlan = plannerEnabled(me.group.name, me.group.id)
   const shorts = shortsFor(me.student.name, me.group.name, me.group.id)
@@ -376,7 +380,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
                 className={`flex-1 shrink-0 whitespace-nowrap border-b-[3px] px-3 py-3 text-[15px] font-bold ${tab === t ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-500'}`}
               >
                 {l}
-                {t === 'results' && me.results.length > 0 && <span className="ml-1 rounded-full bg-blue-100 px-1.5 text-xs text-blue-700">{me.results.length}</span>}
+                {t === 'results' && mainResults.length > 0 && <span className="ml-1 rounded-full bg-blue-100 px-1.5 text-xs text-blue-700">{mainResults.length}</span>}
               </button>
             ))}
           </nav>
@@ -397,7 +401,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
           </div>
         )}
         {!sheet && !drill && !daily && !detail && !gate && tab === 'tests' && me.season && seasonFor(me.group.id, me.group.name) && (
-          <ChampionPath season={me.season} cfg={seasonFor(me.group.id, me.group.name)!} results={me.results} nish={nish} />
+          <ChampionPath season={me.season} cfg={seasonFor(me.group.id, me.group.name)!} results={mainResults} nish={nish} />
         )}
         {!sheet && !drill && !daily && !detail && tab === 'tests' && (
           <div className="mb-5">
@@ -488,6 +492,8 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
             done={done}
             english
             hub={vocabOn}
+            vocabResults={vocabResults}
+            onResult={setDetail}
             onOpen={(examId, subject) => { setDone(null); if (subject.minutes) setGate({ examId, subject }); else setSheet({ examId, subject }) }}
             onPractice={(examId, subjectId) => { setDone(null); setDrill({ examId, subjectId }); window.scrollTo({ top: 0 }) }}
           />
@@ -592,12 +598,12 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
           detail ? (
             <ResultDetail key={detail} examId={detail.replace(/#mistakes$/, '')} startMistakes={detail.endsWith('#mistakes')} onBack={() => { setDetail(null); window.scrollTo({ top: 0 }) }} />
           ) : (
-            <Results list={me.results} onOpen={setDetail} season={me.season ?? null} drills={(me.practice ?? []).length > 0} grant={grantGroup(me.group.id)} />
+            <Results list={mainResults} onOpen={setDetail} season={me.season ?? null} drills={(me.practice ?? []).length > 0} grant={grantGroup(me.group.id)} />
           )
         ) : (
           <>
             {hasPlan && <QuestRating />}
-            <Rating list={me.results} season={me.season ?? null} />
+            <Rating list={mainResults} season={me.season ?? null} />
           </>
         )}
       </main>
@@ -617,7 +623,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
                 <button key={t} onClick={() => go(t)} className={`relative flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-semibold ${on ? 'text-blue-600' : 'text-slate-500'}`} aria-current={on ? 'page' : undefined}>
                   <Icon size={21} strokeWidth={on ? 2.4 : 2} />
                   {l}
-                  {t === 'results' && me.results.length > 0 && <span className="absolute right-[22%] top-1 min-w-[16px] rounded-full bg-blue-600 px-1 text-[10px] leading-4 text-white">{me.results.length}</span>}
+                  {t === 'results' && mainResults.length > 0 && <span className="absolute right-[22%] top-1 min-w-[16px] rounded-full bg-blue-600 px-1 text-[10px] leading-4 text-white">{mainResults.length}</span>}
                 </button>
               )
             })}
@@ -885,6 +891,8 @@ function Tests({
   english = false,
   weekly = false,
   hub = false,
+  vocabResults = [],
+  onResult,
 }: {
   me: Me
   done: string | null
@@ -892,6 +900,8 @@ function Tests({
   english?: boolean
   hub?: boolean
   weekly?: boolean
+  vocabResults?: Summary[]
+  onResult?: (examId: string) => void
   onOpen: (examId: string, s: SheetSubject) => void
   onPractice: (examId: string, subjectId: string) => void
 }) {
@@ -900,7 +910,7 @@ function Tests({
   const openList = me.open.filter((e) => isVocab(e) === english && !!e.weekly === weekly && !isLessonTest(e.id, me.group.name))
   const upcomingList = (me.upcoming ?? []).filter((u) => !!u.weekly === weekly)
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
-  if (english) return <Vocab open={openList} practice={practice} done={done} hub={hub} onOpen={onOpen} onPractice={onPractice} />
+  if (english) return <Vocab open={openList} practice={practice} done={done} hub={hub} onOpen={onOpen} onPractice={onPractice} results={vocabResults} onResult={onResult} />
   return (
     <div className="mx-auto max-w-xl">
       {done && (
@@ -1030,6 +1040,8 @@ function Vocab({
   hub = false,
   onOpen,
   onPractice,
+  results = [],
+  onResult,
 }: {
   open: OpenExam[]
   practice: Practice[]
@@ -1037,7 +1049,12 @@ function Vocab({
   hub?: boolean
   onOpen: (examId: string, s: SheetSubject) => void
   onPractice: (examId: string, subjectId: string) => void
+  results?: Summary[]
+  onResult?: (examId: string) => void
 }) {
+  const resBy = new Map(results.map((r) => [r.examId, r]))
+  const openIds = new Set(open.map((e) => e.id))
+  const pastRes = results.filter((r) => !openIds.has(r.examId))
   const rows = practice.flatMap((e) => e.subjects.map((s) => ({ e, s })))
   const doneN = rows.filter((r) => r.s.score !== null).length
   return (
@@ -1053,6 +1070,20 @@ function Vocab({
           <div className="mt-3 space-y-2.5">
             {e.subjects.map((s) => {
               const can = s.open && !s.done
+              const res = s.done && e.subjects.length === 1 ? resBy.get(e.id) : undefined
+              if (res && onResult)
+                return (
+                  <button key={s.id} onClick={() => onResult(e.id)} className="flex w-full items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-white p-4 text-left active:scale-[.99]">
+                    <div className="min-w-0">
+                      <div className="text-lg font-semibold">{s.name}</div>
+                      <div className="text-sm text-slate-500">Дұрыс {res.correct} · Қате {res.wrong}{res.blank ? ` · Бос ${res.blank}` : ''}{res.place ? ` · ${res.place}/${res.of} орын` : ''}</div>
+                    </div>
+                    <span className="shrink-0 text-right">
+                      <b className="text-xl tabular-nums">{res.score ?? '—'}</b><span className="text-sm text-slate-400"> / {res.max}</span>
+                      <span className="block text-xs font-semibold text-blue-600">Нәтиже →</span>
+                    </span>
+                  </button>
+                )
               return (
                 <button
                   key={s.id}
@@ -1116,6 +1147,30 @@ function Vocab({
                   ) : (
                     <span className="shrink-0 rounded-full bg-blue-600 px-3 py-1 text-sm font-semibold text-white">Бастау →</span>
                   )}
+                </button>
+              )
+            })}
+          </div>
+        </section>
+      )}
+      {pastRes.length > 0 && onResult && (
+        <section className="mb-6">
+          <h2 className="text-xl font-bold">Сөздік тесттерінің нәтижелері</h2>
+          <div className="mt-3 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+            {pastRes.map((r, i) => {
+              const p = r.score !== null && r.max ? r.score / r.max : 0
+              return (
+                <button key={r.examId} onClick={() => onResult(r.examId)} className={`flex w-full items-center gap-3 px-4 py-3 text-left active:bg-slate-50 ${i ? 'border-t border-slate-100' : ''}`}>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-semibold">{r.title}</div>
+                    <div className="mt-1.5 flex items-center gap-2">
+                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+                        <div className={`h-full rounded-full ${p >= 0.7 ? 'bg-emerald-500' : p >= 0.4 ? 'bg-amber-400' : 'bg-red-500'}`} style={{ width: `${p * 100}%` }} />
+                      </div>
+                      {r.place ? <span className="text-xs tabular-nums text-slate-500">{r.place}/{r.of} орын</span> : null}
+                    </div>
+                  </div>
+                  <span className="shrink-0 text-right text-sm"><b className="text-base tabular-nums">{r.score ?? '—'}</b><span className="text-slate-400"> / {r.max}</span></span>
                 </button>
               )
             })}
