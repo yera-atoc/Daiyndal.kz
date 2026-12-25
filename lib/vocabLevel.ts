@@ -46,7 +46,8 @@ export function parseVpick(id: string): { level: Cefr; topic: number; count: num
   return m ? { level: m[1] as Cefr, topic: +m[2], count: +m[3], sid: m[4] } : null
 }
 
-export const vocabMinutes = (n: number) => Math.max(2, Math.ceil(n / 6))
+/** Бір сөзге ~12 секунд */
+export const vocabMinutes = (n: number) => Math.max(2, Math.ceil(n / 5))
 
 /** Күнделікті тест нәтижесі: деңгей бойынша дұрыс/барлығы, тапсырған күні */
 export type DayResult = { level: Cefr; day: string; correct: number; total: number }

@@ -162,7 +162,7 @@ export function dailyVocabExam(groupId: string, day: string, kind: DailyVocabKin
     group_id: groupId,
     month: day.slice(0, 7),
     title: `Күнделікті сөздік${lvl} · ${dayLabel(day)}${vn}`,
-    subjects: [{ id: 'english', name: `Күнделікті ${questions.length} сөз${lvl} · ${dayLabel(day)}${vn}`, short: 'Vocabulary', max: 100, questions: questions.length, options: 4, minutes: Math.max(1, Math.round(questions.length / 10)) }],
+    subjects: [{ id: 'english', name: `Күнделікті ${questions.length} сөз${lvl} · ${dayLabel(day)}${vn}`, short: 'Vocabulary', max: 100, questions: questions.length, options: 4, minutes: Math.max(2, Math.ceil(questions.length / 5)) }],
     open_subjects: ['english'],
     answer_key: { english: key },
     questions: { english: questions },
