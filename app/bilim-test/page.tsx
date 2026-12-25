@@ -426,7 +426,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
         <Garland />
       </header>
 
-      <main className="mx-auto max-w-3xl px-4 pb-32 pt-5">
+      <main className="mx-auto max-w-3xl px-4 pb-10 pt-5 md:pb-32">
         {!sheet && !drill && !daily && !overlay && !detail && !gate && tab === 'path' && <FestiveBanner name={me.student.name} />}
         {!sheet && !drill && !daily && !overlay && !detail && !gate && tab === 'path' && nish && (
           <div className="mb-4">
@@ -673,7 +673,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
       </main>
       {/* Телефон: негізгі бөлімдер төменде — бір басумен (жоғарғы толық мәзір де орнында) */}
       {!sheet && !drill && !daily && !gate && (
-        <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden" aria-label="Негізгі бөлімдер">
+        <nav className="sticky bottom-0 z-30 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="Негізгі бөлімдер">
           <div className="mx-auto flex max-w-3xl">
             {([
               ['tests', 'Сынақ', ClipboardCheck],

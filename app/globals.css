@@ -8,6 +8,8 @@ html {
 
 body {
   text-rendering: optimizeLegibility;
+  /* Көлденең артық ен болса, iOS бетті жылжытып, төменгі мәзір «секіреді» — clip sticky-ді бұзбайды */
+  overflow-x: clip;
 }
 
 ::selection {

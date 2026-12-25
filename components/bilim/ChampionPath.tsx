@@ -190,7 +190,7 @@ export default function ChampionPath({ season, cfg, results, nish }: { season: S
               <text x={X(pts.length - 1)} y={Y(last.v) - 9} textAnchor={pts.length > 1 ? 'middle' : 'start'} fontSize="11" fontWeight="800" fill="#1E3A8A">{last.v}</text>
             )}
             <text x={X(n - 1)} y={H - 8} textAnchor="end" fontSize="10" fontWeight="700" fill="#B45309">🏆 емтихан</text>
-            {pts.map((p, i) => (i === 0 || i === pts.length - 1 || p.kind === 'month') && (
+            {pts.map((p, i) => (i === 0 || i === pts.length - 1 || p.kind === 'month') && X(i) < W - PR - 62 && (
               <text key={'l' + p.key} x={X(i)} y={H - 8} textAnchor="middle" fontSize="9" fill="#9A8F75">{p.kind === 'month' ? p.name.slice(0, 3) : fmtD(p.date)}</text>
             ))}
           </svg>
