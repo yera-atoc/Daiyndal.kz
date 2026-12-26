@@ -1402,7 +1402,7 @@ function ResultDetail({ examId, onBack, startMistakes = false }: { examId: strin
   const [subj, setSubj] = useState<string | null>(null)
   const [q, setQ] = useState<number | null>(null)
   const [mist, setMist] = useState(startMistakes)
-  const [award, setAward] = useState<{ kind: string; place?: number; delta?: number } | null>(null)
+  const [award, setAward] = useState<{ kind: string; place?: number; delta?: number; total?: number } | null>(null)
   useEffect(() => {
     fetch(`/api/bilim-test/awards?exam=${encodeURIComponent(examId)}`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
@@ -1478,7 +1478,7 @@ function ResultDetail({ examId, onBack, startMistakes = false }: { examId: strin
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-amber-500 text-xl text-white">★</span>
           <span className="min-w-0 flex-1">
             <span className="block font-bold">Құттықтаймыз! Саған мадақтама</span>
-            <span className="block text-sm text-slate-600">{award.kind === 'place' ? `${award.place}-орын` : `Ең үлкен өсу: +${award.delta} балл`} · PDF жүктеп, басып шығар</span>
+            <span className="block text-sm text-slate-600">{award.kind === 'place' ? `${award.place}-орын` : award.kind === 'score' ? `1000+ балл: ${award.total}` : `Ең үлкен өсу: +${award.delta} балл`} · PDF жүктеп, басып шығар</span>
           </span>
           <span className="text-amber-600">→</span>
         </a>

@@ -4,7 +4,10 @@ import { commonDelta, examMax, ranking, type Exam, type ScoreRow, type Submissio
 export type SubjectScore = { id: string; name: string; score: number; max: number }
 export type Award =
   | { kind: 'place'; name: string; place: number; total: number; max: number; subjects: SubjectScore[] }
+  | { kind: 'score'; name: string; total: number; max: number; subjects: SubjectScore[] }
   | { kind: 'growth'; name: string; delta: number; total: number; max: number; prevTitle: string; subjects: SubjectScore[] }
+
+export const HIGH_SCORE = 1000 // арнайы мадақтама табалдырығы
 
 export function computeAwards(exam: Exam, subs: Submission[], names: string[], prev: { title: string; scores: Record<string, ScoreRow> } | null): Award[] {
   const allowed = new Set(names)
@@ -20,6 +23,11 @@ export function computeAwards(exam: Exam, subs: Submission[], names: string[], p
     .filter(([, p]) => p <= 3)
     .map(([name, place]) => ({ kind: 'place' as const, name, place, total: total(name), max, subjects: subjectsOf(name) }))
     .sort((a, b) => a.place - b.place || a.name.localeCompare(b.name))
+  // 1000+ балл жинағандарға арнайы мадақтама (топ-3 алғандарға бөлек берілмейді — оларда мадақтама бар)
+  Object.keys(rk.place)
+    .filter((n) => rk.place[n] > 3 && total(n) >= HIGH_SCORE)
+    .sort((a, b) => total(b) - total(a) || a.localeCompare(b))
+    .forEach((name) => out.push({ kind: 'score', name, total: total(name), max, subjects: subjectsOf(name) }))
   if (prev && rk.of >= 3) {
     let best: { name: string; delta: number } | null = null
     for (const name of Object.keys(rk.place)) {
