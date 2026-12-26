@@ -6,6 +6,8 @@ import {
   SEED_STUDENTS,
   examIdFor,
   examTitle,
+  isRevealed,
+  revealAtOf,
   rowTotal,
   scoresForExam,
   type Exam,
@@ -71,6 +73,7 @@ export async function deleteGroup(id: string): Promise<void> {
 // ── Сынақтар ─────────────────────────────────────────────
 
 function normExam(e: any): Exam {
+  const reveal = revealAtOf(e.subjects)
   return withDefaultMinutes({
     ...e,
     group_id: e.group_id ?? 'nzm',
@@ -78,7 +81,10 @@ function normExam(e: any): Exam {
     answer_key: e.answer_key ?? {},
     questions: e.questions ?? {},
     open_subjects: e.open_subjects ?? [],
-    published: !!e.published,
+    // Кесте бойынша нәтиже: revealAt-қа дейін жарияланбаған болып саналады
+    published: isRevealed(!!e.published, reveal),
+    reveal_at: reveal,
+    published_flag: !!e.published,
     practice: !!e.practice,
     shuffle: !!e.shuffle,
     standalone: !!e.standalone,
@@ -146,7 +152,8 @@ export async function saveExam(e: Exam): Promise<void> {
     open_subjects: e.open_subjects,
     answer_key: e.answer_key,
     questions: e.questions,
-    published: e.published,
+    // revealAt-қа дейін есептелген мән өзгермесе — базадағы шын мәнді сақтаймыз (жариялау жоспары жоғалмасын)
+    published: e.published_flag !== undefined && e.published === isRevealed(e.published_flag, e.reveal_at) ? e.published_flag : e.published,
     ...(e.practice ? { practice: true } : {}),
     // shuffle бағаны SQL арқылы қосылады; жоқ болса да сақтау бұзылмасын — тек true кезде жіберіледі
     ...(e.shuffle ? { shuffle: true } : {}),

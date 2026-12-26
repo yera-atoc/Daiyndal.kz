@@ -62,7 +62,7 @@ export async function GET() {
     // Уақыты біткен, бірақ «Тапсыру» басылмаған пәндер — сақталған жауаптардан тапсырылады
     const timed = [...exams, ...tests].filter((e) => e.subjects.some((x) => x.minutes))
     if (timed.length) await finalizeExpiredDrafts({ student_name: me.full_name, exam_ids: timed.map((e) => e.id) }, (eid, sid) => timed.find((e) => e.id === eid)?.subjects.find((x) => x.id === sid)?.minutes).catch(() => 0)
-    const listed = [...exams, ...tests].filter((e) => !opensLater(e) && (liveSubjects(e).length > 0 || e.published))
+    const listed = [...exams, ...tests].filter((e) => !opensLater(e) && (liveSubjects(e).length > 0 || e.published || (!!e.reveal_at && Date.now() < Date.parse(e.reveal_at))))
     const [subsBy, mySubsBy, materials, season] = await Promise.all([
       listSubmissionsMany(listed.map((e) => e.id)),
       listSubmissionsMany(drills.map((e) => e.id), me.full_name),
@@ -72,6 +72,7 @@ export async function GET() {
 
     const open = []
     const upcoming = []
+    const waiting: { id: string; title: string; reveal_at: string }[] = []
     const results = []
     // Жеке ресми тесттер (сөздік тест т.б.) — айлық сынақтармен бірге: ашық болса тапсырады, жарияланса нәтижесі мен орны көрінеді
     for (const e of [...exams, ...tests].sort((a, b) => a.month.localeCompare(b.month) || Number(!!a.standalone) - Number(!!b.standalone)).reverse()) {
@@ -82,6 +83,9 @@ export async function GET() {
       }
       const live = liveSubjects(e)
       const isOpen = live.length > 0
+      // Тапсырылды, бірақ нәтиже кесте бойынша кейін шығады (мысалы, 19:00-де)
+      if (!isOpen && !e.published && e.reveal_at && Date.now() < Date.parse(e.reveal_at) && (subsBy.get(e.id) ?? []).some((s) => s.student_name === me.full_name))
+        waiting.push({ id: e.id, title: e.title, reveal_at: e.reveal_at })
       if (!isOpen && !e.published) continue
       const subs = subsBy.get(e.id) ?? []
       const mine = subs.filter((s) => s.student_name === me.full_name)
@@ -178,6 +182,7 @@ export async function GET() {
         group: { id: me.group_id, name: groups.find((g) => g.id === me.group_id)?.name ?? '', subjects: (groups.find((g) => g.id === me.group_id)?.subjects ?? []).map((x) => x.name) },
         open,
         upcoming,
+        waiting,
         now: Date.now(),
         results,
         practice,

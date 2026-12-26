@@ -78,6 +78,9 @@ export type Exam = {
   opens_at?: string | null
   // Жабылу уақыты (ISO): осыдан кейін оқушы жаңа жауап жібере алмайды
   closes_at?: string | null
+  // Нәтиже шығатын уақыт (ISO): published=true болса да, осы уақытқа дейін нәтиже жабық (subjects[0].revealAt-тан оқылады)
+  reveal_at?: string | null
+  published_flag?: boolean // базадағы шын published мәні (revealAt-қа дейін published=false болып көрінеді)
 }
 
 // Оқушы үшін дәл қазір ашық пәндер: opens_at келмесе — бос
@@ -417,3 +420,13 @@ export const examFor = (e: { subjects: Pick<SubjectConfig, 'only'>[] }, name: st
 
 /** Сынақтарды уақыт ретімен салыстыру кілті: «2026-12» (айлық БТС, ай соңында) → «2026-12-28»; «2026-12-19» → өзі */
 export const monthKey = (month: string) => (/^\d{4}-\d{2}$/.test(month) ? `${month}-28` : month)
+
+// Нәтиже шығу уақыты: бағанасыз (DDL жоқ) — бірінші пәннің конфигурациясында revealAt
+export function revealAtOf(subjects: unknown): string | null {
+  const arr = Array.isArray(subjects) ? subjects : []
+  const v = arr.map((x: any) => x?.revealAt).find((x) => typeof x === 'string' && !Number.isNaN(Date.parse(x)))
+  return v ?? null
+}
+export function isRevealed(published: boolean, revealAt: string | null | undefined, now = Date.now()): boolean {
+  return !!published && !(revealAt && now < Date.parse(revealAt))
+}

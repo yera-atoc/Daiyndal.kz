@@ -101,7 +101,7 @@ type Practice = {
 }
 type Upcoming = { id: string; weekly?: boolean; title: string; opens_at: string; subjects: string[] }
 type TMaterial = { id: string; title: string; description: string | null; url: string | null; subject: string; created_at: string }
-type Me = { student: { id: string; name: string }; group: { id: string; name: string; subjects?: string[] }; open: OpenExam[]; upcoming?: Upcoming[]; now?: number; results: Summary[]; practice?: Practice[]; season?: SeasonView | null; materials?: TMaterial[] }
+type Me = { student: { id: string; name: string }; group: { id: string; name: string; subjects?: string[] }; open: OpenExam[]; upcoming?: Upcoming[]; waiting?: { id: string; title: string; reveal_at: string }[]; now?: number; results: Summary[]; practice?: Practice[]; season?: SeasonView | null; materials?: TMaterial[] }
 type Tab = 'path' | 'atocx' | 'crossword' | 'tests' | 'formulas' | 'prep' | 'weekly' | 'level' | 'coach' | 'english' | 'lessons' | 'plan' | 'shorts' | 'results' | 'rating'
 // Сөздік тесттер «Ағылшын тілі» бөліміне шығады
 const isVocab = (e: { id: string; title: string }) => /сөздік/i.test(e.title) || /_sozdik-v|vocab/i.test(e.id)
@@ -919,6 +919,27 @@ function EventCountdown({ ev }: { ev: CabinetEvent }) {
   )
 }
 
+function UpcomingRow({ u, skew }: { u: Upcoming; skew: number }) {
+  const [now, setNow] = useState(() => Date.now() + skew)
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now() + skew), 60_000)
+    return () => clearInterval(t)
+  }, [skew])
+  const left = Math.max(0, Math.floor((Date.parse(u.opens_at) - now) / 60_000))
+  const d = Math.floor(left / 1440), h = Math.floor((left % 1440) / 60), m = left % 60
+  return (
+    <li className="flex items-center justify-between gap-3 py-2 text-sm">
+      <span className="min-w-0">
+        <span className="block font-medium text-slate-800">{u.title}</span>
+        <span className="text-xs text-slate-500">{kzWhen(Date.parse(u.opens_at))}</span>
+      </span>
+      <span className="shrink-0 rounded-lg bg-blue-50 px-2 py-1 text-xs font-semibold tabular-nums text-blue-700">
+        {d > 0 ? `${d} күн ${h} сағ` : `${h} сағ ${m} мин`}
+      </span>
+    </li>
+  )
+}
+
 function Countdown({ u, skew, onDue }: { u: Upcoming; skew: number; onDue: () => void }) {
   const target = Date.parse(u.opens_at)
   const [now, setNow] = useState(() => Date.now() + skew)
@@ -990,7 +1011,8 @@ function Tests({
   // Сынақ бөлімі — сөздік тесттерсіз; «Ағылшын тілі» бөлімі — тек сөздік тесттер
   const practice = weekly ? [] : (me.practice ?? []).filter((e) => isVocab(e) === english && !prepKind(e.id))
   const openList = me.open.filter((e) => isVocab(e) === english && !!e.weekly === weekly && !isLessonTest(e.id, me.group.name))
-  const upcomingList = (me.upcoming ?? []).filter((u) => !!u.weekly === weekly)
+  const upcomingList = (me.upcoming ?? []).filter((u) => !!u.weekly === weekly).sort((a, b) => a.opens_at.localeCompare(b.opens_at))
+  const waitingList = weekly ? [] : me.waiting ?? []
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   if (english) return <Vocab open={openList} practice={practice} done={done} hub={hub} onOpen={onOpen} onPractice={onPractice} results={vocabResults} onResult={onResult} />
   return (
@@ -1002,9 +1024,25 @@ function Tests({
       )}
       {!weekly && eventsFor(me.group.id, me.group.name).map((ev) => <EventCountdown key={ev.id} ev={ev} />)}
       {!weekly && <PlatformLinks science={hasBioScience(me.group.subjects)} math={hasMathQuant(me.group.subjects)} english={isNishGroup(me.group.id, me.group.name) && !atocCourse(me.group.id, me.group.name)} atoc={atocCourse(me.group.id, me.group.name)} locked={platformLocked(me.group.id)} />}
-      {upcomingList.map((u) => (
+      {waitingList.map((w) => (
+        <div key={w.id} className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
+          <div className="font-semibold">{w.title}</div>
+          <p className="mt-1 text-sm">Жауаптарың қабылданды. Нәтиже {kzWhen(Date.parse(w.reveal_at))} шығады.</p>
+        </div>
+      ))}
+      {upcomingList.slice(0, 1).map((u) => (
         <Countdown key={u.id} u={u} skew={me.now ? me.now - Date.now() : 0} onDue={() => onRefresh?.()} />
       ))}
+      {upcomingList.length > 1 && (
+        <section className="mb-6 rounded-2xl border border-slate-200 bg-white p-4">
+          <div className="text-sm font-semibold text-slate-500">Келесі сынақтар</div>
+          <ul className="mt-2 divide-y divide-slate-100">
+            {upcomingList.slice(1).map((u) => (
+              <UpcomingRow key={u.id} u={u} skew={me.now ? me.now - Date.now() : 0} />
+            ))}
+          </ul>
+        </section>
+      )}
       {openList.length === 0 && !upcomingList.length && (
         <Empty
           title={weekly ? 'Қазір ашық апталық тест жоқ' : 'Қазір ашық сынақ жоқ'}
