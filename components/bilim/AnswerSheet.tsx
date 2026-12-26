@@ -7,6 +7,7 @@ import { useProctor } from '@/components/useProctor'
 import QuestionText from '@/components/bilim/QuestionText'
 import { renderMath } from '@/components/bilim/MathText'
 import WordSearchGame, { isWordSearch } from '@/components/bilim/WordSearchGame'
+import SentenceBuild, { isSentenceBuild } from '@/components/bilim/SentenceBuild'
 
 export type SheetSubject = { id: string; name: string; questions: number; options: number; minutes?: number; penalty?: number; per?: number; multiFrom?: number; instant?: boolean }
 
@@ -70,7 +71,8 @@ export default function AnswerSheet({
       .then((j) => setQs(Array.isArray(j.questions) && j.questions.length ? j.questions : null))
       .catch(() => setQs(null))
   }, [examId, subject.id])
-  const ws = isWordSearch(qs) // Word Search ойыны: тор + сөздер, табылған сөз = 'A'
+  const sb = isSentenceBuild(qs) // «Сөздерді ретке қой»: дұрыс = 'A', қате = 'B'
+  const ws = isWordSearch(qs) || sb // Word Search ойыны: тор + сөздер, табылған сөз = 'A'
   const withText = !!qs && mode === 'questions' && !ws
 
   // Уақыт шегі (мұғалім қойса): сервер санайды, біткенде жауаптар өзі жіберіледі
@@ -259,14 +261,29 @@ export default function AnswerSheet({
             {filled}
             <span className="text-base font-normal text-slate-400">/{subject.questions}</span>
           </div>
-          <div className="text-xs text-slate-500">{ws ? 'табылды' : 'белгіленді'}</div>
+          <div className="text-xs text-slate-500">{sb ? 'құрылды' : ws ? 'табылды' : 'белгіленді'}</div>
         </div>
       </div>
       <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-200">
         <div className="h-full bg-blue-600 transition-all" style={{ width: `${(filled / subject.questions) * 100}%` }} />
       </div>
 
-      {ws && qs && (
+      {sb && qs && (
+        <SentenceBuild
+          qs={qs}
+          answers={answers}
+          disabled={timeUp}
+          storeKey={key}
+          onAnswer={(i, v) => {
+            if (timeUp) return
+            active.current = i
+            if (v) pr.mark(i)
+            setAnswers((prev) => prev.map((a, j) => (j === i ? v : a)))
+          }}
+        />
+      )}
+
+      {ws && !sb && qs && (
         <WordSearchGame
           qs={qs}
           answers={answers}
@@ -377,7 +394,7 @@ export default function AnswerSheet({
             </p>
             {blanks.length > 0 ? (
               <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
-                {ws ? <b>Әлі {blanks.length} сөз табылмады.</b> : <><b>{blanks.length} сұрақ бос:</b> {blanks.join(', ')}</>}
+                {sb ? <><b>{blanks.length} сөйлем құрылмаған:</b> {blanks.join(', ')}</> : ws ? <b>Әлі {blanks.length} сөз табылмады.</b> : <><b>{blanks.length} сұрақ бос:</b> {blanks.join(', ')}</>}
               </p>
             ) : (
               <p className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">Барлық сұрақ белгіленді.</p>
