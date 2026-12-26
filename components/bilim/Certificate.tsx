@@ -93,63 +93,6 @@ const LEVELS = [
 ]
 const levelOf = (pct: number) => LEVELS.find((l) => pct >= l.min) ?? LEVELS[3]
 
-// Мадақтаманың 2-беті: бөлімдер (пәндер) бойынша балл, пайыз, деңгей
-function Analysis({ a, data }: { a: Award; data: AwardsData }) {
-  const items = a.subjects.map((s: SubjectScore) => ({ ...s, pct: s.max ? Math.round((s.score / s.max) * 100) : 0 }))
-  return (
-    <section className="cert mx-auto bg-white shadow-xl" style={{ color: INK }}>
-      <div className="absolute inset-[9mm] rounded-[4mm] border-[0.6mm]" style={{ borderColor: '#D9DEE8' }} />
-      <div className="absolute inset-y-[16mm] left-[22mm] right-[22mm] flex flex-col">
-        <div className="flex items-center justify-between">
-          <img src="/beles-logo.png" alt="Beles education" style={{ height: '13mm' }} />
-          <div className="text-center">
-            <div className="text-[18pt] font-extrabold leading-tight">Бөлімдер бойынша нәтижелер</div>
-            <div className="text-[10pt]" style={{ color: '#687085' }}>{a.name} · {data.exam.title}</div>
-          </div>
-          <img src="/nis-logo.png" alt="Назарбаев Зияткерлік мектептері" style={{ height: '16mm' }} />
-        </div>
-        <div className="mt-[4mm] flex flex-wrap items-center justify-between gap-x-[5mm] text-[8.5pt]" style={{ color: '#687085' }}>
-          <div className="flex gap-[4mm]">
-            {LEVELS.map((l) => (
-              <span key={l.label} className="flex items-center gap-[1.2mm]">
-                <i className="inline-block h-[2.6mm] w-[2.6mm] rounded-[0.6mm]" style={{ background: l.color }} />
-                {l.label} – {l.min === 90 ? '90-100' : l.min === 70 ? '70-89' : l.min === 50 ? '50-69' : '0-49'}%
-              </span>
-            ))}
-          </div>
-          <span>балл · пайыз · деңгей</span>
-        </div>
-        <div className="mt-[3mm] rounded-[2mm] px-[4mm] py-[2.2mm] text-[9pt]" style={{ background: '#F2F5FA' }}>
-          <b>Маңызды:</b> көрсетілген деңгейлер ұсынымдық және диагностикалық сипатқа ие.
-        </div>
-        <div className="mt-[5mm] grid flex-1 grid-cols-2 content-start gap-x-[5mm] gap-y-[4mm]">
-          {items.map((it) => {
-            const lv = levelOf(it.pct)
-            return (
-              <div key={it.id} className="rounded-[3mm] border px-[4.5mm] py-[3.2mm]" style={{ borderColor: '#E3E7EF' }}>
-                <div className="flex items-start justify-between">
-                  <div>
-                    <div className="text-[12pt] font-bold">{it.name}</div>
-                    <span className="mt-[1.5mm] inline-block rounded-[1mm] px-[2mm] py-[0.5mm] text-[8pt] font-bold text-white" style={{ background: lv.color }}>{lv.label}</span>
-                  </div>
-                  <div className="text-right">
-                    <div className="text-[21pt] font-extrabold leading-none" style={{ color: lv.color }}>{it.pct}%</div>
-                    <div className="mt-[0.8mm] text-[9pt]" style={{ color: '#687085' }}>{it.score} / {it.max}</div>
-                  </div>
-                </div>
-                <div className="mt-[2.5mm] h-[1.8mm] w-full rounded-full" style={{ background: '#EEF1F6' }}>
-                  <div className="h-full rounded-full" style={{ width: `${Math.min(it.pct, 100)}%`, background: lv.color }} />
-                </div>
-              </div>
-            )
-          })}
-        </div>
-        <div className="text-center text-[8pt]" style={{ color: '#9AA3B5' }}>Beles education · {data.groupName}</div>
-      </div>
-    </section>
-  )
-}
-
 function SheetWithButton({ a, data }: { a: Award; data: AwardsData }) {
   const [busy, setBusy] = useState(false)
   return (
@@ -168,7 +111,6 @@ function SheetWithButton({ a, data }: { a: Award; data: AwardsData }) {
         </button>
       </div>
       <Sheet a={a} data={data} />
-      {a.subjects.length > 0 && <div className="mt-8"><Analysis a={a} data={data} /></div>}
     </div>
   )
 }
@@ -198,7 +140,11 @@ function Sheet({ a, data }: { a: Award; data: AwardsData }) {
       <img src="/beles-mark.png" alt="" className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" style={{ width: '95mm', opacity: 0.06 }} />
       <div className="absolute inset-y-[20mm] left-[40mm] right-[24mm] flex flex-col">
         <div className="flex items-start justify-between">
-          <img src="/beles-logo.png" alt="Beles education" style={{ height: '15mm' }} />
+          <div className="flex items-center gap-[5mm]">
+            <img src="/beles-logo.png" alt="Beles education" style={{ height: '14mm' }} />
+            <span className="h-[11mm] w-[0.3mm]" style={{ background: '#D9DEE8' }} />
+            <img src="/nis-logo.png" alt="Назарбаев Зияткерлік мектептері" style={{ height: '14mm' }} />
+          </div>
           <div className="text-right text-[10pt] leading-snug" style={{ color: '#687085' }}>
             <div className="font-semibold" style={{ color: INK }}>{data.groupName}</div>
             <div>Жезқазған · {today()}</div>
@@ -207,30 +153,63 @@ function Sheet({ a, data }: { a: Award; data: AwardsData }) {
 
         {/* Қағаздың дәл ортасына туралау: контейнер сол жақтан 40 мм-де басталады */}
         <div className="relative z-[1] flex flex-col items-center text-center" style={{ marginLeft: '-40mm', width: '297mm' }}>
-          <div className="mt-[7mm] text-[11pt] font-bold uppercase tracking-[.32em]" style={{ color }}>{title}</div>
-          <h1 className="mt-[2mm] text-[44pt] font-extrabold leading-none tracking-tight">МАДАҚТАМА</h1>
-          <p className="mt-[5mm] text-[13pt]" style={{ color: '#687085' }}>марапатталады</p>
-          <div className="mt-[1.5mm] text-[34pt] font-bold leading-tight">{a.name}</div>
-          <div className="mt-[2.5mm] h-[0.7mm] w-[90mm]" style={{ background: color }} />
-          <p className="mt-[4mm] max-w-[190mm] text-[12.5pt] leading-snug">{reason}.</p>
+          <div className="mt-[3mm] text-[10pt] font-bold uppercase tracking-[.32em]" style={{ color }}>{title}</div>
+          <h1 className="mt-[1mm] text-[38pt] font-extrabold leading-none tracking-tight">МАДАҚТАМА</h1>
+          <p className="mt-[2.5mm] text-[12pt]" style={{ color: '#687085' }}>марапатталады</p>
+          <div className="mt-[1mm] text-[30pt] font-bold leading-tight">{a.name}</div>
+          <div className="mt-[2mm] h-[0.7mm] w-[90mm]" style={{ background: color }} />
+          <p className="mt-[3mm] max-w-[190mm] text-[11.5pt] leading-snug">{reason}.</p>
         </div>
-        <div className="min-h-[3mm] flex-1" />
+        <div className="min-h-[2mm] flex-1" />
+        {a.subjects.length > 0 && (
+          <div className="relative z-[1] mb-[4mm]">
+            <div className="mb-[1.8mm] flex items-center justify-between text-[7pt]" style={{ color: '#687085' }}>
+              <div className="flex gap-[3mm]">
+                {LEVELS.map((l) => (
+                  <span key={l.label} className="flex items-center gap-[1mm]">
+                    <i className="inline-block h-[2.2mm] w-[2.2mm] rounded-[0.5mm]" style={{ background: l.color }} />
+                    {l.label} {l.min === 90 ? '90–100' : l.min === 70 ? '70–89' : l.min === 50 ? '50–69' : '0–49'}%
+                  </span>
+                ))}
+              </div>
+              <span>балл · пайыз · деңгей</span>
+            </div>
+            <div className="grid grid-cols-3 gap-x-[3.5mm] gap-y-[2.5mm]">
+              {a.subjects.map((it: SubjectScore) => {
+                const pct = it.max ? Math.round((it.score / it.max) * 100) : 0
+                const lv = levelOf(pct)
+                return (
+                  <div key={it.id} className="rounded-[2mm] border px-[3mm] py-[1.8mm]" style={{ borderColor: '#E3E7EF', background: '#fff' }}>
+                    <div className="flex items-start justify-between gap-[2mm]">
+                      <div className="min-w-0">
+                        <div className="truncate text-[9pt] font-bold">{it.name}</div>
+                        <span className="inline-block rounded-[0.8mm] px-[1.5mm] text-[6.5pt] font-bold leading-[3.2mm] text-white" style={{ background: lv.color }}>{lv.label}</span>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-[14pt] font-extrabold leading-none" style={{ color: lv.color }}>{pct}%</div>
+                        <div className="mt-[0.5mm] text-[7pt]" style={{ color: '#687085' }}>{it.score} / {it.max}</div>
+                      </div>
+                    </div>
+                    <div className="mt-[1.5mm] h-[1.3mm] w-full rounded-full" style={{ background: '#EEF1F6' }}>
+                      <div className="h-full rounded-full" style={{ width: `${Math.min(pct, 100)}%`, background: lv.color }} />
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )}
 
         <div className="flex items-end justify-between gap-[6mm]">
           {signersFor(data.groupName) ? (
-            <div className="grid grid-cols-3 gap-x-[7mm] gap-y-[3mm]">
-              {signersFor(data.groupName)!.map(([name, role, match]) => (
+            <div className="grid grid-cols-3 gap-x-[7mm] gap-y-[2mm]">
+              {signersFor(data.groupName)!.map(([name, role]) => (
                 <div key={name + role} className="w-[58mm]">
-                  <div className="h-[7mm] border-b" style={{ borderColor: INK }} />
+                  <div className="h-[5mm] border-b" style={{ borderColor: INK }} />
                   {name ? (
                     <>
                       <div className="mt-[1.2mm] text-[10pt] font-semibold" style={{ color: INK }}>{name}</div>
                       <div className="text-[7.5pt] leading-snug" style={{ color: '#687085' }}>{role}</div>
-                      {a.subjects.filter((sb) => match(sb.id)).map((sb) => (
-                        <div key={sb.id} className="mt-[0.8mm] text-[8.5pt] font-semibold leading-snug" style={{ color }}>
-                          {sb.name}: {sb.score} / {sb.max} · {sb.max ? Math.round((sb.score / sb.max) * 100) : 0}%
-                        </div>
-                      ))}
                     </>
                   ) : (
                     <div className="mt-[1.5mm] text-[10pt]" style={{ color: '#687085' }}>{role}</div>
