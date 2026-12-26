@@ -2,7 +2,7 @@
 
 // Мадақтама (A4 альбомдық): айдың үздік 3 оқушысы және ең көп өскен оқушы
 import { useEffect, useState } from 'react'
-import type { Award } from '@/lib/bilimAwards'
+import type { Award, SubjectScore } from '@/lib/bilimAwards'
 import { MONTHS_GEN } from '@/components/bilim/ReportSheet'
 import { safeName } from '@/lib/pdfExport'
 
@@ -41,6 +41,7 @@ const INK = '#0E1424'
 const BLUE = '#2B6BF3'
 const RED = '#E5383B'
 const GOLD = ['#C99A2E', '#8A96A8', '#B0703C'] // 1, 2, 3-орын
+const GREEN = '#17935B'
 
 // НЗМ топтарында директордың орнына пән мұғалімдерінің қолы
 type Signer = [string, string, (id: string) => boolean]
@@ -84,6 +85,71 @@ function CertStyles() {
   )
 }
 
+const LEVELS = [
+  { min: 90, label: 'Жақсы деңгей', color: '#3E9B4F' },
+  { min: 70, label: 'Жеткілікті деңгей', color: '#2F62E0' },
+  { min: 50, label: 'Орташа деңгей', color: '#C79A2B' },
+  { min: 0, label: 'Назар аудару қажет', color: '#B5472A' },
+]
+const levelOf = (pct: number) => LEVELS.find((l) => pct >= l.min) ?? LEVELS[3]
+
+// Мадақтаманың 2-беті: бөлімдер (пәндер) бойынша балл, пайыз, деңгей
+function Analysis({ a, data }: { a: Award; data: AwardsData }) {
+  const items = a.subjects.map((s: SubjectScore) => ({ ...s, pct: s.max ? Math.round((s.score / s.max) * 100) : 0 }))
+  return (
+    <section className="cert mx-auto bg-white shadow-xl" style={{ color: INK }}>
+      <div className="absolute inset-[9mm] rounded-[4mm] border-[0.6mm]" style={{ borderColor: '#D9DEE8' }} />
+      <div className="absolute inset-y-[16mm] left-[22mm] right-[22mm] flex flex-col">
+        <div className="flex items-center justify-between">
+          <img src="/beles-logo.png" alt="Beles education" style={{ height: '13mm' }} />
+          <div className="text-center">
+            <div className="text-[18pt] font-extrabold leading-tight">Бөлімдер бойынша нәтижелер</div>
+            <div className="text-[10pt]" style={{ color: '#687085' }}>{a.name} · {data.exam.title}</div>
+          </div>
+          <img src="/nis-logo.png" alt="Назарбаев Зияткерлік мектептері" style={{ height: '16mm' }} />
+        </div>
+        <div className="mt-[4mm] flex flex-wrap items-center justify-between gap-x-[5mm] text-[8.5pt]" style={{ color: '#687085' }}>
+          <div className="flex gap-[4mm]">
+            {LEVELS.map((l) => (
+              <span key={l.label} className="flex items-center gap-[1.2mm]">
+                <i className="inline-block h-[2.6mm] w-[2.6mm] rounded-[0.6mm]" style={{ background: l.color }} />
+                {l.label} – {l.min === 90 ? '90-100' : l.min === 70 ? '70-89' : l.min === 50 ? '50-69' : '0-49'}%
+              </span>
+            ))}
+          </div>
+          <span>балл · пайыз · деңгей</span>
+        </div>
+        <div className="mt-[3mm] rounded-[2mm] px-[4mm] py-[2.2mm] text-[9pt]" style={{ background: '#F2F5FA' }}>
+          <b>Маңызды:</b> көрсетілген деңгейлер ұсынымдық және диагностикалық сипатқа ие.
+        </div>
+        <div className="mt-[5mm] grid flex-1 grid-cols-2 content-start gap-x-[5mm] gap-y-[4mm]">
+          {items.map((it) => {
+            const lv = levelOf(it.pct)
+            return (
+              <div key={it.id} className="rounded-[3mm] border px-[4.5mm] py-[3.2mm]" style={{ borderColor: '#E3E7EF' }}>
+                <div className="flex items-start justify-between">
+                  <div>
+                    <div className="text-[12pt] font-bold">{it.name}</div>
+                    <span className="mt-[1.5mm] inline-block rounded-[1mm] px-[2mm] py-[0.5mm] text-[8pt] font-bold text-white" style={{ background: lv.color }}>{lv.label}</span>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-[21pt] font-extrabold leading-none" style={{ color: lv.color }}>{it.pct}%</div>
+                    <div className="mt-[0.8mm] text-[9pt]" style={{ color: '#687085' }}>{it.score} / {it.max}</div>
+                  </div>
+                </div>
+                <div className="mt-[2.5mm] h-[1.8mm] w-full rounded-full" style={{ background: '#EEF1F6' }}>
+                  <div className="h-full rounded-full" style={{ width: `${Math.min(it.pct, 100)}%`, background: lv.color }} />
+                </div>
+              </div>
+            )
+          })}
+        </div>
+        <div className="text-center text-[8pt]" style={{ color: '#9AA3B5' }}>Beles education · {data.groupName}</div>
+      </div>
+    </section>
+  )
+}
+
 function SheetWithButton({ a, data }: { a: Award; data: AwardsData }) {
   const [busy, setBusy] = useState(false)
   return (
@@ -92,9 +158,9 @@ function SheetWithButton({ a, data }: { a: Award; data: AwardsData }) {
         <button
           disabled={busy}
           onClick={async (e) => {
-            const el = (e.currentTarget.closest('.cert-item') as HTMLElement).querySelector('.cert') as HTMLElement
+            const els = Array.from((e.currentTarget.closest('.cert-item') as HTMLElement).querySelectorAll<HTMLElement>('.cert'))
             setBusy(true)
-            try { await downloadCerts([el], `Мадақтама — ${a.name} — ${data.exam.title}`) } finally { setBusy(false) }
+            try { await downloadCerts(els, `Мадақтама — ${a.name} — ${data.exam.title}`) } finally { setBusy(false) }
           }}
           className="rounded-lg border border-blue-600 bg-white px-3 py-1.5 text-sm font-semibold text-blue-600 disabled:opacity-50"
         >
@@ -102,17 +168,20 @@ function SheetWithButton({ a, data }: { a: Award; data: AwardsData }) {
         </button>
       </div>
       <Sheet a={a} data={data} />
+      {a.subjects.length > 0 && <div className="mt-8"><Analysis a={a} data={data} /></div>}
     </div>
   )
 }
 
 function Sheet({ a, data }: { a: Award; data: AwardsData }) {
-  const color = a.kind === 'place' ? GOLD[Math.min(a.place, 3) - 1] : BLUE
-  const title = a.kind === 'place' ? `${a.place}-орын` : 'Ең үлкен өсу'
+  const color = a.kind === 'place' ? GOLD[Math.min(a.place, 3) - 1] : a.kind === 'score' ? GREEN : BLUE
+  const title = a.kind === 'place' ? `${a.place}-орын` : a.kind === 'score' ? '1000+ балл' : 'Ең үлкен өсу'
   const reason =
     a.kind === 'place'
       ? `«${data.exam.title}» Білім тексеру сынағында топ ішінде ${a.place}-орын алып, ${a.total} / ${a.max} балл жинағаны үшін`
-      : `«${data.exam.title}» Білім тексеру сынағында ${a.prevTitle} айымен салыстырғанда нәтижесін ${a.delta} балға арттырғаны үшін`
+      : a.kind === 'score'
+        ? `«${data.exam.title}» Білім тексеру сынағында ${a.total} / ${a.max} балл жинап, 1000 баллдан асқаны үшін`
+        : `«${data.exam.title}» Білім тексеру сынағында ${a.prevTitle} айымен салыстырғанда нәтижесін ${a.delta} балға арттырғаны үшін`
   return (
     <section className="cert mx-auto bg-white shadow-xl" style={{ color: INK }}>
       {/* Жиек */}
@@ -177,7 +246,7 @@ function Sheet({ a, data }: { a: Award; data: AwardsData }) {
           )}
           <div className="grid h-[30mm] w-[30mm] place-items-center rounded-full border-[0.8mm] text-center" style={{ borderColor: color, color }}>
             <div>
-              <div className="text-[20pt] font-extrabold leading-none">{a.kind === 'place' ? a.place : `+${a.delta}`}</div>
+              <div className="text-[20pt] font-extrabold leading-none">{a.kind === 'place' ? a.place : a.kind === 'score' ? '1000+' : `+${a.delta}`}</div>
               <div className="mt-[1mm] text-[7.5pt] font-bold uppercase tracking-wider">{a.kind === 'place' ? 'орын' : 'балл'}</div>
             </div>
           </div>
