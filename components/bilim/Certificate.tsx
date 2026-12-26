@@ -43,19 +43,20 @@ const RED = '#E5383B'
 const GOLD = ['#C99A2E', '#8A96A8', '#B0703C'] // 1, 2, 3-орын
 
 // НЗМ топтарында директордың орнына пән мұғалімдерінің қолы
-const NZM_TEACHERS: [string, string][] = [
-  ['Жолтай Қ.', 'математика / сандық сипаттама пәнінің мұғалімі'],
-  ['Диана Қ.', 'жаратылыстану пәнінің мұғалімі'],
-  ['Ақниет Р.', 'қазақ тілі пәнінің мұғалімі'],
-  ['Айгүл Т.', 'орыс тілі пәнінің мұғалімі'],
-  ['Ернар Б.', 'ағылшын тілі пәнінің мұғалімі'],
+type Signer = [string, string, (id: string) => boolean]
+const NZM_TEACHERS: Signer[] = [
+  ['Жолтай Қ.', 'математика / сандық сипаттама пәнінің мұғалімі', (id) => /^(math|quant)/.test(id)],
+  ['Диана Қ.', 'жаратылыстану пәнінің мұғалімі', (id) => /^science/.test(id)],
+  ['Ақниет Р.', 'қазақ тілі пәнінің мұғалімі', (id) => /^kazakh/.test(id)],
+  ['Айгүл Т.', 'орыс тілі пәнінің мұғалімі', (id) => /^russian/.test(id)],
+  ['Ернар Б.', 'ағылшын тілі пәнінің мұғалімі', (id) => /^english/.test(id)],
 ]
 // БИЛ топтарында — математика/логика және қазақ тілі мұғалімдері
-const BIL_TEACHERS: [string, string][] = [
-  ['Жолтай Қ.', 'математика / логика пәнінің мұғалімі'],
-  ['Ақниет Р.', 'қазақ тілі пәнінің мұғалімі'],
+const BIL_TEACHERS: Signer[] = [
+  ['Жолтай Қ.', 'математика / логика пәнінің мұғалімі', (id) => !/^(kazakh|reading|literacy)/.test(id)],
+  ['Ақниет Р.', 'қазақ тілі пәнінің мұғалімі', (id) => /^(kazakh|reading|literacy)/.test(id)],
 ]
-const signersFor = (groupName: string): [string, string][] | null =>
+const signersFor = (groupName: string): Signer[] | null =>
   /(нзм|ниш|nis)/i.test(groupName) ? NZM_TEACHERS : /(^|[^а-яёәіңғүұқөһa-z])(бил|bil)([^а-яёәіңғүұқөһa-z]|$)/i.test(groupName) ? BIL_TEACHERS : null
 
 function today() {
@@ -124,6 +125,8 @@ function Sheet({ a, data }: { a: Award; data: AwardsData }) {
         ))}
       </div>
 
+      {/* Беles белгісі — ортада әлсіз су таңбасы */}
+      <img src="/beles-mark.png" alt="" className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" style={{ width: '95mm', opacity: 0.06 }} />
       <div className="absolute inset-y-[20mm] left-[40mm] right-[24mm] flex flex-col">
         <div className="flex items-start justify-between">
           <img src="/beles-logo.png" alt="Beles education" style={{ height: '15mm' }} />
@@ -133,24 +136,32 @@ function Sheet({ a, data }: { a: Award; data: AwardsData }) {
           </div>
         </div>
 
-        <div className="mt-[10mm] text-[11pt] font-bold uppercase tracking-[.32em]" style={{ color }}>{title}</div>
-        <h1 className="mt-[2mm] text-[44pt] font-extrabold leading-none tracking-tight">МАДАҚТАМА</h1>
-        <p className="mt-[8mm] text-[13pt]" style={{ color: '#687085' }}>марапатталады</p>
-        <div className="mt-[2mm] text-[34pt] font-bold leading-tight">{a.name}</div>
-        <div className="mt-[3mm] h-[0.7mm] w-[90mm]" style={{ background: color }} />
-        <p className="mt-[6mm] max-w-[200mm] text-[13.5pt] leading-relaxed">{reason}.</p>
-        <div className="min-h-[4mm] flex-1" />
+        {/* Қағаздың дәл ортасына туралау: контейнер сол жақтан 40 мм-де басталады */}
+        <div className="relative z-[1] flex flex-col items-center text-center" style={{ marginLeft: '-40mm', width: '297mm' }}>
+          <div className="mt-[7mm] text-[11pt] font-bold uppercase tracking-[.32em]" style={{ color }}>{title}</div>
+          <h1 className="mt-[2mm] text-[44pt] font-extrabold leading-none tracking-tight">МАДАҚТАМА</h1>
+          <p className="mt-[5mm] text-[13pt]" style={{ color: '#687085' }}>марапатталады</p>
+          <div className="mt-[1.5mm] text-[34pt] font-bold leading-tight">{a.name}</div>
+          <div className="mt-[2.5mm] h-[0.7mm] w-[90mm]" style={{ background: color }} />
+          <p className="mt-[4mm] max-w-[190mm] text-[12.5pt] leading-snug">{reason}.</p>
+        </div>
+        <div className="min-h-[3mm] flex-1" />
 
         <div className="flex items-end justify-between gap-[6mm]">
           {signersFor(data.groupName) ? (
-            <div className="grid grid-cols-3 gap-x-[7mm] gap-y-[5mm]">
-              {signersFor(data.groupName)!.map(([name, role]) => (
+            <div className="grid grid-cols-3 gap-x-[7mm] gap-y-[3mm]">
+              {signersFor(data.groupName)!.map(([name, role, match]) => (
                 <div key={name + role} className="w-[58mm]">
                   <div className="h-[7mm] border-b" style={{ borderColor: INK }} />
                   {name ? (
                     <>
                       <div className="mt-[1.2mm] text-[10pt] font-semibold" style={{ color: INK }}>{name}</div>
                       <div className="text-[7.5pt] leading-snug" style={{ color: '#687085' }}>{role}</div>
+                      {a.subjects.filter((sb) => match(sb.id)).map((sb) => (
+                        <div key={sb.id} className="mt-[0.8mm] text-[8.5pt] font-semibold leading-snug" style={{ color }}>
+                          {sb.name}: {sb.score} / {sb.max} · {sb.max ? Math.round((sb.score / sb.max) * 100) : 0}%
+                        </div>
+                      ))}
                     </>
                   ) : (
                     <div className="mt-[1.5mm] text-[10pt]" style={{ color: '#687085' }}>{role}</div>
