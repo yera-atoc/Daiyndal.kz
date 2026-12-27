@@ -24,9 +24,19 @@ export async function GET(req: Request) {
     }
     try {
       // Алдымен GitHub-тан (репо ашық), болмаса сайттың өзінен
-      let res = await fetch('https://raw.githubusercontent.com/yera-atoc/Daiyndal.kz/main/public' + file, { cache: 'no-store' })
-      if (!res.ok) res = await fetch(origin + file, { cache: 'no-store' })
-      if (!res.ok) throw new Error('file ' + res.status)
+      const tries = ['https://raw.githubusercontent.com/yera-atoc/Daiyndal.kz/main/public' + file, 'https://cdn.jsdelivr.net/gh/yera-atoc/Daiyndal.kz@main/public' + file, origin + file]
+      let res: Response | null = null
+      const log: string[] = []
+      for (const u of tries) {
+        try {
+          const r = await fetch(u, { cache: 'no-store' })
+          log.push(`${new URL(u).host}:${r.status}`)
+          if (r.ok) { res = r; break }
+        } catch (e) {
+          log.push(`${new URL(u).host}:${(e as Error).message}`)
+        }
+      }
+      if (!res) throw new Error('file ' + log.join(' '))
       const buf = new Uint8Array(await res.arrayBuffer())
       const key = await crypto.subtle.importKey('raw', hex(imp), 'AES-GCM', false, ['decrypt'])
       const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12))
@@ -43,5 +53,5 @@ export async function GET(req: Request) {
       done[row.id] = 'error: ' + (e as Error).message
     }
   }
-  return NextResponse.json({ done })
+  return NextResponse.json({ v: 3, done }, { headers: { 'Cache-Control': 'no-store' } })
 }
