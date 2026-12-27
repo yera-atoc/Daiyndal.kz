@@ -794,6 +794,13 @@ function DiStudyCard() {
   )
 }
 
+// Физика тобы (phys1–6 т.б.): Asan.physics сайтына сілтеме
+function isPhysicsGroup(g: { id: string; name?: string; subjects?: any[] } | null | undefined): boolean {
+  if (!g) return false
+  if (/^phys/i.test(g.id) || /физика|physics/i.test(g.name ?? '')) return true
+  return (g.subjects ?? []).some((s: any) => /физика|physics/i.test(typeof s === 'string' ? s : (s?.name ?? s?.id ?? '')))
+}
+
 // НЗМ дайындық · Математика / Сандық сипаттама: Zholtay.Math платформасына сілтеме
 const ZHOLTAY_URL = 'https://zholtaymath.vercel.app'
 const hasMathQuant = (subjects?: string[]) => !!subjects?.some((x) => /математика|сандық|math|quant/i.test(x))
@@ -846,13 +853,14 @@ function NisEnglishCard() {
 }
 
 /** Серіктес платформалар: бір қатарда шағын плиткалар (үлкен карточкалар бірінің астына бірі тізілмейді) */
-function PlatformLinks({ science, math, english, atoc, locked }: { science?: boolean; math?: boolean; english?: boolean; atoc?: AtocCourse | null; locked?: boolean }) {
+function PlatformLinks({ science, math, english, atoc, physics, locked }: { science?: boolean; math?: boolean; english?: boolean; atoc?: AtocCourse | null; physics?: boolean; locked?: boolean }) {
   const [note, setNote] = useState(false)
   const items = [
     atoc && { href: ATOC_GO, icon: 'A→C', name: `AtoC · ${ATOC_COURSE_NAMES[atoc]}`, sub: 'Ағылшын тілі · 64 сабақ, ай сайын сынақ', bg: 'linear-gradient(135deg,#05070f,#1f4fe0)' },
     english && { href: NIS_ENGLISH_URL, icon: '📖', name: 'Ағылшын тілі', sub: 'Daiyndal.English · 42 сабақ, 6 сынақ', bg: 'linear-gradient(135deg,#5a0f1c,#9b1c31)' },
     math && { href: ZHOLTAY_URL, icon: '📐', name: 'Математика', sub: 'Zholtay.Math · сандық сипаттама', bg: 'linear-gradient(135deg,#4a3fd2,#2a52d8)' },
     science && { href: DISTUDY_URL, icon: '🧬', name: 'Жаратылыстану', sub: 'DiStudy · биология', bg: 'linear-gradient(135deg,#0B2F36,#1B998B)' },
+    physics && { href: '/api/asan', icon: '⚛', name: 'Физика', sub: 'Asan.physics · Асан ағаймен физика', bg: 'linear-gradient(135deg,#0B1736,#1C2F60)' },
   ].filter(Boolean) as { href: string; icon: string; name: string; sub: string; bg: string }[]
   if (!items.length) return null
   return (
@@ -1023,7 +1031,7 @@ function Tests({
         </div>
       )}
       {!weekly && eventsFor(me.group.id, me.group.name).map((ev) => <EventCountdown key={ev.id} ev={ev} />)}
-      {!weekly && <PlatformLinks science={hasBioScience(me.group.subjects)} math={hasMathQuant(me.group.subjects)} english={isNishGroup(me.group.id, me.group.name) && !atocCourse(me.group.id, me.group.name)} atoc={atocCourse(me.group.id, me.group.name)} locked={platformLocked(me.group.id)} />}
+      {!weekly && <PlatformLinks physics={isPhysicsGroup(me.group)} science={hasBioScience(me.group.subjects)} math={hasMathQuant(me.group.subjects)} english={isNishGroup(me.group.id, me.group.name) && !atocCourse(me.group.id, me.group.name)} atoc={atocCourse(me.group.id, me.group.name)} locked={platformLocked(me.group.id)} />}
       {waitingList.map((w) => (
         <div key={w.id} className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
           <div className="font-semibold">{w.title}</div>

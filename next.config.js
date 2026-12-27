@@ -16,6 +16,10 @@ const nextConfig = {
   async redirects() {
     return [{ source: '/atoc/:path*', destination: 'https://atoc-preielts.vercel.app/:path*', permanent: false }, { source: '/atoc', destination: 'https://atoc-preielts.vercel.app/', permanent: false }]
   },
+  // Asan.physics (статикалық сайт public/asan-physics ішінде)
+  async rewrites() {
+    return [{ source: '/asan-physics', destination: '/asan-physics/index.html' }]
+  },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }]
   },
