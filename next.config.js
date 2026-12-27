@@ -11,7 +11,7 @@ const securityHeaders = [
 
 const nextConfig = {
   poweredByHeader: false,
-  experimental: { outputFileTracingIncludes: { '/api/admin/f67-pdf': ['./private/f67.pdf'], '/api/bilim-test/import-blob': ['./private/imp/*.bin'] } },
+  experimental: { outputFileTracingIncludes: { '/api/admin/f67-pdf': ['./private/f67.pdf'] } },
   // AtoC сайты бөлек жобада (yera-atoc/atoc-preielts): ескі /atoc сілтемелері сонда апарады
   async redirects() {
     return [{ source: '/atoc/:path*', destination: 'https://atoc-preielts.vercel.app/:path*', permanent: false }, { source: '/atoc', destination: 'https://atoc-preielts.vercel.app/', permanent: false }]
