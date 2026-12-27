@@ -23,7 +23,9 @@ export async function GET(req: Request) {
       continue
     }
     try {
-      const res = await fetch(origin + file, { cache: 'no-store' })
+      // Алдымен GitHub-тан (репо ашық), болмаса сайттың өзінен
+      let res = await fetch('https://raw.githubusercontent.com/yera-atoc/Daiyndal.kz/main/public' + file, { cache: 'no-store' })
+      if (!res.ok) res = await fetch(origin + file, { cache: 'no-store' })
       if (!res.ok) throw new Error('file ' + res.status)
       const buf = new Uint8Array(await res.arrayBuffer())
       const key = await crypto.subtle.importKey('raw', hex(imp), 'AES-GCM', false, ['decrypt'])
