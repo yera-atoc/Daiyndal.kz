@@ -8,6 +8,8 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
+export const revalidate = 0
+export const fetchCache = 'force-no-store'
 
 const hex = (s: string) => Uint8Array.from(s.match(/../g)!.map((b) => parseInt(b, 16)))
 
@@ -42,5 +44,5 @@ export async function GET() {
       done[row.id] = 'error: ' + (e as Error).message
     }
   }
-  return NextResponse.json({ v: 4, done }, { headers: { 'Cache-Control': 'no-store' } })
+  return NextResponse.json({ v: 5, done }, { headers: { 'Cache-Control': 'no-store' } })
 }
