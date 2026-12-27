@@ -204,6 +204,9 @@
         ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 1
         for (var x = 0; x <= 90; x += 10) { ctx.beginPath(); ctx.moveTo(pad + x * sc, Hh - pad); ctx.lineTo(pad + x * sc, pad - 10); ctx.stroke(); ctx.fillStyle = 'rgba(201,211,238,.6)'; ctx.font = '12px sans-serif'; ctx.fillText(x + '', pad + x * sc - 6, Hh - pad + 16) }
         ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.moveTo(pad, Hh - pad); ctx.lineTo(W - 10, Hh - pad); ctx.stroke()
+        ctx.setLineDash([5, 6]); ctx.strokeStyle = 'rgba(61,217,235,.35)'; ctx.lineWidth = 1.5; ctx.beginPath()
+        for (var s0 = 0; s0 <= T + 1e-9; s0 += T / 80) { var X0 = v * Math.cos(r) * s0, Y0 = v * Math.sin(r) * s0 - (g * s0 * s0) / 2; s0 === 0 ? ctx.moveTo(pad + X0 * sc, Hh - pad - Y0 * sc) : ctx.lineTo(pad + X0 * sc, Hh - pad - Y0 * sc) }
+        ctx.stroke(); ctx.setLineDash([])
         ctx.strokeStyle = '#3DD9EB'; ctx.lineWidth = 2.5; ctx.beginPath()
         for (var s = 0; s <= tt + 1e-9; s += T / 120) { var X = v * Math.cos(r) * s, Y = v * Math.sin(r) * s - (g * s * s) / 2; var px = pad + X * sc, py = Hh - pad - Y * sc; s === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py) }
         ctx.stroke()
