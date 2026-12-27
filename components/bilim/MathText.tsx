@@ -58,6 +58,8 @@ function split(s: string): [number, string, string, number] | null {
 
 let k = 0
 export function renderMath(s: string, d = 0): ReactNode[] {
+  // Жауап нұсқасы сурет болса (PDF-тен кесілген бөлшек, формула) — суретпен көрсетеміз
+  if (d === 0 && s.startsWith('data:image/')) return [<img key={`i${k++}`} src={s} alt="" className="inline-block h-auto max-w-full align-middle" />]
   const sp = split(s)
   if (!sp) return s ? [s] : []
   const [a, left, right, b] = sp
