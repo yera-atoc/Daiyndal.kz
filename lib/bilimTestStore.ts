@@ -294,7 +294,10 @@ export async function deleteSubmission(id: string): Promise<void> {
     mem().subs = mem().subs.filter((s) => s.id !== id)
     return
   }
-  check(await (await db()).from('bt_submissions').delete().eq('id', id))
+  const sb = await db()
+  const row = check(await sb.from('bt_submissions').delete().eq('id', id).select('exam_id,student_name,subject').maybeSingle()) as any
+  // Таймер де тазаланады: әйтпесе қайта ашылған пән оқушыға «0 мин 00 с» болып шығады
+  if (row) await sb.from('bt_timers').delete().eq('exam_id', row.exam_id).eq('student_name', row.student_name).eq('subject', row.subject)
 }
 
 // ── Оқушылар ─────────────────────────────────────────────
