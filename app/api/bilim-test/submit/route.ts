@@ -1,6 +1,6 @@
 import { logServerError } from '@/lib/serverLog'
 import { NextRequest, NextResponse } from 'next/server'
-import { liveSubjects, normAnswer, subjectFor } from '@/lib/bilimTest'
+import { forStudent, liveSubjects, normAnswer, subjectFor } from '@/lib/bilimTest'
 import { addSubmission, getExam, replaceSubmission, timerPeek } from '@/lib/bilimTestStore'
 import { currentStudent } from '@/lib/bilimTestAuth'
 import { timeExpired } from '@/lib/bilimTimer'
@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Сынақ табылмады' }, { status: 404 })
     }
     // Кешкі тест 23:00-де жабылады; таймері жүріп тұрғандар үшін 25 минут қосымша
-    if (!exam.practice && !liveSubjects(exam, Date.now(), 25 * 60_000).includes(cfg.id)) {
+    if (!exam.practice && !liveSubjects(forStudent(exam, me.full_name), Date.now(), 25 * 60_000).includes(cfg.id)) {
       return NextResponse.json({ error: 'Бұл пән бойынша жауап қабылдау жабық' }, { status: 403 })
     }
     // Уақыт шегі: серверде де тексеріледі (бет жабылса не таймер бұзылса да, уақыт біткен соң жауап қабылданбайды)

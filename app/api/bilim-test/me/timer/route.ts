@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { currentStudent } from '@/lib/bilimTestAuth'
 import { getExam, timerPeek, timerSaveDraft, timerStart } from '@/lib/bilimTestStore'
-import { liveSubjects, normAnswer, subjectFor } from '@/lib/bilimTest'
+import { forStudent, liveSubjects, normAnswer, subjectFor } from '@/lib/bilimTest'
 import { examVariant, timesToCanonical, toCanonical } from '@/lib/bilimShuffle'
 import { timeExpired } from '@/lib/bilimTimer'
 
@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
   const exam = await getExam(req.nextUrl.searchParams.get('exam') ?? '', false)
   const subject = req.nextUrl.searchParams.get('subject') ?? ''
   const cfg = exam?.subjects.find((s) => s.id === subject)
-  if (!exam || !cfg || exam.group_id !== me.group_id || !subjectFor(cfg, me.full_name) || exam.practice || !liveSubjects(exam, Date.now(), 25 * 60_000).includes(subject) || !cfg.minutes) {
+  if (!exam || !cfg || exam.group_id !== me.group_id || !subjectFor(cfg, me.full_name) || exam.practice || !liveSubjects(forStudent(exam, me.full_name), Date.now(), 25 * 60_000).includes(subject) || !cfg.minutes) {
     return NextResponse.json({ timer: null }, { headers: { 'Cache-Control': 'no-store' } })
   }
   // peek=1: тек қарау (таймерді қоспайды) — «Бастау» алдындағы ескерту үшін

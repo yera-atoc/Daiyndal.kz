@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { currentStudent } from '@/lib/bilimTestAuth'
 import { getExamSubject } from '@/lib/bilimTestStore'
-import { liveSubjects, subjectFor } from '@/lib/bilimTest'
+import { forStudent, liveSubjects, subjectFor } from '@/lib/bilimTest'
 import { examVariant, toPersonal } from '@/lib/bilimShuffle'
 
 export const dynamic = 'force-dynamic'
@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
     const n = Number(p.get('n'))
     const exam = await getExamSubject(p.get('exam') ?? '', subject)
     const cfg = exam?.subjects.find((s) => s.id === subject)
-    if (!exam || !cfg?.instant || exam.group_id !== me.group_id || !subjectFor(cfg, me.full_name) || exam.practice || !Number.isInteger(n) || n < 0 || n >= cfg.questions || !liveSubjects(exam, Date.now(), 25 * 60_000).includes(subject)) {
+    if (!exam || !cfg?.instant || exam.group_id !== me.group_id || !subjectFor(cfg, me.full_name) || exam.practice || !Number.isInteger(n) || n < 0 || n >= cfg.questions || !liveSubjects(forStudent(exam, me.full_name), Date.now(), 25 * 60_000).includes(subject)) {
       return NextResponse.json({ error: 'Табылмады' }, { status: 404 })
     }
     const key = exam.answer_key?.[subject] ?? []

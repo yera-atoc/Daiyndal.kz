@@ -90,6 +90,14 @@ export function liveSubjects(e: Pick<Exam, 'open_subjects' | 'opens_at'> & { id?
   if (close !== null && now > close + graceMs) return []
   return e.open_subjects
 }
+// Жеке қосымша уақыт: subjects[0].extraUntil = { "<оқушының аты>": ISO } — сынақ тек сол оқушыға кешірек жабылады (аты тек базада)
+export function forStudent<T extends { subjects?: unknown; closes_at?: string | null }>(e: T, name: string): T {
+  const first: any = Array.isArray(e.subjects) ? e.subjects[0] : null
+  const until = first?.extraUntil && typeof first.extraUntil === 'object' ? first.extraUntil[name] : null
+  const t = typeof until === 'string' ? Date.parse(until) : NaN
+  if (Number.isNaN(t) || !e.closes_at || t <= Date.parse(e.closes_at)) return e
+  return { ...e, closes_at: until }
+}
 // Жабылу уақыты: кешкі «Evening English Vocabulary» тесті (…_evening-vocab-YYYY-MM-DD) сол күні 23:00-де (Алматы) жабылады
 export function closesAt(id: string | undefined): number | null {
   const m = id ? /_evening-vocab-(\d{4}-\d{2}-\d{2})$/.exec(id) : null

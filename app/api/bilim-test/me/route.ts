@@ -5,7 +5,7 @@ import { currentStudent } from '@/lib/bilimTestAuth'
 import { listExams, listGroups, listStudents, listSubmissionsMany, saveExam, finalizeExpiredDrafts } from '@/lib/bilimTestStore'
 import { eveningVocabEnabled, eveningVocabExam, eveningVocabId, isEveningVocabId } from '@/lib/eveningVocab'
 import { almatyDay, dailyVocabKind, dailyVocabExam, dailyVocabId, isDailyVocabId, dailyVocabDay, dailyVariants, onlyTodayDaily } from '@/lib/vocabDaily'
-import { DEFAULT_SUBJECTS, examFor, liveSubjects, opensLater, examTitle, gradeSubject, ranking, rowTotal, shortName } from '@/lib/bilimTest'
+import { DEFAULT_SUBJECTS, examFor, forStudent, liveSubjects, opensLater, examTitle, gradeSubject, ranking, rowTotal, shortName } from '@/lib/bilimTest'
 import { resultSummary } from '@/lib/bilimTestResults'
 import { isLevelVocabId } from '@/lib/vocabLevel'
 import { seasonView } from '@/lib/bilimSeasonServer'
@@ -62,7 +62,7 @@ export async function GET() {
     // Уақыты біткен, бірақ «Тапсыру» басылмаған пәндер — сақталған жауаптардан тапсырылады
     const timed = [...exams, ...tests].filter((e) => e.subjects.some((x) => x.minutes))
     if (timed.length) await finalizeExpiredDrafts({ student_name: me.full_name, exam_ids: timed.map((e) => e.id) }, (eid, sid) => timed.find((e) => e.id === eid)?.subjects.find((x) => x.id === sid)?.minutes).catch(() => 0)
-    const listed = [...exams, ...tests].filter((e) => !opensLater(e) && (liveSubjects(e).length > 0 || e.published || (!!e.reveal_at && Date.now() < Date.parse(e.reveal_at))))
+    const listed = [...exams, ...tests].filter((e) => !opensLater(e) && (liveSubjects(forStudent(e, me.full_name)).length > 0 || e.published || (!!e.reveal_at && Date.now() < Date.parse(e.reveal_at))))
     const [subsBy, mySubsBy, materials, season] = await Promise.all([
       listSubmissionsMany(listed.map((e) => e.id)),
       listSubmissionsMany(drills.map((e) => e.id), me.full_name),
@@ -81,7 +81,7 @@ export async function GET() {
         upcoming.push({ id: e.id, weekly: !!weeklyDate(e), title: e.title, opens_at: e.opens_at, subjects: e.subjects.map((s) => s.name) })
         continue
       }
-      const live = liveSubjects(e)
+      const live = liveSubjects(forStudent(e, me.full_name))
       const isOpen = live.length > 0
       // Тапсырылды, бірақ нәтиже кесте бойынша кейін шығады (мысалы, 19:00-де)
       if (!isOpen && !e.published && e.reveal_at && Date.now() < Date.parse(e.reveal_at) && (subsBy.get(e.id) ?? []).some((s) => s.student_name === me.full_name))
