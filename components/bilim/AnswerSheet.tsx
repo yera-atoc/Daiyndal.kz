@@ -64,7 +64,7 @@ export default function AnswerSheet({
   const active = useRef(0)
 
   // Сұрақтар сайтта болса — мәтінімен көрсетеміз (жеке нұсқада оқушының өз ретімен)
-  type Q = { text: string; image: string; passage: string; options: string[] }
+  type Q = { text: string; image: string; passage: string; options: string[]; ru?: string[] }
   const [qs, setQs] = useState<Q[] | null>(null)
   const [mode, setMode] = useState<'questions' | 'sheet'>('questions')
   useEffect(() => {

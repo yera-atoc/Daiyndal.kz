@@ -30,7 +30,7 @@ export type SubjectConfig = {
 // Бір сұрақтың мазмұны (міндетті емес): мәтіні, суреті, тақырыбы.
 // passage — сұрақтың алдындағы оқу мәтіні (бір мәтінге бірнеше сұрақ болса, тек біріншісінде),
 // options — жауап нұсқаларының мәтіні (онлайн дайындық сынағында көрсетіледі).
-export type Question = { text?: string; image?: string; topic?: string; skill?: string; passage?: string; options?: string[]; section?: string } // skill — NIS дағдысы (тест кезінде көрсетілмейді, талдауда тақырып орнына)
+export type Question = { text?: string; image?: string; topic?: string; skill?: string; passage?: string; options?: string[]; ru?: string[]; section?: string } // skill — NIS дағдысы (тест кезінде көрсетілмейді, талдауда тақырып орнына)
 /** Талдаудағы тақырып: topic, болмаса NIS дағдысы (skill) */
 // NIS есебіндегі ағылшын тілі дағдылары — бала мен ата-анаға түсінікті болу үшін қазақша
 const SKILL_KZ: Record<string, string> = {

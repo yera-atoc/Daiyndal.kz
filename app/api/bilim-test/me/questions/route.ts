@@ -27,6 +27,7 @@ export async function GET(req: NextRequest) {
       image: q?.image ?? '',
       passage: v ? '' : q?.passage ?? '',
       options: q?.options ?? [],
+      ...(Array.isArray(q?.ru) && q.ru.length ? { ru: q.ru } : {}), // Reading Translation: орысша аударма бөліктері
     }))
     return NextResponse.json({ questions: list }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (e: any) {

@@ -1,10 +1,15 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { trFull, trJudge, trParts } from '@/lib/readingTr'
+import { trFull, trJudge, trParts, type TrLang } from '@/lib/readingTr'
 
-// «Reading Translation» (AtoC): мәтінді оқып, әр сөйлемді сөз тіркестерінен қазақшаға аударады.
-type Q = { text: string; passage: string; options: string[] }
+// «Reading Translation» (AtoC): мәтінді оқып, әр сөйлемді сөз тіркестерінен қазақшаға не орысшаға аударады.
+type Q = { text: string; passage: string; options: string[]; ru?: string[] }
+const LANG_KEY = 'bt_tr_lang'
+const T = {
+  kz: { read: 'Мәтінді оқы', hide: 'Жасыру', show: 'Көрсету', n: (i: number, n: number) => `${i}-сөйлем, барлығы ${n}`, hint: 'Аудармасын төмендегі сөздерден құра. Артық сөздер де бар.', saved: 'Жауап сақталған', check: 'Тексеру', ok: 'Дұрыс!', bad: 'Қате. Дұрыс аудармасын оқып ал:', next: 'Келесі сөйлем', end: (a: number, n: number) => `Мәтін толық аударылды: ${a}/${n} дұрыс. Енді төмендегі «Тапсыру» батырмасын бас.`, sum: (d: number, n: number, a: number) => `Аударылды: ${d}/${n}. Дұрыс: ${a}` },
+  ru: { read: 'Прочитай текст', hide: 'Скрыть', show: 'Показать', n: (i: number, n: number) => `Предложение ${i} из ${n}`, hint: 'Собери перевод из слов ниже. Есть лишние слова.', saved: 'Ответ сохранён', check: 'Проверить', ok: 'Верно!', bad: 'Ошибка. Прочитай правильный перевод:', next: 'Следующее предложение', end: (a: number, n: number) => `Текст переведён: верно ${a} из ${n}. Теперь нажми «Тапсыру» внизу.`, sum: (d: number, n: number, a: number) => `Переведено: ${d}/${n}. Верно: ${a}` },
+}
 
 function shuffledIdx(n: number, seed: number) {
   let s = (seed + 1) * 9301 + 49297
@@ -23,13 +28,25 @@ export default function ReadingTranslate({ qs, answers, onAnswer, disabled, stor
   const [picked, setPicked] = useState<number[]>([])
   const [showText, setShowText] = useState(true)
   const card = useRef<HTMLDivElement>(null)
+  const [langSel, setLangSel] = useState<TrLang>('kz')
+  useEffect(() => {
+    try { if (localStorage.getItem(LANG_KEY) === 'ru') setLangSel('ru') } catch {}
+  }, [])
   const q = qs[cur]
-  const { right, extra } = useMemo(() => trParts(q?.options), [q])
+  const hasRu = qs.every((x) => !!x.ru?.length)
+  const lang: TrLang = hasRu ? langSel : 'kz'
+  const t = T[lang]
+  const opts = lang === 'ru' ? q?.ru : q?.options
+  const { right, extra } = useMemo(() => trParts(opts), [opts])
+  const pickLang = (l: TrLang) => {
+    setLangSel(l)
+    try { localStorage.setItem(LANG_KEY, l) } catch {}
+  }
   const tiles = useMemo(() => [...right, ...extra], [right, extra])
   const order = useMemo(() => shuffledIdx(tiles.length, cur * 7 + tiles.length), [tiles, cur])
   const val = answers[cur] ?? ''
   const locked = !!val || !!disabled
-  const sk = `${storeKey}:tr${cur}`
+  const sk = `${storeKey}:tr${cur}${lang === 'ru' ? 'r' : ''}`
   useEffect(() => {
     let p: number[] = []
     try {
@@ -56,10 +73,17 @@ export default function ReadingTranslate({ qs, answers, onAnswer, disabled, stor
 
   return (
     <div className="mt-4 space-y-3 pb-24">
+      {hasRu && (
+        <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-200/70 p-1" role="group" aria-label="Аударма тілі / Язык перевода">
+          {([['kz', 'Қазақша аудару'], ['ru', 'Перевод на русский']] as const).map(([l, name]) => (
+            <button key={l} onClick={() => pickLang(l)} aria-pressed={lang === l} className={`rounded-lg px-2 py-2.5 text-sm font-semibold ${lang === l ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600'}`}>{name}</button>
+          ))}
+        </div>
+      )}
       <section className="rounded-2xl border border-slate-200 bg-white p-4">
         <button onClick={() => setShowText((v) => !v)} className="flex w-full items-center justify-between text-left" aria-expanded={showText}>
-          <span className="font-bold">Мәтінді оқы</span>
-          <span className="text-sm font-semibold text-blue-600">{showText ? 'Жасыру' : 'Көрсету'}</span>
+          <span className="font-bold">{t.read}</span>
+          <span className="text-sm font-semibold text-blue-600">{showText ? t.hide : t.show}</span>
         </button>
         {showText && (
           <p className="mt-2 text-[16px] leading-relaxed text-slate-800" lang="en">
@@ -81,7 +105,7 @@ export default function ReadingTranslate({ qs, answers, onAnswer, disabled, stor
       </section>
 
       <section ref={card} className="scroll-mt-20 rounded-2xl border-2 border-blue-200 bg-white p-4">
-        <div className="text-sm font-semibold text-slate-500">{cur + 1}-сөйлем, барлығы {qs.length}</div>
+        <div className="text-sm font-semibold text-slate-500">{t.n(cur + 1, qs.length)}</div>
         <p className="mt-1 text-lg font-bold leading-snug" lang="en">{q.text}</p>
         <div className={`mt-3 min-h-[60px] rounded-xl border-2 border-dashed p-2 ${val === 'A' ? 'border-emerald-400 bg-emerald-50' : val === 'B' ? 'border-rose-300 bg-rose-50' : 'border-slate-300 bg-slate-50'}`}>
           <div className="flex flex-wrap gap-1.5">
@@ -90,7 +114,7 @@ export default function ReadingTranslate({ qs, answers, onAnswer, disabled, stor
                 {tiles[k]}
               </button>
             ))}
-            {!picked.length && <span className="px-1 py-2 text-sm text-slate-500">{val ? 'Жауап сақталған' : 'Аудармасын төмендегі сөздерден құра. Артық сөздер де бар.'}</span>}
+            {!picked.length && <span className="px-1 py-2 text-sm text-slate-500">{val ? t.saved : t.hint}</span>}
           </div>
         </div>
         {!val && (
@@ -108,26 +132,26 @@ export default function ReadingTranslate({ qs, answers, onAnswer, disabled, stor
             </div>
             <button
               disabled={locked || picked.length < 2}
-              onClick={() => onAnswer(cur, trJudge(picked.map((k) => tiles[k]), right) ? 'A' : 'B')}
+              onClick={() => onAnswer(cur, trJudge(picked.map((k) => tiles[k]), right, lang) ? 'A' : 'B')}
               className="mt-4 w-full rounded-xl bg-emerald-600 py-3 font-semibold text-white disabled:bg-slate-200 disabled:text-slate-500"
             >
-              Тексеру
+              {t.check}
             </button>
           </>
         )}
         {val && (
           <div className="mt-3">
-            <p className={`font-bold ${val === 'A' ? 'text-emerald-700' : 'text-rose-700'}`}>{val === 'A' ? 'Дұрыс!' : 'Қате. Дұрыс аудармасын оқып ал:'}</p>
-            <p className="mt-1 text-[16px] leading-snug text-slate-800">{trFull(q)}</p>
+            <p className={`font-bold ${val === 'A' ? 'text-emerald-700' : 'text-rose-700'}`}>{val === 'A' ? t.ok : t.bad}</p>
+            <p className="mt-1 text-[16px] leading-snug text-slate-800">{trFull({ text: q.text, options: opts })}</p>
             {next >= 0 ? (
-              <button onClick={() => go(next)} disabled={disabled} className="mt-4 w-full rounded-xl bg-blue-600 py-3 font-semibold text-white">Келесі сөйлем</button>
+              <button onClick={() => go(next)} disabled={disabled} className="mt-4 w-full rounded-xl bg-blue-600 py-3 font-semibold text-white">{t.next}</button>
             ) : (
-              <p className="mt-4 rounded-xl bg-blue-50 p-3 text-sm font-semibold text-blue-900">Мәтін толық аударылды: {okN}/{qs.length} дұрыс. Енді төмендегі «Тапсыру» батырмасын бас.</p>
+              <p className="mt-4 rounded-xl bg-blue-50 p-3 text-sm font-semibold text-blue-900">{t.end(okN, qs.length)}</p>
             )}
           </div>
         )}
       </section>
-      <p className="text-center text-sm text-slate-500">Аударылды: {doneN}/{qs.length}. Дұрыс: {okN}</p>
+      <p className="text-center text-sm text-slate-500">{t.sum(doneN, qs.length, okN)}</p>
     </div>
   )
 }

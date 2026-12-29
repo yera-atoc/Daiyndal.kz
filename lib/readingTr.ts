@@ -13,6 +13,7 @@ export function trParts(options: string[] | undefined): { right: string[]; extra
   return k < 0 ? { right: o, extra: [] } : { right: o.slice(0, k), extra: o.slice(k + 1) }
 }
 const END = /[.?!]["”»)]?$/
+export type TrLang = 'kz' | 'ru'
 /** Толық аударма: бөліктер + ағылшын сөйлемінің соңғы тынысы */
 export function trFull(q: { text?: string; options?: string[] }): string {
   const end = /([.?!])["”»)]?$/.exec((q.text ?? '').trim())?.[1] ?? '.'
@@ -26,17 +27,18 @@ function lcs(a: string[], b: string[]): number {
   return d[a.length][b.length]
 }
 /** Қазақ тілінде сөз реті еркіндеу: бөліктердің бәрі дұрыс, соңғысы орнында тұрса, біреуінің орын ауыстыруы қате емес */
-export function trJudge(picked: string[], right: string[]): boolean {
+export function trJudge(picked: string[], right: string[], lang: TrLang = 'kz'): boolean {
   if (picked.length !== right.length) return false
   if (picked.every((x, i) => x === right[i])) return true
   if ([...picked].sort().join('\n') !== [...right].sort().join('\n')) return false
-  return right.length >= 5 && picked[picked.length - 1] === right[right.length - 1] && lcs(picked, right) >= right.length - 1
+  // Орысша сөйлемде етістік соңында тұруы міндетті емес
+  return right.length >= 5 && (lang === 'ru' || picked[picked.length - 1] === right[right.length - 1]) && lcs(picked, right) >= right.length - 1
 }
 
 /** Нәтиже бетінде: бөліктердің орнына толық аударма көрсетіледі (A — дұрыс аударма, B — оқушының қатесі) */
 export function trForResult(exam: Exam): Exam {
   if (!Object.values(exam.questions ?? {}).some((qs) => isReadingTr(qs))) return exam
   const questions: Record<string, Question[]> = {}
-  for (const [k, qs] of Object.entries(exam.questions)) questions[k] = isReadingTr(qs) ? qs.map((q) => ({ ...q, text: `${q.text ?? ''}\n\n${trFull(q)}`, options: [trFull(q), 'Аударма қате құрылды'] })) : qs
+  for (const [k, qs] of Object.entries(exam.questions)) questions[k] = isReadingTr(qs) ? qs.map((q) => ({ ...q, text: `${q.text ?? ''}\n\n${trFull(q)}${q.ru?.length ? `\n\n${trFull({ text: q.text, options: q.ru })}` : ''}`, options: [trFull(q), 'Аударма қате құрылды'] })) : qs
   return { ...exam, questions }
 }

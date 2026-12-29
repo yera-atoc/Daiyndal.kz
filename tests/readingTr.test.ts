@@ -18,6 +18,11 @@ describe('Reading Translation', () => {
     expect(trJudge(['Ол', 'ескі', 'терезені', 'баяу', 'ашты'], r)).toBe(false)
     expect(trJudge(['Ол', 'ескі', 'есікті', 'ашты'], r)).toBe(false)
   })
+  it('орысша: етістіктің орны еркін, артық сөз қабылданбайды', () => {
+    const r = ['Она', 'медленно', 'открыла', 'старую', 'дверь']
+    expect(trJudge(['Она', 'открыла', 'старую', 'дверь', 'медленно'], r, 'ru')).toBe(true)
+    expect(trJudge(['Она', 'медленно', 'закрыла', 'старую', 'дверь'], r, 'ru')).toBe(false)
+  })
   it('нәтижеде толық аударма көрінеді, «Қатемен жұмысқа» кірмейді', () => {
     const exam: any = { subjects: [{ id: 't1', name: 'T', short: 'T', max: 1, questions: 1, options: 4 }], answer_key: { t1: ['A'] }, questions: { t1: [q] } }
     expect(trForResult(exam).questions.t1[0].options![0]).toBe('Ол ескі есікті баяу ашты.')
