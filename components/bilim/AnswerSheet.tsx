@@ -50,6 +50,20 @@ export default function AnswerSheet({
     return Array.from({ length: subject.questions }, (_, i) => d[i] ?? '')
   })
   const [confirm, setConfirm] = useState(false)
+  // Телефон қатып, экранды бірнеше рет басқанда «Бастау» → «Тапсыру» → «Иә» бірден өтіп кетпеуі керек:
+  // батырмалар пайда болғаннан кейін аз уақыт басылмайды
+  const [armed, setArmed] = useState(false)
+  useEffect(() => {
+    const t = setTimeout(() => setArmed(true), 2000)
+    return () => clearTimeout(t)
+  }, [])
+  const [yesReady, setYesReady] = useState(false)
+  useEffect(() => {
+    setYesReady(false)
+    if (!confirm) return
+    const t = setTimeout(() => setYesReady(true), 1500)
+    return () => clearTimeout(t)
+  }, [confirm])
   const [zoom, setZoom] = useState('')
   const [sending, setSending] = useState(false)
   const [err, setErr] = useState('')
@@ -402,8 +416,9 @@ export default function AnswerSheet({
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 p-4 backdrop-blur">
         <div className="mx-auto max-w-xl">
           <button
+            disabled={!armed}
             onClick={() => setConfirm(true)}
-            className="w-full rounded-xl bg-blue-600 py-3.5 text-base font-semibold text-white active:bg-blue-700"
+            className="w-full rounded-xl bg-blue-600 py-3.5 text-base font-semibold text-white active:bg-blue-700 disabled:opacity-50"
           >
             Тапсыру
           </button>
@@ -424,13 +439,15 @@ export default function AnswerSheet({
             ) : (
               <p className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">Барлық сұрақ белгіленді.</p>
             )}
+            {filled === 0 && !timeUp && <p className="mt-2 text-sm font-semibold text-rose-700">Әлі ештеңе белгіленбеген, бос парақ жіберілмейді.</p>}
             {err && <p className="mt-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{err}</p>}
             <div className="mt-5 grid grid-cols-2 gap-3">
-              <button disabled={sending} onClick={() => setConfirm(false)} className="rounded-xl border border-slate-300 py-3 font-semibold">
-                Қайту
-              </button>
-              <button disabled={sending} onClick={submit} className="rounded-xl bg-blue-600 py-3 font-semibold text-white disabled:opacity-60">
+              {/* «Иә» сол жақта: «Бастау» мен «Тапсыру» тұрған жерде «Қайту» болады. Бос парақ уақытынан бұрын жіберілмейді */}
+              <button disabled={sending || !yesReady || (filled === 0 && !timeUp)} onClick={submit} className="rounded-xl border-2 border-blue-600 py-3 font-semibold text-blue-700 disabled:opacity-40">
                 {sending ? 'Жіберілуде…' : 'Иә, тапсыру'}
+              </button>
+              <button disabled={sending} onClick={() => setConfirm(false)} className="rounded-xl bg-blue-600 py-3 font-semibold text-white disabled:opacity-60">
+                Қайту
               </button>
             </div>
           </div>

@@ -33,6 +33,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Жауап парағы дұрыс емес' }, { status: 400 })
     }
     const answers: string[] = raw
+    // Байқаусызда басылған мүлде бос парақ: уақыты бітпей тұрып қабылданбайды
+    if (!exam.practice && cfg.minutes && !answers.some(Boolean)) {
+      const at = await timerPeek(exam.id, me.full_name, cfg.id).catch(() => null)
+      if (at && Date.now() < Date.parse(at) + cfg.minutes * 60000 - 30_000) return NextResponse.json({ error: 'Әлі ештеңе белгіленбеген' }, { status: 400 })
+    }
     // Дайындық сынағын қайта-қайта тапсыруға болады: соңғы жауабы сақталады
     if (exam.practice) {
       await replaceSubmission({ exam_id: exam.id, student_name: me.full_name, subject: cfg.id, answers })

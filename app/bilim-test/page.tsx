@@ -374,7 +374,7 @@ function Cabinet({ me, refresh, onLogout }: { me: Me; refresh: () => Promise<voi
   return (
     <>
       <Watermark name={me.student.name} />
-      <Snowfall />
+      {!sheet && <Snowfall />}
       {popup && (
         <div className="fixed inset-0 z-[100] grid place-items-center bg-slate-900/60 p-6">
           <div className="w-full max-w-xs rounded-3xl bg-white p-6 text-center shadow-2xl">
