@@ -11,6 +11,7 @@ const securityHeaders = [
 
 const nextConfig = {
   poweredByHeader: false,
+  env: { NEXT_PUBLIC_BUILD: process.env.VERCEL_GIT_COMMIT_SHA || '' },
   experimental: { outputFileTracingIncludes: { '/api/admin/f67-pdf': ['./private/f67.pdf'] } },
   // AtoC сайты бөлек жобада (yera-atoc/atoc-preielts): ескі /atoc сілтемелері сонда апарады
   async redirects() {
