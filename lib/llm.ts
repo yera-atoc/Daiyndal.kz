@@ -120,6 +120,7 @@ async function gemini(o: Opts): Promise<string> {
 export function friendlyError(e: unknown): string {
   const m = String((e as any)?.message ?? e)
   const st = (e as any)?.status
+  if (/credit balance is too low|billing/i.test(m) && /anthropic/i.test(m)) return 'ИИ-тексеру уақытша істемей тұр (ИИ балансы таусылған). Бұл сенің телефоныңнан емес. Мұғаліміңе айт.'
   if (/API_KEY_INVALID|API key not valid/i.test(m)) return 'Gemini кілті жарамсыз. AI Studio-дан кілтті қайта көшіріп, Vercel-де GEMINI_API_KEY мәнін жаңартып, Redeploy жасаңыз.'
   if (/location is not supported|FAILED_PRECONDITION/i.test(m)) return 'Gemini API бұл аймақта тегін жұмыс істемейді. AI Studio-да Billing қосу керек.'
   if (st === 429 || /RESOURCE_EXHAUSTED|quota/i.test(m)) return 'Gemini шектеуі (квота) таусылды. Бір минуттан кейін қайталаңыз; жиі болса — AI Studio-да Billing қосыңыз.'
