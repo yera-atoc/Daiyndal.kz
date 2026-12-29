@@ -13,6 +13,7 @@ import {
 import { groupHistories, listGroups, listStudents, listSubmissions, previousScores } from './bilimTestStore'
 import type { HistPoint } from './bilimTestForecast'
 import { personalizeFor } from './bilimShuffle'
+import { trForResult } from './readingTr'
 import { computeAwards } from './bilimAwards'
 
 /** Сынақтың тек осы оқушыға арналған пәндері (only бойынша); ондай бөлу жоқ болса — сынақ өзгеріссіз */
@@ -70,7 +71,7 @@ export async function studentResult(exam: Exam, student: string, opts: { fullNam
   // Жеке нұсқа: оқушы өз парағындағы нөмірлер мен әріптерді көреді (балл, орын өзгермейді)
   const mine = personalizeFor(forStudent(exam, student), subs.filter((s) => s.student_name === student), student)
   return {
-    exam: mine.exam,
+    exam: trForResult(mine.exam),
     groupName: groups.find((g) => g.id === exam.group_id)?.name ?? '',
     student,
     subs: mine.subs,

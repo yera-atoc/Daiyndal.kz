@@ -69,6 +69,7 @@ import Watermark from '@/components/Watermark'
 import VocabHub, { VocabDailyBanner, useVocab } from '@/components/bilim/VocabHub'
 import { vocabLevelEnabled } from '@/lib/vocabLevel'
 import AtocxTab, { AtocxBanner, useAtocx } from '@/components/atocx/AtocxTab'
+import { isReadingTrId } from '@/lib/readingTr'
 import { atocxEnabled } from '@/lib/atocx/groups'
 import { platformLocked } from '@/lib/platformLock'
 
@@ -760,7 +761,7 @@ function StartGate({ examId, subject, onCancel, onStart }: { examId: string; sub
           </div>
         ) : (
           <ul className="mt-4 space-y-2 text-[15px] leading-snug text-slate-700">
-            <li>• Бұл пәнге <b>{m} минут</b> беріледі ({subject.questions} сұрақ).</li>
+            <li>• {isReadingTrId(examId) ? 'Бұл мәтінге' : 'Бұл пәнге'} <b>{m} минут</b> беріледі ({subject.questions} {isReadingTrId(examId) ? 'сөйлем' : 'сұрақ'}).</li>
             <li>• <b>«Бастау»</b> басқан сәттен таймер қосылады. Оны тоқтату не қайта бастау мүмкін емес — бетті жапсаң да, уақыт жүре береді.</li>
             <li>• Уақыт біткенде белгілеген жауаптарың <b>автоматты түрде тапсырылады</b>.</li>
             {subject.penalty ? <li>• Бағалау: дұрыс жауап <b>+{+(subject.per ?? 0).toFixed(2)}</b>, қате жауап <b>−{subject.penalty}</b>, бос қалдырылса <b>0</b>. Білмесең — бос қалдырған тиімді.</li> : null}
@@ -1068,7 +1069,7 @@ function Tests({
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[17px] font-bold">{e.title}</div>
                 <div className="mt-0.5 text-sm text-slate-500">
-                  {e.subjects.length} пән · {doneN === e.subjects.length ? <span className="font-semibold text-emerald-700">бәрі тапсырылды ✓</span> : `${doneN}/${e.subjects.length} тапсырылды`}
+                  {e.subjects.length} {isReadingTrId(e.id) ? 'мәтін' : 'пән'} · {doneN === e.subjects.length ? <span className="font-semibold text-emerald-700">бәрі тапсырылды ✓</span> : `${doneN}/${e.subjects.length} тапсырылды`}
                 </div>
               </div>
               {pending && !isOpen && <span className="shrink-0 rounded-full bg-blue-600 px-2.5 py-0.5 text-xs font-semibold text-white">Тапсыру керек</span>}
@@ -1093,7 +1094,7 @@ function Tests({
                       >
                         <div className="min-w-0">
                           <div className={`font-semibold ${can ? '' : 'text-slate-600'}`}>{s.name}</div>
-                          <div className="text-xs text-slate-500">{s.questions} сұрақ{s.minutes ? ` · ⏱ ${s.minutes} мин` : ''}{s.penalty ? ` · дұрыс +${+(s.per ?? 0).toFixed(2)}, қате −${s.penalty}` : ''}</div>
+                          <div className="text-xs text-slate-500">{s.questions} {isReadingTrId(e.id) ? 'сөйлем' : 'сұрақ'}{s.minutes ? ` · ⏱ ${s.minutes} мин` : ''}{s.penalty ? ` · дұрыс +${+(s.per ?? 0).toFixed(2)}, қате −${s.penalty}` : ''}</div>
                         </div>
                         {s.done ? (
                           <span className="shrink-0 text-sm font-semibold text-emerald-600">✓</span>
@@ -1662,9 +1663,9 @@ function ResultDetail({ examId, onBack, startMistakes = false }: { examId: strin
                 <div className="mt-4 grid grid-cols-2 gap-2 text-sm">
                   <div className={`rounded-xl p-3 ${!cur.sub.answers[q] ? 'bg-amber-50' : cur.sub.answers[q] === key[q] ? 'bg-emerald-50' : 'bg-red-50'}`}>
                     <div className="text-xs text-slate-500">Сенің жауабың</div>
-                    <div className="text-xl font-bold">{cur.sub.answers[q] || '—'}</div>
+                    <div className="text-xl font-bold">{isReadingTrId(exam.id) ? (cur.sub.answers[q] === 'A' ? 'Дұрыс' : cur.sub.answers[q] ? 'Қате' : 'Аударылмаған') : cur.sub.answers[q] || '—'}</div>
                   </div>
-                  <div className="rounded-xl bg-emerald-50 p-3">
+                  <div className={`${isReadingTrId(exam.id) ? 'hidden ' : ''}rounded-xl bg-emerald-50 p-3`}>
                     <div className="text-xs text-slate-500">Дұрыс жауап</div>
                     <div className="text-xl font-bold text-emerald-700">{key[q] || '—'}</div>
                   </div>

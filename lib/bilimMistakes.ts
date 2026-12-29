@@ -1,6 +1,7 @@
 // «Қатемен жұмыс»: жарияланған сынақтан оқушының қате / бос қалдырған сұрақтары (мәтіні бар пәндер ғана).
 // Мәтін мен сурет топтың бірінші сұрағында ғана сақталады (1–4-сұрақтар т.с.с.), сондықтан алдыңғы сұрақтан аламыз.
 import type { Exam, Question, Submission } from './bilimTest'
+import { isReadingTr } from './readingTr'
 
 export type MistakeItem = {
   id: string // `${subject}:${index}`
@@ -21,6 +22,7 @@ export function collectMistakes(exam: Exam, subs: Submission[]): MistakeItem[] {
     const sub = subs.find((x) => x.subject === s.id)
     const key = exam.answer_key[s.id] ?? []
     const qs = exam.questions?.[s.id] ?? []
+    if (isReadingTr(qs)) continue // мәтін аудармасы: дұрысы тапсырма кезінде көрсетіледі
     if (!sub || !qs.some((q) => q?.text || q?.image)) continue
     let passage: string | undefined
     let image: string | undefined
