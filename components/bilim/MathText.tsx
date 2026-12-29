@@ -91,6 +91,9 @@ export function splitStatement(s: string): [string, string] | null {
   return null
 }
 
+// Тар экранда ұзын өрнек келесі жолға түседі (шеттен шығып кетпейді), бірақ аралас сан «5 1/6» екіге бөлінбейді
+const glue = (t: string) => t.replace(/(\d) (?=\d+\/\d)/g, '$1\u00a0')
+
 /** Мәтін ішіндегі өрнектерді бүтін ұстайды: сыймаса — бүтіндей келесі жолға түседі */
 export function renderInline(s: string): ReactNode[] {
   const parts = s.split(/(\s+)/)
@@ -102,7 +105,7 @@ export function renderInline(s: string): ReactNode[] {
     const lead = run.join('').match(/^\s*/)?.[0] ?? ''
     if (isFormula(txt) && txt.includes(' ')) {
       if (lead) out.push(lead)
-      out.push(<span key={`r${k++}`} className="inline-block max-w-full overflow-x-auto whitespace-nowrap align-middle">{renderMath(txt)}</span>)
+      out.push(<span key={`r${k++}`} className="inline-block max-w-full whitespace-normal align-middle [overflow-wrap:anywhere]">{renderMath(glue(txt))}</span>)
       const trail = run.join('').match(/\s*$/)?.[0] ?? ''
       if (trail) out.push(trail)
     } else out.push(...renderMath(run.join('')))
@@ -124,7 +127,7 @@ export function renderStatement(s: string): ReactNode {
   return (
     <>
       {renderInline(sp[0])}
-      <span className="mt-1.5 block overflow-x-auto whitespace-nowrap py-0.5 text-[1.05em]">{renderMath(sp[1])}</span>
+      <span className="mt-1.5 block whitespace-normal py-0.5 text-[1.05em] leading-[2.1] [overflow-wrap:anywhere]">{renderMath(glue(sp[1]))}</span>
     </>
   )
 }
