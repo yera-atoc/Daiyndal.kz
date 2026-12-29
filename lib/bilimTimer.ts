@@ -26,3 +26,7 @@ export function timeExpired(startedAtIso: string | null, minutes: number, now = 
   if (!startedAtIso) return false
   return now > Date.parse(startedAtIso) + minutes * 60000 + TIMER_GRACE_SEC * 1000
 }
+
+/** Жалғастыру: таймер осы сәтте басталғандай болу керек уақыт — дәл resumeMin минут қалады */
+export const resumeStart = (resumeMin: number, minutes: number, now = Date.now()) => now - (minutes - resumeMin) * 60000
+export const RESUME_WAIT_MS = 6 * 3600_000

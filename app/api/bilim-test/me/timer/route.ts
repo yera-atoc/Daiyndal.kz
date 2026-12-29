@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { currentStudent } from '@/lib/bilimTestAuth'
-import { getExam, timerPeek, timerSaveDraft, timerStart } from '@/lib/bilimTestStore'
+import { getExam, timerPeek, timerResume, timerRow, timerSaveDraft, timerStart } from '@/lib/bilimTestStore'
 import { forStudent, liveSubjects, normAnswer, subjectFor } from '@/lib/bilimTest'
-import { examVariant, timesToCanonical, toCanonical } from '@/lib/bilimShuffle'
+import { examVariant, timesToCanonical, toCanonical, toPersonal } from '@/lib/bilimShuffle'
 import { timeExpired } from '@/lib/bilimTimer'
 
 export const dynamic = 'force-dynamic'
@@ -20,15 +20,22 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ timer: null }, { headers: { 'Cache-Control': 'no-store' } })
   }
   // peek=1: тек қарау (таймерді қоспайды) — «Бастау» алдындағы ескерту үшін
+  const row = await timerRow(exam.id, me.full_name, subject).catch(() => null)
+  const resume = Number(row?.draft?.resumeMin) || 0
   if (req.nextUrl.searchParams.get('peek')) {
+    if (resume) return NextResponse.json({ timer: { minutes: cfg.minutes, started: true, left: resume * 60 } }, { headers: { 'Cache-Control': 'no-store' } })
     const at = await timerPeek(exam.id, me.full_name, subject).catch(() => null)
     const left = at ? Math.max(0, Math.round((new Date(at).getTime() + cfg.minutes * 60000 - Date.now()) / 1000)) : null
     return NextResponse.json({ timer: { minutes: cfg.minutes, started: !!at, left } }, { headers: { 'Cache-Control': 'no-store' } })
   }
-  const started = await timerStart(exam.id, me.full_name, subject).catch(() => null)
+  const started = row && resume ? await timerResume(exam.id, me.full_name, subject, row, cfg.minutes).catch(() => null) : await timerStart(exam.id, me.full_name, subject).catch(() => null)
   if (!started) return NextResponse.json({ timer: null }, { headers: { 'Cache-Control': 'no-store' } })
   const left = Math.max(0, Math.round((new Date(started).getTime() + cfg.minutes * 60000 - Date.now()) / 1000))
-  return NextResponse.json({ timer: { minutes: cfg.minutes, left, at: started } }, { headers: { 'Cache-Control': 'no-store' } })
+  // Сақталған жауаптар: басқа құрылғыда не жалғастыруға ашылғанда орнына қойылады
+  const v = examVariant(exam, subject, me.full_name)
+  const da = row?.draft?.answers
+  const draft = Array.isArray(da) && da.length === cfg.questions ? { answers: v ? toPersonal(da, v) : da, ...(!v && Array.isArray(row?.draft?.times) ? { times: row!.draft!.times } : {}) } : null
+  return NextResponse.json({ timer: { minutes: cfg.minutes, left, at: started, ...(draft ? { draft } : {}) } }, { headers: { 'Cache-Control': 'no-store' } })
 }
 
 // Жауаптардың серверлік көшірмесі: оқушы бетті жауып кетсе, уақыт біткенде осы жауаптар тапсырылады

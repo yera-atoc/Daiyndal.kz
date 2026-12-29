@@ -95,6 +95,13 @@ export default function AnswerSheet({
           setChecked([])
           times.current = times.current.map(() => 0)
         }
+        // Сервердегі жауаптар: мұғалім жалғастыруға ашса не басқа телефоннан кірсе — орнына қойылады
+        const d = j.timer.draft
+        const fresh = (at && prev && prev !== at) || !load<string[]>(key, []).some(Boolean)
+        if (fresh && Array.isArray(d?.answers) && d.answers.length === subject.questions) {
+          setAnswers(d.answers.map((x: unknown) => (typeof x === 'string' ? x : '')))
+          if (Array.isArray(d.times) && d.times.length === subject.questions) times.current = d.times.map((x: unknown) => Number(x) || 0)
+        }
         if (at) store(skey, at)
         setEndAt(Date.now() + j.timer.left * 1000)
       })

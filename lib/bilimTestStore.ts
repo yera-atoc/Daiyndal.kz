@@ -1,6 +1,6 @@
 // Серверлік қабат: Білім тексеру деректері Supabase-те.
 // BILIM_TEST_DEMO=1 болса (тек жергілікті превью үшін) — жадта сақталады.
-import { withDefaultMinutes } from './bilimTimer'
+import { RESUME_WAIT_MS, resumeStart, withDefaultMinutes } from './bilimTimer'
 import {
   DEFAULT_SUBJECTS,
   SEED_STUDENTS,
@@ -484,6 +484,20 @@ export async function timerStart(exam_id: string, student_name: string, subject:
 }
 
 // ——— Уақыт шегі бар пән: жауаптардың серверлік көшірмесі (оқушы бетті жауып кетсе де жоғалмасын)
+export type TimerRow = { started_at: string; draft: { answers?: string[]; times?: number[]; resumeMin?: number } | null }
+export async function timerRow(exam_id: string, student_name: string, subject: string): Promise<TimerRow | null> {
+  if (DEMO) return null
+  const { data } = await (await db()).from('bt_timers').select('started_at,draft').eq('exam_id', exam_id).eq('student_name', student_name).eq('subject', subject).maybeSingle()
+  return (data as any) ?? null
+}
+/** Мұғалім жалғастыруға рұқсат берген пән (draft.resumeMin): уақыт оқушы ашқан сәттен жүреді, бұрынғы жауаптары сақталады */
+export async function timerResume(exam_id: string, student_name: string, subject: string, row: TimerRow, minutes: number): Promise<string | null> {
+  const { resumeMin, ...draft } = row.draft ?? {}
+  const started_at = new Date(resumeStart(Number(resumeMin), minutes)).toISOString()
+  const { error } = await (await db()).from('bt_timers').update({ started_at, draft }).eq('exam_id', exam_id).eq('student_name', student_name).eq('subject', subject)
+  return error ? null : started_at
+}
+
 /** Оқушының ағымдағы жауаптары (негізгі ретпен) bt_timers.draft-қа жазылады. Баған жоқ болса — үнсіз false. */
 export async function timerSaveDraft(exam_id: string, student_name: string, subject: string, draft: { answers: string[]; times?: number[] }): Promise<boolean> {
   if (DEMO) return false
@@ -512,7 +526,9 @@ export async function finalizeExpiredDrafts(
   for (const t of data as any[]) {
     const min = minutesOf(t.exam_id, t.subject)
     if (!min || !t.started_at || now <= Date.parse(t.started_at) + min * 60000 + 90_000) continue
-    const d = t.draft as { answers?: string[]; times?: number[] }
+    const d = t.draft as { answers?: string[]; times?: number[]; resumeMin?: number }
+    // Жалғастыруға ашылған, бірақ оқушы әлі кірмеген: бірден жаппаймыз (кірмей қойса, бұрынғы жауаптары 6 сағаттан кейін тапсырылады)
+    if (d?.resumeMin && now <= Date.parse(t.started_at) + RESUME_WAIT_MS) continue
     if (!Array.isArray(d?.answers)) continue
     const res = await addSubmission({ exam_id: t.exam_id, student_name: t.student_name, subject: t.subject, answers: d.answers, ...(Array.isArray(d.times) ? { times: d.times } : {}) }).catch(() => null)
     if (res === 'ok') n++
