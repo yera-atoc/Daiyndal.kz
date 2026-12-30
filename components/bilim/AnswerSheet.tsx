@@ -141,6 +141,38 @@ export default function AnswerSheet({
     const t = setInterval(() => setNow(Date.now()), 500)
     return () => clearInterval(t)
   }, [endAt])
+  // Компьютердің сағаты тест кезінде ауысса, экрандағы таймер қате көрсетеді («109:49»).
+  // Сондықтан қалған уақыт сервермен салыстырылады: минут сайын, бетке оралғанда және сағат секіргенде бірден
+  const ticking = endAt !== null
+  useEffect(() => {
+    if (!ticking) return
+    let busy = false
+    const sync = async () => {
+      if (busy) return
+      busy = true
+      try {
+        const r = await fetch(`/api/bilim-test/me/timer?peek=1&exam=${encodeURIComponent(examId)}&subject=${encodeURIComponent(subject.id)}`, { cache: 'no-store' })
+        const j = r.ok ? await r.json() : null
+        if (j?.timer?.started && typeof j.timer.left === 'number') {
+          const e = Date.now() + j.timer.left * 1000
+          setEndAt((old) => (old === null || Math.abs(old - e) > 3000 ? e : old))
+          setNow(Date.now())
+        }
+      } catch {}
+      busy = false
+    }
+    let gap = Date.now() - performance.now()
+    let n = 0
+    const t = setInterval(() => {
+      const g = Date.now() - performance.now()
+      const jumped = Math.abs(g - gap) > 3000
+      gap = g
+      if (jumped || ++n % 60 === 0) sync()
+    }, 1000)
+    const vis = () => document.visibilityState === 'visible' && sync()
+    document.addEventListener('visibilitychange', vis)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', vis) }
+  }, [ticking, examId, subject.id])
   const left = endAt === null ? null : Math.max(0, Math.ceil((endAt - now) / 1000))
   const timeUp = left === 0
 
