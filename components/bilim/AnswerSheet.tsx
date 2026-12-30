@@ -66,6 +66,19 @@ export default function AnswerSheet({
     const t = setTimeout(() => setYesReady(true), 1500)
     return () => clearTimeout(t)
   }, [confirm])
+  // Браузердің авто-аудармасы (Google Translate) бет мәтінін ауыстырып, таймер мен «белгіленді» санын қатырып тастайды.
+  // Тест ашық кезде аударма өшіріледі (тіл пәндерінде де керек емес)
+  useEffect(() => {
+    const el = document.documentElement
+    const old = el.getAttribute('translate')
+    el.setAttribute('translate', 'no')
+    el.classList.add('notranslate')
+    return () => {
+      if (old === null) el.removeAttribute('translate')
+      else el.setAttribute('translate', old)
+      el.classList.remove('notranslate')
+    }
+  }, [])
   const [zoom, setZoom] = useState('')
   const [sending, setSending] = useState(false)
   const [err, setErr] = useState('')
