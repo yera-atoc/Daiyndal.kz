@@ -58,8 +58,10 @@ export default function AnswerSheet({
     return () => clearTimeout(t)
   }, [])
   const [yesReady, setYesReady] = useState(false)
+  const [sure, setSure] = useState(false) // бос сұрақпен тапсыруды екінші рет растау
   useEffect(() => {
     setYesReady(false)
+    setSure(false)
     if (!confirm) return
     const t = setTimeout(() => setYesReady(true), 1500)
     return () => clearTimeout(t)
@@ -439,23 +441,36 @@ export default function AnswerSheet({
             ) : (
               <p className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">Барлық сұрақ белгіленді.</p>
             )}
+            {sure && <p className="mt-2 text-sm font-semibold text-rose-700">{blanks.length} {tr || sb ? 'сөйлем' : ws ? 'сөз' : 'сұрақ'} бос қалады, кейін қайтып келе алмайсың. Толтыру үшін «Қайту» бас.</p>}
             {filled === 0 && !timeUp && <p className="mt-2 text-sm font-semibold text-rose-700">Әлі ештеңе белгіленбеген, бос парақ жіберілмейді.</p>}
             {err && <p className="mt-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{err}</p>}
             <div className="mt-5 grid grid-cols-2 gap-3">
-              {/* «Иә» сол жақта: «Бастау» мен «Тапсыру» тұрған жерде «Қайту» болады. Бос парақ уақытынан бұрын жіберілмейді */}
-              <button disabled={sending || !yesReady || (filled === 0 && !timeUp)} onClick={submit} className="rounded-xl border-2 border-blue-600 py-3 font-semibold text-blue-700 disabled:opacity-40">
-                {sending ? 'Жіберілуде…' : blanks.length ? 'Бос қалдырып тапсыру' : 'Иә, тапсыру'}
-              </button>
+              {/* Орны бұрынғыдай: сол жақта ақ «Қайту», оң жақта көк «Тапсыру» (оқушылар осыған үйренген).
+                  Байқаусыз басудан қорғаныс: батырма 1,5 секундтан кейін ғана басылады, бос сұрақ қалса — екі рет растау керек */}
               <button
                 disabled={sending}
                 onClick={() => {
                   setConfirm(false)
-                  // Бос сұрақ қалса — соған апарады
                   if (blanks.length && !ws) setTimeout(() => document.querySelector(`[data-q="${blanks[0] - 1}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 80)
                 }}
-                className="rounded-xl bg-blue-600 py-3 font-semibold text-white disabled:opacity-60"
+                className="rounded-xl border border-slate-300 py-3 font-semibold disabled:opacity-60"
               >
-                {blanks.length && !ws ? 'Бос сұраққа өту' : 'Қайту'}
+                Қайту
+              </button>
+              <button
+                disabled={sending || !yesReady || (filled === 0 && !timeUp)}
+                onClick={() => {
+                  if (blanks.length && !timeUp && !sure) {
+                    setSure(true)
+                    setYesReady(false)
+                    setTimeout(() => setYesReady(true), 1500)
+                    return
+                  }
+                  submit()
+                }}
+                className={`rounded-xl px-2 py-3 font-semibold text-white disabled:opacity-40 ${sure ? 'bg-rose-600' : 'bg-blue-600'}`}
+              >
+                {sending ? 'Жіберілуде…' : sure ? 'Бәрібір тапсыру' : 'Иә, тапсыру'}
               </button>
             </div>
           </div>
