@@ -26,7 +26,7 @@ export const metadata: Metadata = {
   formatDetection: { telephone: false },
 }
 
-export const viewport: Viewport = { themeColor: '#FFFFFF' }
+export const viewport: Viewport = { themeColor: '#FFFFFF', colorScheme: 'only light' }
 
 export default function RootLayout({
   children,

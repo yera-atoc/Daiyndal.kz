@@ -3,6 +3,8 @@
 @tailwind utilities;
 
 html {
+  /* Телефонның қараңғы режимі бетті өзі бояп, суреттердің сызығын жоғалтпасын */
+  color-scheme: only light;
   scroll-behavior: smooth;
 }
 
