@@ -444,10 +444,18 @@ export default function AnswerSheet({
             <div className="mt-5 grid grid-cols-2 gap-3">
               {/* «Иә» сол жақта: «Бастау» мен «Тапсыру» тұрған жерде «Қайту» болады. Бос парақ уақытынан бұрын жіберілмейді */}
               <button disabled={sending || !yesReady || (filled === 0 && !timeUp)} onClick={submit} className="rounded-xl border-2 border-blue-600 py-3 font-semibold text-blue-700 disabled:opacity-40">
-                {sending ? 'Жіберілуде…' : 'Иә, тапсыру'}
+                {sending ? 'Жіберілуде…' : blanks.length ? 'Бос қалдырып тапсыру' : 'Иә, тапсыру'}
               </button>
-              <button disabled={sending} onClick={() => setConfirm(false)} className="rounded-xl bg-blue-600 py-3 font-semibold text-white disabled:opacity-60">
-                Қайту
+              <button
+                disabled={sending}
+                onClick={() => {
+                  setConfirm(false)
+                  // Бос сұрақ қалса — соған апарады
+                  if (blanks.length && !ws) setTimeout(() => document.querySelector(`[data-q="${blanks[0] - 1}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 80)
+                }}
+                className="rounded-xl bg-blue-600 py-3 font-semibold text-white disabled:opacity-60"
+              >
+                {blanks.length && !ws ? 'Бос сұраққа өту' : 'Қайту'}
               </button>
             </div>
           </div>
