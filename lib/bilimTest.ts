@@ -438,3 +438,18 @@ export function revealAtOf(subjects: unknown): string | null {
 export function isRevealed(published: boolean, revealAt: string | null | undefined, now = Date.now()): boolean {
   return !!published && !(revealAt && now < Date.parse(revealAt))
 }
+// Нәтиже кесте бойынша шықты, бірақ сынақ бұл оқушыға әлі ашық (уақыт созылған): тек барлық пәнін тапсырған оқушы көреді.
+// Қалғандарына сынақ толық жабылған соң (жауап қабылдаудың 25 минутымен бірге) ашылады.
+export const SUBMIT_GRACE_MS = 25 * 60_000
+export function resultOpenFor(
+  e: Pick<Exam, 'subjects' | 'open_subjects' | 'opens_at' | 'published' | 'reveal_at'> & { id?: string; closes_at?: string | null },
+  name: string,
+  done: Iterable<string>,
+  now = Date.now()
+): boolean {
+  if (!e.published) return false
+  if (!e.reveal_at) return true
+  const live = liveSubjects(forStudent(e, name), now, SUBMIT_GRACE_MS)
+  const have = new Set(done)
+  return !e.subjects.some((s) => subjectFor(s, name) && live.includes(s.id) && !have.has(s.id))
+}

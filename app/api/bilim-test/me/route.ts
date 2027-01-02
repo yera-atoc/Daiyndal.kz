@@ -5,7 +5,7 @@ import { currentStudent } from '@/lib/bilimTestAuth'
 import { listExams, listGroups, listStudents, listSubmissionsMany, saveExam, finalizeExpiredDrafts } from '@/lib/bilimTestStore'
 import { eveningVocabEnabled, eveningVocabExam, eveningVocabId, isEveningVocabId } from '@/lib/eveningVocab'
 import { almatyDay, dailyVocabKind, dailyVocabExam, dailyVocabId, isDailyVocabId, dailyVocabDay, dailyVariants, onlyTodayDaily } from '@/lib/vocabDaily'
-import { DEFAULT_SUBJECTS, examFor, forStudent, liveSubjects, opensLater, examTitle, gradeSubject, ranking, rowTotal, shortName } from '@/lib/bilimTest'
+import { DEFAULT_SUBJECTS, examFor, forStudent, liveSubjects, opensLater, examTitle, gradeSubject, ranking, resultOpenFor, rowTotal, shortName } from '@/lib/bilimTest'
 import { resultSummary } from '@/lib/bilimTestResults'
 import { isLevelVocabId } from '@/lib/vocabLevel'
 import { seasonView } from '@/lib/bilimSeasonServer'
@@ -110,7 +110,7 @@ export async function GET() {
           })),
         })
       }
-      if (e.published && mine.length) {
+      if (mine.length && resultOpenFor(e, me.full_name, mine.map((m) => m.subject))) {
         const rk = ranking(e, subs.filter((s) => names.has(s.student_name)))
         const wd = weeklyDate(e)
         results.push({ ...resultSummary(e, mine, rk.place[me.full_name] ?? null, rk.of), ...(e.standalone ? { standalone: true } : {}), ...(wd ? { weekDate: wd } : {}) })
